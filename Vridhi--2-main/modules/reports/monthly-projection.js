@@ -37,7 +37,7 @@ for(let a=2;a<=D.rows.length;a++){
   let last=p.v.slice();
   for(let m=1;m<=12;m++){
     const t=m/12,cm=(m+2)%12,cy=m<=9?fy:fy+1;
-    const v=new Array(nA),dep=new Array(nA),ad=new Array(nA);
+    const v=new Array(nA),dep=new Array(nA),ad=new Array(nA),prevV=last.slice();
     let hasLive=false,totSum=0,pvSum=0,addSum=0;
     for(let i=0;i<nA;i++){
       const x=A[i],s=p.v[i],e=c.v[i],q=fi[i],mt=mtList[i],amk=amkList[i];
@@ -76,7 +76,7 @@ for(let a=2;a<=D.rows.length;a++){
       addSum+=ad[i];
     }
     const tot=hasLive?Math.round(totSum):null,pv=hasLive?Math.round(pvSum):0;
-    rows.push({a:(a-2)*12+m,year:c.year,mi:m-1,calYear:cy,calMonth:cm+1,label:MN[cm]+' '+cy,age:c.age,st:c.st,v:v,dep:dep,ad:ad,pv:last.slice(),tot:tot,chg:tot==null?null:tot-pv,add:addSum,pay:hasPolData?VRPolicy.monthPayout(state0,a,m-1):0});
+    rows.push({a:(a-2)*12+m,year:c.year,mi:m-1,calYear:cy,calMonth:cm+1,label:MN[cm]+' '+cy,age:c.age,st:c.st,v:v,dep:dep,ad:ad,pv:prevV,tot:tot,chg:tot==null?null:tot-pv,add:addSum,pay:hasPolData?VRPolicy.monthPayout(state0,a,m-1):0});
   }
 }
 const res={rows:rows,D:D};

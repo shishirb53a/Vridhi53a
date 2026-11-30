@@ -712,3 +712,122 @@ function makeEdgeCaseState() {
   console.log('PASS: Maximize/Minimize caching, observer guards, Monthly pre-filtering & partial hydration verified');
 })();
 
+// 7. Single-holding & filtered Monthly Portfolio Projection Interest Earned (r.pv prior-month snapshot)
+(function testFilteredMonthlyInterestEarned() {
+  const mpSrc = read('modules/reports/monthly-projection.js');
+  const selSrc = read('modules/reports/report-selection.js');
+  const engSrc = read('modules/portfolio-calculations/engine.js');
+
+  const S = {
+    start: 2026,
+    end: 2029,
+    ret: 60,
+    retP: 60,
+    grat: { basic: 0, svc: 0, rem: 0, cap: 0 },
+    members: [{ id: 'm1', name: 'Self', age: 48, role: 'Self', cls: '', college: '' }],
+    policies: [],
+    assets: [
+      { id: 'ppf', name: 'PPF', cat: 'PF/PPF/SUK', value: 3730000, add: 0, madd: 25196, mfrom: '2026-04', mto: '2035-03', ret: 0.0825, yrs: 10, cmp: 'annual', icr: true, amon: 4 },
+      { id: 'fdm', name: 'Monthly FD', cat: 'Fixed Deposit', value: 1000000, add: 0, madd: 10000, mfrom: '2026-04', mto: '2035-03', ret: 0.072, yrs: 10, cmp: 'monthly', icr: false, amon: 4 }
+    ]
+  };
+  const sandbox = {
+    console, Math, Number, String, Array, Object, Date, JSON, RegExp, Intl, Set, Map,
+    S,
+    UI: { tab: 'Reports', rv: 'month', rq: '', rk: 'a', rd: 1, sel: null, rsel: ['ppf'], rcl: ['PF/PPF/SUK'], age: 48 },
+    CATS: ['PF/PPF/SUK', 'Fixed Deposit'],
+    COL: ['#1d4ed8', '#059669'],
+    innerWidth: 1440,
+    esc: s => String(s == null ? '' : s),
+    escn: s => String(s == null ? '' : s),
+    fyl: y => `FY ${y - 1}-${String(y).slice(-2)}`,
+    sh: s => s || '—',
+    f: n => n == null ? '—' : '₹ ' + Math.round(n),
+    rf: n => n == null ? '—' : String(Math.round(n)),
+    lk: n => n == null ? '—' : (n / 1e5).toFixed(2),
+    hin: n => 'Hindi ' + Math.round(n || 0),
+    FYM: m => ((m || 4) + 8) % 12,
+    rowRoi: () => 0.0825,
+    rowRoiTxt: () => '8.25%',
+    rowRoiPct: () => '8.25',
+    allMat: () => false,
+    polTiVal: (i, p) => (i || 0) + (p || 0),
+    polTiTxt: (i, am, p) => String(Math.round((i || 0) + (p || 0))),
+    RCOLS: { vis: () => true, apply: () => {}, applyCard: () => {}, annualMonthlyIncome: i => i == null ? null : i / 12 },
+    VRPolicy: { hasPayouts: () => false, monthPayout: () => 0, forState: () => [] },
+    addEventListener: () => {},
+    document: { getElementById: () => null, addEventListener: () => {}, querySelector: () => null },
+    render: () => {}
+  };
+  sandbox.window = sandbox;
+  vm.createContext(sandbox);
+  vm.runInContext(engSrc, sandbox);
+  vm.runInContext(`
+    var fyInfo = (x, st, a) => window.VRCalcCore.fyInfo(x, st, a);
+    var matOf = (x, st) => window.VRCalcCore.matOf(x, st);
+    var mcm = (s, x, q) => window.VRCalcCore.mcm(s, x, q);
+    var calc = st => window.VRCalcCore.calculate(st, { stage: () => '—', yearsOf: window.VRCalcCore.yrsOf, policy: { applyToRows: () => {} } });
+    var __cachedD = null;
+    window.vrReportCalc = function() { return __cachedD || (__cachedD = calc(S)); };
+  `, sandbox);
+  vm.runInContext(selSrc, sandbox);
+  vm.runInContext(mpSrc, sandbox);
+
+  const md = sandbox.monthData(S);
+  const mdCached = sandbox.monthData(S);
+  assert.strictEqual(mdCached, md, '__vrMonthDataCache returns cached monthData result');
+
+  const firstYear = md.rows.slice(0, 12);
+  const openPPF = md.D.rows[0].v[0];
+  const closePPF = md.D.rows[1].v[0];
+  const expectedAnnualPPFInterest = closePPF - openPPF - 12 * 25196;
+
+  // 1. r.pv[i] holds prior month balance, not current month balance
+  assert.strictEqual(firstYear[0].pv[0], openPPF, 'Apr pv[0] equals opening PPF balance');
+  assert.notStrictEqual(firstYear[0].pv[0], firstYear[0].v[0], 'Apr pv[0] differs from current month v[0]');
+  for (let m = 1; m < 12; m++) {
+    assert.strictEqual(firstYear[m].pv[0], firstYear[m - 1].v[0], `Month ${m + 1} pv[0] equals prior month v[0]`);
+    assert.strictEqual(firstYear[m].pv[1], firstYear[m - 1].v[1], `Month ${m + 1} pv[1] equals prior month v[1]`);
+  }
+
+  // 2. PPF (icr: true): Interest Earned = 0 for Apr-Feb, full positive annual interest in March
+  for (let m = 0; m < 11; m++) {
+    const [dep, intV] = sandbox.selDI(firstYear[m], true, [0], md.rows);
+    assert.strictEqual(dep, 25196, `PPF month ${m + 1} deposit is 25196`);
+    assert.strictEqual(Math.round(intV), 0, `PPF month ${m + 1} (Apr-Feb) Interest Earned is 0, not negative`);
+  }
+  const [marDep, marInt] = sandbox.selDI(firstYear[11], true, [0], md.rows);
+  assert.strictEqual(marDep, 25196, 'PPF March deposit is 25196');
+  assert(marInt > 300000, 'PPF March Interest Earned is positive annual credited interest');
+  assert(Math.abs(marInt - expectedAnnualPPFInterest) < 1e-6, 'PPF March Interest Earned matches Annual Projection interest');
+
+  // 3. Monthly-compounding holding: positive monthly interest every month
+  for (let m = 0; m < 12; m++) {
+    const [dep, intV] = sandbox.selDI(firstYear[m], true, [1], md.rows);
+    assert.strictEqual(dep, 10000, `Monthly FD month ${m + 1} deposit is 10000`);
+    assert(intV > 5000, `Monthly FD month ${m + 1} Interest Earned is positive`);
+  }
+
+  // 4. Filtered single-holding table & CSV export reflect corrected Interest Earned
+  const ppfHtml = sandbox.repMRows();
+  assert(!ppfHtml.includes('-25196'), 'Single-holding PPF Monthly Projection HTML never shows -25196');
+  assert(ppfHtml.includes(String(Math.round(expectedAnnualPPFInterest))), 'Single-holding PPF HTML shows positive March annual interest');
+
+  const csvLines = sandbox.repSelCSV().split('\n');
+  assert.strictEqual(csvLines[1].split(',').pop(), '0', 'Filtered CSV Apr Interest Earned is 0');
+  assert.strictEqual(csvLines[12].split(',').pop(), String(Math.round(expectedAnnualPPFInterest)), 'Filtered CSV Mar Interest Earned matches annual interest');
+
+  // 5. Unfiltered portfolio-level totals (r.tot, r.chg, r.add) remain intact
+  for (let m = 0; m < 12; m++) {
+    const r = firstYear[m];
+    const expectedTot = Math.round(r.v[0] + r.v[1]);
+    const expectedPv = Math.round(r.pv[0] + r.pv[1]);
+    assert.strictEqual(r.tot, expectedTot, `Unfiltered month ${m + 1} tot matches sum of holdings`);
+    assert.strictEqual(r.chg, expectedTot - expectedPv, `Unfiltered month ${m + 1} chg matches tot - prior tot`);
+    assert.strictEqual(r.add, 25196 + 10000, `Unfiltered month ${m + 1} add matches sum of deposits`);
+  }
+
+  console.log('PASS: Single-holding & filtered Monthly Portfolio Projection Interest Earned verified');
+})();
+
+
