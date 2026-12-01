@@ -192,14 +192,27 @@ document.addEventListener('keydown',e=>{
   else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus()}
 });
 function closeDrawer(returnFocus,immediate){drawerOpen=false;const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;overlay.classList&&overlay.classList.toggle('gpp-closing',!immediate&&!reduced);if(immediate||reduced){overlay.hidden=true}else{clearTimeout(drawerCloseTimer);drawerCloseTimer=setTimeout(()=>{if(!drawerOpen){overlay.hidden=true;overlay.classList&&overlay.classList.remove('gpp-closing')}},180)}}const trigger=document.getElementById('gpp-sel');if(trigger){trigger.setAttribute('aria-expanded','false');if(returnFocus)trigger.focus()}}
-function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;const portal=document.getElementById('gpp-drawer-portal');if(portal&&portal.__gppLazy)setPortalHTML(portal);const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');const target=document.querySelector('[data-gpp-search]')||document.querySelector('.gpp-close');if(target)target.focus()}
+function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;const portal=document.getElementById('gpp-drawer-portal');if(portal&&portal.__gppLazy)setPortalHTML(portal);applyFilter();const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');const target=document.querySelector('[data-gpp-search]')||document.querySelector('.gpp-close');if(target)target.focus()}
+function switchAndClose(id){
+  const P=ensure();
+  if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;
+  closeDrawer(false,true);
+  const portal=document.getElementById('gpp-drawer-portal');
+  if(portal)portal.__gppLazy=true;
+  if(!sw(id))return false;
+  const t=document.getElementById('gpp-sel');
+  if(t){t.setAttribute('aria-expanded','false');t.focus()}
+  const ap=ensure();
+  toast(translate('Switched to')+' '+displayName((ap&&ap.profiles[id]?ap.profiles[id]:P.profiles[id]).name));
+  return true;
+}
 document.addEventListener('click',e=>{
   if(e.target.closest){const kb=e.target.closest('details.gpp-kebab');if(!kb||e.target.closest('.gpp-menu button'))gppCloseMenus(null)}
   const trigger=e.target.closest&&e.target.closest('[data-gpp-drawer-trigger]');if(trigger){if(drawerOpen)closeDrawer(false);else openDrawer();return}
   if(e.target&&e.target.matches&&e.target.matches('[data-gpp-overlay]')){closeDrawer(true);return}
   if(e.target.closest&&e.target.closest('[data-gpp-close]')){closeDrawer(true);return}
   const card=e.target.closest&&e.target.closest('[data-gpp-card]');
-  if(card&&!(e.target.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){const id=card.dataset.gppCard;drawerOpen=false;if(sw(id)){const t=document.getElementById('gpp-sel');if(t){t.setAttribute('aria-expanded','false');t.focus()}toast(translate('Switched to')+' '+displayName(ensure().profiles[id].name))}return}
+  if(card&&!(e.target.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
   if(e.target&&e.target.id==='gpp-x'){dg.close();return}
   const b=e.target.closest&&e.target.closest('[data-gpp]');if(!b)return;
   const [act,id]=b.dataset.gpp.split(':'),P=ensure();if(!P)return;
@@ -212,7 +225,7 @@ document.addEventListener('click',e=>{
   else if(act==='cmpclear'){cmpSel=[];cmpMode=false;redrawDrawer()}
   else if(act==='det'){detOpen[id]=!detOpen[id];redrawDrawer()}
   else if(act==='ren'){gppAddReturnFocus='gpp-sel';drawerOpen=false;closeDrawer(false,true);nameDialog('ren',id)}
-  else if(act==='switch'){drawerOpen=false;if(sw(id)){const t=document.getElementById('gpp-sel');if(t){t.setAttribute('aria-expanded','false');t.focus()}toast(translate('Switched to')+' '+displayName(P.profiles[id].name))}}
+  else if(act==='switch'){switchAndClose(id)}
   else if(act==='dup'){const n=dup(id);if(n)toast('Duplicated as '+n)}
   else if(act==='del'){if(Object.keys(P.profiles).length<2){toast('Keep at least one person');return}
     confirmBox('Delete \u201c'+displayName(P.profiles[id].name)+'\u201d and their saved holdings? This cannot be undone.',()=>{const x=del(id);if(x)toast('Deleted '+displayName(x.snap.name),()=>restore(x))})}});

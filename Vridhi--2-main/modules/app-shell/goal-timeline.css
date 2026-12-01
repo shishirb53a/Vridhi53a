@@ -130,6 +130,9 @@ html body .fhp-card{border:1px solid var(--bd);border-radius:12px;background:var
 html body .fhp-card.fhp-cur{border-color:var(--rpc,var(--ac,#2563eb));box-shadow:0 0 0 1px var(--rpc,var(--ac,#2563eb)) inset}
 html body .fhp-card header{display:flex;align-items:center;gap:6px;flex-wrap:wrap}
 html body .fhp-card h3{margin:0;font-size:16px;margin-right:auto;overflow-wrap:anywhere}
+html body .fhp-card h3 .fhp-plan-link{display:inline;padding:0;margin:0;min-height:0;height:auto;border:0!important;border-radius:0;background:transparent!important;box-shadow:none!important;font:inherit;color:inherit;text-align:left;cursor:pointer;text-decoration:underline;text-decoration-color:transparent}
+html body .fhp-card h3 .fhp-plan-link:hover,html body .fhp-card h3 .fhp-plan-link:focus-visible{color:var(--ac,#2563eb);text-decoration-color:currentColor}
+html body .fhp-card h3 .fhp-plan-link:focus-visible{outline:2px solid var(--ac,#2563eb);outline-offset:2px;border-radius:4px}
 html body .fhp-chip{font-size:11px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;padding:2px 8px;border-radius:99px;border:1px solid var(--bd);color:var(--mu)}
 html body .fhp-chip.fhp-ok{color:#0f7a4e;border-color:#0f7a4e}html body .fhp-chip.fhp-bad{color:#be123c;border-color:#be123c}
 html body .fhp-chip.fhp-act{background:var(--rpc,var(--ac,#2563eb));border-color:transparent;color:#fff}
