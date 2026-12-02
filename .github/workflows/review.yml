@@ -55,12 +55,18 @@ jobs:
           fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');
           NODE
 
-      - name: Upload detailed JSON report
+      - name: Generate graphical HTML dashboard
+        if: always() && hashFiles('review-report.json') != ''
+        run: node Vridhi--2-main/tests/review-dashboard.js review-report.json review-dashboard.html
+
+      - name: Upload review dashboard and JSON report
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: vridhi-review-report
-          path: review-report.json
+          path: |
+            review-dashboard.html
+            review-report.json
           if-no-files-found: warn
           retention-days: 14
 
