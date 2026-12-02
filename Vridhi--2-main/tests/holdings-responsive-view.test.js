@@ -159,7 +159,7 @@ test('hold() and holdRows() exclude redundant top tabs, hp-gf-* classes, and Est
   assert.ok(rpUiJs.includes('UI.tab === "Holdings"') && rpUiJs.includes('#m .hp-head'), 'fhpBar hides #fhp bar on Holdings when unified header renders client switcher');
 });
 
-test('Portfolio Overview Widget aggregates values and renders multi-segmented bar chart dynamically in VM', () => {
+test('Holdings page omits Portfolio Overview banner (#hp-ov / .hp-overview) while keeping unified header, table, mobile cards, and Total summary row intact', () => {
   const ctx = createHoldingsVM();
   vm.runInNewContext(`
     UI.tab = 'Holdings';
@@ -182,25 +182,15 @@ test('Portfolio Overview Widget aggregates values and renders multi-segmented ba
   const pageHtml = ctx.hold();
   const navHtml = ctx.gpNav();
 
-  assert.ok(pageHtml.includes('Total Portfolio Value') && pageHtml.includes('₹ 2,65,31,185'), 'Aggregates exact Total Portfolio Value (₹ 2,65,31,185)');
-  assert.ok(pageHtml.includes('Yearly Contribution') && pageHtml.includes('₹ 11,20,488'), 'Aggregates exact Yearly Contribution (₹ 11,20,488)');
-  assert.ok(pageHtml.includes('Asset Allocation') && pageHtml.includes('5 Asset Classes') && pageHtml.includes('5 Holdings'), 'Renders compact Asset Allocation header with class and holding counts');
-  assert.ok(pageHtml.includes('id="hp-ov"') && pageHtml.includes('class="hp-overview"') && pageHtml.includes('class="card hp-card"'), 'Header, Overview (#hp-ov), and Holdings Table (.hp-card) render as three distinct parts');
-  assert.ok(holdingsCss.includes('grid-template-columns:auto auto minmax(0,1fr)') && holdingsCss.includes('#m #hp-ov') && holdingsCss.includes('hp-gh-name'), 'CSS styles standalone Overview card, neutral headers, and group header titles');
+  assert.ok(!pageHtml.includes('id="hp-ov"') && !pageHtml.includes('class="hp-overview"') && !pageHtml.includes('Asset Allocation'),
+    'Portfolio Overview banner (#hp-ov / .hp-overview) is not rendered on the Holdings page');
+  assert.ok(holdingsCss.includes('html body #m #hp-ov,html body .hp-overview{display:none!important}'),
+    'holdings.css enforces display:none!important on #hp-ov and .hp-overview');
+  assert.ok(pageHtml.includes('class="hp-head"') && pageHtml.includes('class="card hp-card"'),
+    'Unified header (.hp-head) is followed directly by the Holdings Table card (.hp-card)');
+  assert.ok(pageHtml.includes('₹ 2,65,31,185') && pageHtml.includes('₹ 11,20,488'),
+    'Total Portfolio Value (₹ 2,65,31,185) and Yearly Contribution (₹ 11,20,488) remain intact in the table and mobile summary rows');
 
-  assert.ok(pageHtml.includes('class="hp-ov-bar"'), 'Renders multi-segmented CSS bar chart');
-  const expectedShares = [
-    ['Equity', '42.7%'],
-    ['PF/PPF/SUK', '37.5%'],
-    ['Gratuity', '9.0%'],
-    ['Fixed Deposit', '7.7%'],
-    ['Savings AC', '3.0%']
-  ];
-  expectedShares.forEach(([cat, pct]) => {
-    assert.ok(pageHtml.includes(`${cat}</span><span class="hp-ov-pct">(${pct})</span>`), `Overview includes ${cat} (${pct})`);
-  });
-
-  // Check exact 3.0% case too (3.0% of 26531185 = 795,935; total 26531185 if Equity = 11343156 -> 42.8% or 42.7% + 37.5% + 9.0% + 7.7% + 3.0% = 99.9% rounding)
   assert.ok(pageHtml.includes('<th><button type="button" data-k="name"><span>Holding</span>') || pageHtml.includes('<span>Holding</span>'), 'Desktop table has Holding column');
   assert.ok(pageHtml.includes('<span>Current value</span>'), 'Desktop table has Current value column');
   assert.ok(pageHtml.includes('<span>Yearly contribution</span>'), 'Desktop table has Yearly contribution column');
@@ -217,10 +207,10 @@ test('Portfolio Overview Widget aggregates values and renders multi-segmented ba
   assert.ok(navHtml.includes('Summary') && navHtml.includes('View Holding') && navHtml.includes('Reports'), 'Bottom nav includes Summary, View Holding, Reports');
   assert.ok(navHtml.includes('data-gptab="Holdings" aria-current="page"'), 'View Holding tab is active');
 
-  // Verify dynamic search filter updates Overview + Total row
+  // Verify dynamic search filter updates Total row
   vm.runInNewContext(`UI.q = 'Nifty';`, ctx);
   const filteredHtml = ctx.hold();
-  assert.ok(filteredHtml.includes('₹ 1,13,40,000') && filteredHtml.includes('Total (1 Active Holding)') && filteredHtml.includes('100.0%'), 'Search dynamically recalculates portfolio total, bar segments, and summary row');
+  assert.ok(filteredHtml.includes('₹ 1,13,40,000') && filteredHtml.includes('Total (1 Active Holding)'), 'Search dynamically recalculates portfolio total and summary row');
 });
 
 console.log(`All ${passed} responsive Holdings view tests passed.`);

@@ -1508,3 +1508,4 @@ html body .hp-subline{
   html body .hp-card .hc .hp-card-kpis{grid-template-columns:1fr 1fr}
   html body .hp-card .hc .hp-card-kpis>div:last-child{grid-column:1/-1}
 }
+html body #m #hp-ov,html body .hp-overview{display:none!important}
