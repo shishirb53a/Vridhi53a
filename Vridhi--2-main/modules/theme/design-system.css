@@ -511,7 +511,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
 /* Base Button Hierarchy */
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body button:not(
   .ap-c
-):not(.ap-s):not(.uip-tc-sw):not(.fb):not(.swatch):not([data-hc]):not([data-cc]):not(.rpi):not(.dz-tab) {
+):not(.ap-s):not(.uip-tc-sw):not(.fb):not(.swatch):not([data-hc]):not([data-cc]):not(.rpi):not(.dz-tab):not([data-rk]):not(th button) {
   border-radius: var(--ds-r-ctl) !important;
   font-weight: 600;
   letter-spacing: -0.005em;
@@ -521,7 +521,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .tb button, .acts button, .hp-tools button, .vp-acts button, .rph-acts button,
   .st-bar button, .vod-toolbar button, .ap-ft button, dialog button
-):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]) {
+):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]):not([data-rk]):not(th button) {
   background: var(--ds-surface) !important;
   color: var(--tx) !important;
   border: 1px solid var(--ds-border) !important;
@@ -532,7 +532,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .tb button, .acts button, .hp-tools button, .vp-acts button, .rph-acts button,
   .st-bar button, .vod-toolbar button, .ap-ft button, dialog button
-):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]):hover:not(:disabled) {
+):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]):not([data-rk]):not(th button):hover:not(:disabled) {
   background: var(--ds-surface-2) !important;
   border-color: var(--ds-border-strong) !important;
   color: var(--tx) !important;
@@ -906,8 +906,14 @@ html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-skin="ente
 
 html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   table.rt, table.ht, table.vp-t, table.st-t, table.hz-t, table.sx-t,
-  table.ut, table.ent-t, table.vod-table
-) thead th button {
+  table.ut, table.ent-t, table.vod-table, table.gpp-cmp-table, table.vw-tb
+) :is(thead th, tbody > tr:first-child > th:not([scope="row"])) button {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
   color: var(--ds-tbl-hd-tx) !important;
   font-size: inherit;
   font-weight: 700;
@@ -925,7 +931,7 @@ html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-uhd="tint"
   border-bottom: 1.5px solid var(--ds-accent-border) !important;
 }
 
-html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-uhd="tint"][data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body table thead th button {
+html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-uhd="tint"][data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body table :is(thead th, tbody > tr:first-child > th:not([scope="row"])) button {
   color: var(--ds-accent) !important;
 }
 
@@ -937,6 +943,13 @@ html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-uhd="line"
   background: var(--ds-surface) !important;
   color: var(--tx) !important;
   border-bottom: 2px solid var(--ds-accent) !important;
+}
+
+html:not([data-minimal-theme="true"]):not([data-utcol="custom"])[data-uhd="line"][data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
+  table.rt, table.ht, table.vp-t, table.st-t, table.hz-t, table.sx-t,
+  table.ut, table.ent-t, table.vod-table, table.gpp-cmp-table, table.vw-tb
+) :is(thead th, tbody > tr:first-child > th:not([scope="row"])) button {
+  color: var(--tx) !important;
 }
 
 /* Row Lines (utl=on / utl=off) across ALL tables & reports */

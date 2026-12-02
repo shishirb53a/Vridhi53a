@@ -105,6 +105,17 @@ test('financial-statement.css and PDF export left-align headings, values, and fl
   assert.ok(maxJs.includes('.st-sv{display:flex;align-items:center;justify-content:flex-start;gap:4px}'), 'PDF print .st-sv must be left-aligned');
 });
 
+test('financial-statement.css keeps report & dialog table header sort buttons inline without button boxes', () => {
+  const inlineIdx = css.indexOf('/* Keep report & dialog table header sort buttons visually inline');
+  assert.ok(inlineIdx > -1, 'Inline header button reset block missing in financial-statement.css');
+  const inlineBlock = css.slice(inlineIdx, css.indexOf('}', inlineIdx) + 1);
+  assert.ok(inlineBlock.includes('dialog.hyd table') && inlineBlock.includes('dialog table'), 'Inline reset covers dialog#hydlg and dialog tables');
+  assert.ok(inlineBlock.includes(':is(thead th, tbody > tr:first-child > th:not([scope="row"])) button'), 'Inline reset covers both thead and implicit-tbody header buttons');
+  for (const prop of ['background: transparent !important;', 'border: 0 !important;', 'box-shadow: none !important;', 'padding: 0 !important;', 'min-height: 0 !important;']) {
+    assert.ok(inlineBlock.includes(prop), `Inline header button reset missing ${prop}`);
+  }
+});
+
 test('financial-statement.css has balanced braces', () => {
   const opens = (css.match(/\{/g) || []).length;
   const closes = (css.match(/\}/g) || []).length;

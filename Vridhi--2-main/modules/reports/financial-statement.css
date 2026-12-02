@@ -832,6 +832,35 @@ html:not(#vrx):not(#vry) body :is(
   text-align: left !important;
 }
 
+/* Keep report & dialog table header sort buttons visually inline (never boxed like dialog controls) */
+html:not(#vrx):not(#vry) body :is(
+  table.rt,
+  table.rs,
+  table.hz-t,
+  table.vp-t,
+  table.st-t,
+  table.ent-t,
+  table.vod-table,
+  table.sx-t,
+  table.hw-t,
+  table.fh-tbl,
+  .fh-tblw table,
+  table.gpp-table,
+  table.gpp-cmp-table,
+  table.vr-sn-t,
+  table.vw-tb,
+  dialog.hyd table,
+  dialog table
+) :is(thead th, tbody > tr:first-child > th:not([scope="row"])) button {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+  min-height: 0 !important;
+  height: auto !important;
+  border-radius: 0 !important;
+}
+
 html:not(#vrx):not(#vry) body table.hz-t td > .rtg {
   margin-left: 0 !important;
   margin-right: auto !important;

@@ -146,6 +146,29 @@ test('design-system.css covers all core views and responsive breakpoints', () =>
   assert.ok(css.includes('body #toast {\n  background: transparent !important;'), 'Empty #toast wrapper must stay transparent');
 });
 
+test('design-system.css excludes table header sort buttons from dialog button styling and covers implicit-tbody header rows', () => {
+  assert.ok(
+    css.includes('dialog button\n):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]):not([data-rk]):not(th button)'),
+    'Secondary dialog button selector must exclude [data-rk] and th button'
+  );
+  assert.ok(
+    css.includes('dialog button\n):not(.p):not(.go):not(.hp-add):not(#padd):not(.d):not(.del):not(.tbs):not(.ap-c):not(.ap-s):not(.uip-tc-sw):not([aria-pressed="true"]):not([aria-selected="true"]):not([data-rk]):not(th button):hover:not(:disabled)'),
+    'Secondary dialog button hover selector must exclude [data-rk] and th button'
+  );
+  assert.ok(
+    css.includes(':is(thead th, tbody > tr:first-child > th:not([scope="row"])) button'),
+    'Table header button styling must match both thead th and implicit-tbody header rows'
+  );
+  assert.ok(
+    css.includes('[data-uhd="tint"][data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body table :is(thead th, tbody > tr:first-child > th:not([scope="row"])) button'),
+    'Tinted header mode must style buttons in both thead and implicit-tbody headers'
+  );
+  assert.ok(
+    css.includes('[data-uhd="line"][data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is('),
+    'Underlined header mode must style buttons in both thead and implicit-tbody headers'
+  );
+});
+
 test('design-system.css has balanced braces', () => {
   const opens = (css.match(/\{/g) || []).length;
   const closes = (css.match(/\}/g) || []).length;
