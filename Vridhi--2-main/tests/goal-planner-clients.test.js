@@ -67,7 +67,7 @@ const dialog = {
   showModal() { this.open = true; },
   close() { this.open = false; if (this.listeners.close) this.listeners.close(); }
 };
-let renderCount = 0, saves = 0, confirmation, toastMessage;
+let renderCount = 0, saves = 0, confirmation, toastMessage, timeoutCalls = 0;
 const context = {
   window: null,
   S: state,
@@ -104,7 +104,7 @@ const context = {
   rvTog() { return '<div class="report-toggle"></div>'; },
   scrollTo() {},
   matchMedia() { return { matches: false }; },
-  setTimeout(callback) { callback(); return 1; },
+  setTimeout(callback) { timeoutCalls++; callback(); return timeoutCalls; },
   clearTimeout() {},
   Date,
   JSON,
@@ -147,6 +147,16 @@ assert.strictEqual(context.document.activeElement, closeButton, 'Opening moves f
 listeners.keydown({ key: 'Escape', target: { closest() { return null; } }, preventDefault() {} });
 assert.strictEqual(elements['gpp-drawer-overlay'].hidden, true, 'Escape closes the drawer');
 assert.strictEqual(elements['gpp-sel'].focused, true, 'Closing returns focus to the header client chip');
+const escapeCloseTimerCalls = timeoutCalls;
+listeners.click({
+  target: { closest(selector) { return selector === '[data-gpp-drawer-trigger]' ? elements['gpp-sel'] : null; } }
+});
+listeners.click({
+  target: { closest(selector) { return selector === '[data-gpp-close]' ? closeButton : null; } }
+});
+assert.strictEqual(elements['gpp-drawer-overlay'].hidden, true, 'X closes the client drawer immediately');
+assert.strictEqual(timeoutCalls, escapeCloseTimerCalls, 'X close does not schedule the 180ms animation timer');
+assert.strictEqual(elements['gpp-sel'].focused, true, 'X close restores focus to the client selector');
 function selectProfile(id) {
   listeners.click({
     target: {
