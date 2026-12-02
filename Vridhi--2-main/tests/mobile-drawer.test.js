@@ -975,6 +975,8 @@ test('Policies and all 4 Policy reports are integrated as left-menu sub-items on
     'VRPolicyUI exposes open(p, rep) and getState() for left-menu Policy and Policy Report sub-item navigation');
   assert.ok(policyUI.includes("function bar() { return ''; }") && policyUI.includes("function nav() { return ''; }") && !policyUI.includes('class="vp-pills"'),
     'Policies module bar(), nav(), and pRep() do not render redundant in-page Policies/Reports tab or pill bars');
+  assert.ok(!policyUI.includes("head('Policy reports'") && !policyUI.includes('Reports built from your policy data.'),
+    'pRep() does not render the redundant "Policy reports / Reports built from your policy data." header section');
   assert.ok(policyCss.includes('html body .vp-bar{display:none!important}') &&
     policyCss.includes('html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}') &&
     policyCss.includes('html body #vp-pg .vp-pills{display:none!important;margin:0}') &&
