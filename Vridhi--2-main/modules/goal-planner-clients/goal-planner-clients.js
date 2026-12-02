@@ -210,7 +210,7 @@ document.addEventListener('click',e=>{
   if(e.target.closest){const kb=e.target.closest('details.gpp-kebab');if(!kb||e.target.closest('.gpp-menu button'))gppCloseMenus(null)}
   const trigger=e.target.closest&&e.target.closest('[data-gpp-drawer-trigger]');if(trigger){if(drawerOpen)closeDrawer(false);else openDrawer();return}
   if(e.target&&e.target.matches&&e.target.matches('[data-gpp-overlay]')){closeDrawer(true);return}
-  if(e.target.closest&&e.target.closest('[data-gpp-close]')){closeDrawer(true);return}
+  if(e.target.closest&&e.target.closest('[data-gpp-close]')){closeDrawer(true,true);return}
   const card=e.target.closest&&e.target.closest('[data-gpp-card]');
   if(card&&!(e.target.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
   if(e.target&&e.target.id==='gpp-x'){dg.close();return}
