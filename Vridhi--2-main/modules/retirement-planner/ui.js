@@ -2237,6 +2237,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   const fhpUniqueId = (name, P) => { let base = fhpSlug(name), id = base, i = 2; while (id in Object.prototype || Object.prototype.hasOwnProperty.call(P.profiles, id)) id = base.slice(0, 20) + "-" + i++; return id; };
   const fhpTaken = (name, P, exceptId) => Object.keys(P.profiles).some(id => id !== exceptId && P.profiles[id].name.toLowerCase() === name.toLowerCase());
 
+  let fhpDrawerOpen = false, fhpCloseTimer = 0, fhpCmpSel = [], fhpCmpMode = false, fhpDetOpen = {}, fhpQuery = "", fhpReturnFocusId = "fhp-sel";
+  let fhpInMutation = false, fhpInlineVer = 0, fhpOpenKebab = null, fhpRepositionRaf = 0;
+
   function fhpSwitch(id, toPlan) {
     const P = fhpEnsure();
     if (!P || !Object.prototype.hasOwnProperty.call(P.profiles, id)) return false;
@@ -2249,6 +2252,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     hpReset();
     syncFromState();
     if (toPlan) RP.tab = "status";
+    fhpInlineVer++;
     if (typeof render === "function") render();
     return true;
   }
@@ -2268,7 +2272,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (!P || !P.profiles[id]) return "Could not rename.";
     if (!nm) return "Enter a name.";
     if (fhpTaken(nm, P, id)) return "A person with this name already exists.";
-    P.profiles[id].name = nm; if (typeof save === "function") save(); if (typeof render === "function") render();
+    P.profiles[id].name = nm;
+    fhpInlineVer++;
+    if (typeof save === "function") save(); if (typeof render === "function") render();
     return "";
   }
   function fhpDuplicate(id) {
@@ -2278,7 +2284,10 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     while (fhpTaken(nm, P)) nm = fhpName(src.name).slice(0, 24) + " (copy " + i++ + ")";
     const nid = fhpUniqueId(nm, P);
     P.profiles[nid] = { name: nm, v: src.v ? Object.assign({}, src.v) : null, t: src.t || 0, rep: src.rep ? 1 : 0, hold: src.hold ? JSON.parse(JSON.stringify(src.hold)) : undefined, created: Date.now() };
-    if (typeof save === "function") save(); if (typeof render === "function") render();
+    fhpInlineVer++;
+    if (typeof save === "function") save();
+    fhpInMutation = true;
+    try { if (typeof render === "function") render(); } finally { fhpInMutation = false; }
     fhpSyncOpenViews();
     return nm;
   }
@@ -2289,14 +2298,24 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     delete P.profiles[id];
     fhpCmpSel = fhpCmpSel.filter(x => x !== id);
     delete fhpDetOpen[id];
-    if (wasActive) fhpSwitch(Object.keys(P.profiles)[0], false); else { if (typeof save === "function") save(); if (typeof render === "function") render(); }
+    fhpInlineVer++;
+    fhpInMutation = true;
+    try {
+      if (wasActive) fhpSwitch(Object.keys(P.profiles)[0], false);
+      else { if (typeof save === "function") save(); if (typeof render === "function") render(); }
+    } finally { fhpInMutation = false; }
     fhpSyncOpenViews();
     return { id, snap, wasActive };
   }
   function fhpRestore(x) {
     const P = fhpEnsure(); if (!P || !x || P.profiles[x.id]) return;
     P.profiles[x.id] = x.snap;
-    if (x.wasActive) fhpSwitch(x.id, false); else { if (typeof save === "function") save(); if (typeof render === "function") render(); }
+    fhpInlineVer++;
+    fhpInMutation = true;
+    try {
+      if (x.wasActive) fhpSwitch(x.id, false);
+      else { if (typeof save === "function") save(); if (typeof render === "function") render(); }
+    } finally { fhpInMutation = false; }
     fhpSyncOpenViews();
   }
 
@@ -2322,8 +2341,11 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       P.profiles[fhpUniqueId(sm.name, P)] = { name: sm.name, v, t: Date.now(), rep: 0, created: Date.now() };
       added++;
     }
-    if (added && typeof save === "function") save();
-    if (typeof render === "function") render();
+    if (!added) return 0;
+    fhpInlineVer++;
+    if (typeof save === "function") save();
+    fhpInMutation = true;
+    try { if (typeof render === "function") render(); } finally { fhpInMutation = false; }
     fhpSyncOpenViews();
     return added;
   }
@@ -2440,8 +2462,21 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   })();
 
   const FHP_MINC = 2, FHP_MAXC = 5;
-  let fhpDrawerOpen = false, fhpCloseTimer = 0, fhpCmpSel = [], fhpCmpMode = false, fhpDetOpen = {}, fhpQuery = "", fhpReturnFocusId = "fhp-sel";
   const FHP_METRICS_CACHE = new Map();
+  const FHP_DATE_FMT = typeof Intl !== "undefined" && typeof Intl.DateTimeFormat === "function"
+    ? new Intl.DateTimeFormat("en-IN", { day: "numeric", month: "short", year: "numeric" })
+    : null;
+  const FHP_DATE_CACHE = new Map();
+  function fhpFmtDate(ts) {
+    if (!ts) return "\u2014";
+    const hit = FHP_DATE_CACHE.get(ts);
+    if (hit !== undefined) return hit;
+    const d = new Date(ts);
+    const s = FHP_DATE_FMT ? FHP_DATE_FMT.format(d) : d.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+    if (FHP_DATE_CACHE.size >= 64) FHP_DATE_CACHE.delete(FHP_DATE_CACHE.keys().next().value);
+    FHP_DATE_CACHE.set(ts, s);
+    return s;
+  }
   const fhpTr = key => typeof tr === "function" ? tr(key) : key;
   const fhpDisplayName = n => {
     const s = String(n == null ? "" : n).trim();
@@ -2460,43 +2495,53 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   function fhpMetrics(p, polSig) {
     if (!p || !p.v) return null;
-    if (FHE.validateAll(p.v).length !== 0) return { valid: false, ok: false };
     const pol = polSig !== undefined ? polSig : fhpPolicySig();
-    const sig = p.id + "|" + (p.active ? "1" : "0") + "|" + pol + "|" + JSON.stringify(p.v);
+    const lang = typeof S !== "undefined" && S && S.lang ? S.lang : "";
+    const sig = p.id + "|" + lang + "|" + pol + "|" + JSON.stringify(p.v);
     const hit = FHP_METRICS_CACHE.get(p.id);
-    if (hit && hit.sig === sig) return hit.val;
+    if (hit && hit.sig === sig) {
+      FHP_METRICS_CACHE.delete(p.id);
+      FHP_METRICS_CACHE.set(p.id, hit);
+      return hit.val;
+    }
     const P = fhpEnsure(), prevActive = P ? P.active : null;
-    if (P) P.active = p.id;
+    if (P && prevActive !== p.id) P.active = p.id;
     try {
-      const r = FHE.calculate(p.v), earnSum = FHE.earningSummary(p.v);
-      const until = Number(p.v.until), age = Number(p.v.age), retire = !FHE.isBlank(p.v.retire) ? Number(p.v.retire) : null;
+      const r = FHE.calculate(p.v);
       let val;
-      if (r && r.ok) {
-        const pct = r.needed > 0 ? r.available / r.needed * 100 : (r.available > 0 ? 100 : null);
-        val = {
-          valid: true, ok: true,
-          available: r.available, needed: r.needed, surplus: r.surplus, pct,
-          runout: r.runout,
-          lastUntilAge: r.runout ? r.runout - 1 : until,
-          lastUntilText: r.runout ? fhpTr("Age") + " " + (r.runout - 1) : fhpTr("Age") + " " + until + "+",
-          monthly: Number(p.v.monthly || 0), roi: Number(p.v.roi || 0),
-          growth: FHE.growthEngine(p.v), earnSum, age, retire, until
-        };
+      if (r && r.issues && r.issues.length) {
+        val = { valid: false, ok: false };
       } else {
-        val = { valid: true, ok: false, age, retire, until, earnSum };
+        const earnSum = FHE.earningSummary(p.v);
+        const until = Number(p.v.until), age = Number(p.v.age), retire = !FHE.isBlank(p.v.retire) ? Number(p.v.retire) : null;
+        if (r && r.ok) {
+          const pct = r.needed > 0 ? r.available / r.needed * 100 : (r.available > 0 ? 100 : null);
+          val = {
+            valid: true, ok: true,
+            available: r.available, needed: r.needed, surplus: r.surplus, pct,
+            runout: r.runout,
+            lastUntilAge: r.runout ? r.runout - 1 : until,
+            lastUntilText: r.runout ? fhpTr("Age") + " " + (r.runout - 1) : fhpTr("Age") + " " + until + "+",
+            monthly: Number(p.v.monthly || 0), roi: Number(p.v.roi || 0),
+            growth: FHE.growthEngine(p.v), earnSum, age, retire, until
+          };
+        } else {
+          val = { valid: true, ok: false, age, retire, until, earnSum };
+        }
       }
-      if (FHP_METRICS_CACHE.size >= 40) FHP_METRICS_CACHE.clear();
+      if (FHP_METRICS_CACHE.has(p.id)) FHP_METRICS_CACHE.delete(p.id);
+      else if (FHP_METRICS_CACHE.size >= 40) FHP_METRICS_CACHE.delete(FHP_METRICS_CACHE.keys().next().value);
       FHP_METRICS_CACHE.set(p.id, { sig, val });
       return val;
     } catch (e) {
       return { valid: true, ok: false };
     } finally {
-      if (P && prevActive !== null) P.active = prevActive;
+      if (P && prevActive !== null && P.active !== prevActive) P.active = prevActive;
     }
   }
   function fhpRowData(p, polSig) {
     const m = fhpMetrics(p, polSig), ok = !!(m && m.valid && m.ok), hasPlan = !!(p && p.v);
-    const upd = p && p.t ? new Date(p.t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "\u2014";
+    const upd = fhpFmtDate(p && p.t);
     return {
       p, m, hasPlan, valid: !!(m && m.valid), ok, onTrack: !!(ok && m.surplus >= 0),
       available: ok ? m.available : 0, needed: ok ? m.needed : 0, surplus: ok ? m.surplus : null,
@@ -2562,7 +2607,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       const name = `<button type="button" class="fhp-plan-link" data-fhp="switch:${esc(p.id)}" aria-label="${esc(fhpTr("Open plan") + " " + dn)}" title="${esc(dn)}">${esc(dn)}</button>${p.active ? `<span class="fhp-chip fhp-act">${esc(fhpTr("Active"))}</span>` : ""}${p.id === best ? `<span class="gpp-best-tag" title="${esc(fhpTr("Best performing plan"))}">\u2605 ${esc(fhpTr("Best"))}</span>` : ""}`;
       const fundedCell = r.ok && r.pct != null ? `<div class="gpp-prog-wrap"><span class="gpp-pct">${esc(fhpPc1(r.pct))}</span>${fhpProgressBar(r.pct, r.onTrack)}</div>` : `\u2014`;
       return `<tr class="gpp-row${p.active ? " is-active" : ""}${sel ? " is-selected" : ""}" data-fhp-card="${esc(p.id)}" data-fhp-card-name="${esc(dn.toLowerCase())}">`
-        + `<td class="gpp-c-sel" data-label=""><input type="checkbox" class="gpp-chk" data-fhp-sel="${esc(p.id)}" aria-label="${esc(fhpTr("Select") + " " + dn)}"${sel ? " checked" : ""}${dis ? ` disabled title="${esc(chkTitle)}"` : ""}></td>`
+        + `<td class="gpp-c-sel" data-label=""><input type="checkbox" class="gpp-chk" data-fhp-sel="${esc(p.id)}"${r.ok ? "" : ' data-fhp-incomplete="1"'} aria-label="${esc(fhpTr("Select") + " " + dn)}"${sel ? " checked" : ""}${dis ? ` disabled title="${esc(chkTitle)}"` : ""}></td>`
         + `<td class="gpp-c-name" data-label="${esc(fhpTr("Plan Name"))}">${name}</td>`
         + `<td data-label="${esc(fhpTr("Status"))}"><span class="gpp-status${st.cls}">${esc(st.label)}</span></td>`
         + `<td class="num" data-label="${esc(fhpTr("Corpus Today"))}">${r.ok ? esc(fhpMoney(r.available)) : "\u2014"}</td>`
@@ -2589,7 +2634,8 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     ];
   }
   function fhpCompareHTML(rows) {
-    const sel = fhpCmpSel.map(id => rows.find(r => r.p.id === id)).filter(r => r && r.ok);
+    const byId = new Map(rows.map(r => [r.p.id, r]));
+    const sel = fhpCmpSel.map(id => byId.get(id)).filter(r => r && r.ok);
     if (sel.length < FHP_MINC) { fhpCmpMode = false; return ""; }
     const best = fhpBestId(sel), bestRow = sel.find(r => r.p.id === best);
     const head = sel.map(r => {
@@ -2645,32 +2691,65 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     return portal;
   }
   function fhpSetPortalHTML(portal) {
-    if (!portal) return;
+    if (!portal) return false;
     const html = window.fhpDrawerHTML();
     portal.__fhpLazy = false;
-    if (portal.__fhpHtml !== html) { portal.__fhpHtml = html; portal.innerHTML = html; }
+    if (portal.__fhpHtml !== html) {
+      portal.__fhpHtml = html;
+      portal.innerHTML = html;
+      fhpOpenKebab = null;
+      return true;
+    }
+    return false;
   }
-  function fhpEnsurePortalLazy() {
+  function fhpEnsurePortalLazy(top) {
     const portal = fhpGetPortal();
     if (!portal) return null;
-    if (fhpDrawerOpen) fhpSetPortalHTML(portal);
-    else portal.__fhpLazy = true;
+    if (fhpDrawerOpen) {
+      if (top !== false && !fhpInMutation) fhpSetPortalHTML(portal);
+    } else {
+      portal.__fhpLazy = true;
+    }
     return portal;
   }
-  function fhpApplyFilter(scope) {
+  function fhpApplyFilter(scope, freshlyRendered) {
     const rootEl = scope || (typeof document !== "undefined" ? document : null);
     if (!rootEl || !rootEl.querySelectorAll) return;
     const q = fhpQuery.trim().toLowerCase();
+    if (freshlyRendered && !q) return;
+    const rows = rootEl.querySelectorAll("[data-fhp-card]");
+    let detMap = null;
+    const hasOpenDet = Object.keys(fhpDetOpen).some(k => fhpDetOpen[k]);
     let shown = 0;
-    rootEl.querySelectorAll("[data-fhp-card]").forEach(row => {
-      const hit = String(row.dataset && row.dataset.fhpCardName || "").includes(q);
-      row.hidden = !hit;
+    for (let i = 0; i < rows.length; i++) {
+      const row = rows[i];
+      const hit = !q || String(row.dataset && row.dataset.fhpCardName || "").includes(q);
+      if (row.hidden !== !hit) row.hidden = !hit;
       if (hit) shown++;
-      const d = rootEl.querySelector(`[data-fhp-card-detail="${row.dataset.fhpCard}"]`);
-      if (d) d.hidden = !hit;
-    });
-    const n = rootEl.querySelector("[data-fhp-none]");
-    if (n) n.hidden = shown > 0 || !q;
+      if (hasOpenDet) {
+        const cid = row.dataset && row.dataset.fhpCard;
+        let d = null;
+        const nxt = row.nextElementSibling;
+        if (nxt !== undefined) {
+          if (nxt && nxt.dataset && nxt.dataset.fhpCardDetail === cid) d = nxt;
+        } else {
+          if (!detMap) {
+            detMap = new Map();
+            const dets = rootEl.querySelectorAll("[data-fhp-card-detail]");
+            if (dets && dets.length) {
+              for (let j = 0; j < dets.length; j++) detMap.set(dets[j].dataset && dets[j].dataset.fhpCardDetail, dets[j]);
+            }
+          }
+          d = detMap.get(cid) || (rootEl.querySelector ? rootEl.querySelector(`[data-fhp-card-detail="${cid}"]`) : null);
+        }
+        if (d && d.hidden !== !hit) d.hidden = !hit;
+      }
+    }
+    const n = rootEl.querySelector ? rootEl.querySelector("[data-fhp-none]") : null;
+    if (n) {
+      const hideNone = shown > 0 || !q;
+      if (n.hidden !== hideNone) n.hidden = hideNone;
+    }
   }
   function fhpSetExpanded(open) {
     if (typeof document === "undefined" || !document.querySelectorAll) return;
@@ -2683,8 +2762,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     fhpDrawerOpen = true;
     if (triggerId) fhpReturnFocusId = triggerId;
     const portal = fhpGetPortal();
-    if (portal && (portal.__fhpLazy || !portal.__fhpHtml)) fhpSetPortalHTML(portal);
-    fhpApplyFilter(portal);
+    let rebuilt = false;
+    if (portal && (portal.__fhpLazy || portal.__fhpHtml == null)) rebuilt = fhpSetPortalHTML(portal);
+    fhpApplyFilter(portal, rebuilt);
     const overlay = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-overlay") : null;
     if (overlay) {
       if (overlay.classList && overlay.classList.remove) overlay.classList.remove("gpp-closing");
@@ -2697,6 +2777,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   function fhpCloseDrawer(returnFocus, immediate) {
     fhpDrawerOpen = false;
+    fhpOpenKebab = null;
     const overlay = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-overlay") : null;
     if (overlay) {
       const reduced = typeof window !== "undefined" && window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -2724,16 +2805,26 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (!portal) return;
     const list0 = portal.querySelector ? portal.querySelector("[data-fhp-client-list]") : null;
     const top = list0 ? list0.scrollTop : 0;
-    fhpSetPortalHTML(portal);
-    const l = portal.querySelector ? portal.querySelector("[data-fhp-client-list]") : null;
-    if (l) l.scrollTop = top;
-    fhpApplyFilter(portal);
+    const rebuilt = fhpSetPortalHTML(portal);
+    if (rebuilt) {
+      const l = portal.querySelector ? portal.querySelector("[data-fhp-client-list]") : null;
+      if (l) l.scrollTop = top;
+    }
+    fhpApplyFilter(portal, rebuilt);
   }
   function fhpRedrawInline() {
     const box = typeof document !== "undefined" && document.querySelector ? document.querySelector("[data-fhp-inline]") : null;
     if (!box) return;
-    box.innerHTML = fhpInlineInnerHTML();
-    fhpApplyFilter(box);
+    const html = fhpInlineInnerHTML();
+    let rebuilt = false;
+    if (box.__fhpHtml !== html) {
+      box.__fhpHtml = html;
+      box.innerHTML = html;
+      if (box.dataset) box.dataset.fhpV = String(fhpInlineVer);
+      fhpOpenKebab = null;
+      rebuilt = true;
+    }
+    fhpApplyFilter(box, rebuilt);
   }
   function fhpSyncOpenViews() {
     if (fhpDrawerOpen) fhpRedrawDrawer();
@@ -2742,7 +2833,13 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       if (portal) portal.__fhpLazy = true;
     }
     const inline = typeof document !== "undefined" && document.querySelector ? document.querySelector("[data-fhp-inline]") : null;
-    if (inline) fhpRedrawInline();
+    if (inline) {
+      if (inline.dataset && inline.dataset.fhpV === String(fhpInlineVer)) {
+        if (fhpQuery.trim()) fhpApplyFilter(inline, false);
+      } else {
+        fhpRedrawInline();
+      }
+    }
   }
   function fhpSwitchAndClose(id, toPlan) {
     const P = fhpEnsure();
@@ -2768,7 +2865,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function fhpBarHTML(top) {
     const id = top ? "fhp-sel" : "fhp-sel-m", clients = fhpList(), active = clients.find(p => p.active);
     const label = active ? fhpDisplayName(active.name) : fhpTr("Add person\u2026");
-    fhpEnsurePortalLazy();
+    fhpEnsurePortalLazy(top);
     const T = value => esc(fhpTr(value));
     return `<span class="fhp-l" id="${id}-label">${T("Client")}</span><button type="button" class="client-trigger fhp-client-trigger" id="${id}" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}" aria-label="${T("Client")}: ${esc(label)}"><span class="client-trigger-value" id="${id}-value">${esc(label)}</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button>`;
   }
@@ -2806,35 +2903,59 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     menu.style.top = top + "px"; menu.style.left = left + "px"; menu.style.visibility = "";
   }
   function fhpCloseMenus(except) {
+    if (fhpOpenKebab && fhpOpenKebab !== except && fhpOpenKebab.removeAttribute) {
+      fhpOpenKebab.removeAttribute("open");
+      if (!except) fhpOpenKebab = null;
+    }
+    if (!except) {
+      if (!fhpOpenKebab) return;
+      fhpOpenKebab = null;
+    }
     if (typeof document === "undefined" || !document.querySelectorAll) return;
     document.querySelectorAll("details.fhp-kebab[open]").forEach(d => { if (d !== except && d.removeAttribute) d.removeAttribute("open"); });
   }
   document.addEventListener("toggle", e => {
     const d = e.target;
     if (!d || !d.matches || !d.matches("details.fhp-kebab")) return;
-    if (d.open) { fhpCloseMenus(d); fhpPlaceMenu(d); }
+    if (d.open) { fhpOpenKebab = d; fhpCloseMenus(d); fhpPlaceMenu(d); }
+    else if (fhpOpenKebab === d) { fhpOpenKebab = null; }
   }, true);
+  function fhpRepositionMenuNow() {
+    fhpRepositionRaf = 0;
+    const o = fhpOpenKebab;
+    if (!o || !o.open || o.isConnected === false) { fhpOpenKebab = null; return; }
+    fhpPlaceMenu(o);
+  }
   function fhpRepositionMenu() {
-    if (typeof document === "undefined" || !document.querySelector) return;
-    const o = document.querySelector("details.fhp-kebab[open]");
-    if (o) fhpPlaceMenu(o);
+    if (!fhpOpenKebab) return;
+    if (typeof requestAnimationFrame === "function") {
+      if (!fhpRepositionRaf) fhpRepositionRaf = requestAnimationFrame(fhpRepositionMenuNow);
+    } else {
+      fhpRepositionMenuNow();
+    }
   }
   if (typeof window !== "undefined" && typeof window.addEventListener === "function") window.addEventListener("resize", fhpRepositionMenu);
   document.addEventListener("scroll", fhpRepositionMenu, true);
 
   document.addEventListener("keydown", e => {
+    if (!fhpDrawerOpen) {
+      if (e.key !== "Escape") return;
+      const om = (fhpOpenKebab && fhpOpenKebab.open) ? fhpOpenKebab : (typeof document !== "undefined" && document.querySelector ? document.querySelector("details.fhp-kebab[open]") : null);
+      if (om) { e.preventDefault(); const sm = om.querySelector && om.querySelector("summary"); if (om.removeAttribute) om.removeAttribute("open"); fhpOpenKebab = null; if (sm && sm.focus) sm.focus(); }
+      return;
+    }
     const overlay = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-overlay") : null;
     if (!overlay || overlay.hidden) {
-      if (e.key === "Escape" && typeof document !== "undefined" && document.querySelector) {
-        const om = document.querySelector("details.fhp-kebab[open]");
-        if (om) { e.preventDefault(); const sm = om.querySelector && om.querySelector("summary"); if (om.removeAttribute) om.removeAttribute("open"); if (sm && sm.focus) sm.focus(); }
+      if (e.key === "Escape") {
+        const om = (fhpOpenKebab && fhpOpenKebab.open) ? fhpOpenKebab : (typeof document !== "undefined" && document.querySelector ? document.querySelector("details.fhp-kebab[open]") : null);
+        if (om) { e.preventDefault(); const sm = om.querySelector && om.querySelector("summary"); if (om.removeAttribute) om.removeAttribute("open"); fhpOpenKebab = null; if (sm && sm.focus) sm.focus(); }
       }
       return;
     }
     const dialog = document.getElementById("fhp-drawer"); if (!dialog) return;
     if (e.key === "Escape") {
-      const om = dialog.querySelector && dialog.querySelector("details.fhp-kebab[open]");
-      if (om) { e.preventDefault(); const sm = om.querySelector && om.querySelector("summary"); if (om.removeAttribute) om.removeAttribute("open"); if (sm && sm.focus) sm.focus(); return; }
+      const om = (fhpOpenKebab && fhpOpenKebab.open) ? fhpOpenKebab : (dialog.querySelector && dialog.querySelector("details.fhp-kebab[open]"));
+      if (om) { e.preventDefault(); const sm = om.querySelector && om.querySelector("summary"); if (om.removeAttribute) om.removeAttribute("open"); fhpOpenKebab = null; if (sm && sm.focus) sm.focus(); return; }
       e.preventDefault(); fhpCloseDrawer(true); return;
     }
     if (e.key !== "Tab") return;
@@ -2846,7 +2967,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   });
 
   document.addEventListener("click", e => {
-    if (e.target && e.target.closest) {
+    if (fhpOpenKebab && e.target && e.target.closest) {
       const kb = e.target.closest("details.fhp-kebab");
       if (!kb || e.target.closest(".gpp-menu button")) fhpCloseMenus(null);
     }
@@ -2905,6 +3026,47 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }
   });
 
+  function fhpUpdateSelectionInScope(scope) {
+    if (!scope || !scope.querySelector || !scope.querySelectorAll) return false;
+    const cmpBtn = scope.querySelector('[data-fhp="compare"]');
+    const selHint = scope.querySelector(".gpp-sel-hint");
+    if (!cmpBtn || !selHint) return false;
+    const n = fhpCmpSel.length, maxed = n >= FHP_MAXC, ready = n >= FHP_MINC;
+    selHint.textContent = n < FHP_MINC ? fhpTr("Select 2\u20135 plans to compare") : n > FHP_MAXC ? "" : n + " " + fhpTr("selected");
+    cmpBtn.disabled = !ready;
+    cmpBtn.textContent = fhpTr("Compare") + (n ? ` (${n})` : "");
+    let clrBtn = scope.querySelector('[data-fhp="cmpclear"]');
+    if (n && !clrBtn && cmpBtn.parentNode && typeof document !== "undefined" && document.createElement) {
+      clrBtn = document.createElement("button");
+      clrBtn.type = "button";
+      clrBtn.className = "gpp-act";
+      if (clrBtn.setAttribute) clrBtn.setAttribute("data-fhp", "cmpclear");
+      else clrBtn.dataset = { fhp: "cmpclear" };
+      clrBtn.textContent = fhpTr("Clear");
+      cmpBtn.parentNode.insertBefore(clrBtn, cmpBtn);
+    } else if (!n && clrBtn && clrBtn.parentNode) {
+      clrBtn.parentNode.removeChild(clrBtn);
+    }
+    const maxMsg = fhpTr("You can compare up to 5 plans");
+    const incMsg = fhpTr("Complete the plan to compare");
+    scope.querySelectorAll("[data-fhp-sel]").forEach(cb => {
+      const cid = cb.dataset && cb.dataset.fhpSel;
+      const isSel = fhpCmpSel.indexOf(cid) > -1;
+      const inc = !!(cb.dataset && cb.dataset.fhpIncomplete === "1");
+      const dis = inc || (!isSel && maxed);
+      cb.checked = isSel;
+      cb.disabled = dis;
+      if (inc) cb.title = incMsg;
+      else if (dis) cb.title = maxMsg;
+      else if (cb.removeAttribute) cb.removeAttribute("title");
+      else cb.title = "";
+      const row = cb.closest && cb.closest("[data-fhp-card]");
+      if (row && row.classList && row.classList.toggle) row.classList.toggle("is-selected", isSel);
+    });
+    scope.__fhpHtml = "";
+    return true;
+  }
+
   document.addEventListener("change", e => {
     const c = e.target && e.target.matches && e.target.matches("[data-fhp-sel]") ? e.target : null; if (!c) return;
     const id = c.dataset.fhpSel, at = fhpCmpSel.indexOf(id);
@@ -2917,19 +3079,27 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       fhpCmpSel.splice(at, 1);
     }
     const inDrawer = !!(c.closest && c.closest("#fhp-drawer-portal"));
-    if (inDrawer || fhpDrawerOpen) fhpRedrawDrawer();
-    const inline = document.querySelector && document.querySelector("[data-fhp-inline]");
-    if (inline) fhpRedrawInline();
-    const scope = inDrawer ? document.getElementById("fhp-drawer-portal") : document.querySelector("[data-fhp-inline]");
-    const again = scope && scope.querySelector ? scope.querySelector(`[data-fhp-sel="${id}"]`) : null;
-    if (again && again.focus) again.focus();
+    const portal = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-portal") : null;
+    const inline = typeof document !== "undefined" && document.querySelector ? document.querySelector("[data-fhp-inline]") : null;
+    let needRefocus = false;
+    if ((inDrawer || fhpDrawerOpen) && portal) {
+      if (!fhpUpdateSelectionInScope(portal)) { fhpRedrawDrawer(); if (inDrawer) needRefocus = true; }
+    }
+    if (inline) {
+      if (!fhpUpdateSelectionInScope(inline)) { fhpRedrawInline(); if (!inDrawer) needRefocus = true; }
+    }
+    if (needRefocus) {
+      const scope = inDrawer ? portal : inline;
+      const again = scope && scope.querySelector ? scope.querySelector(`[data-fhp-sel="${id}"]`) : null;
+      if (again && again.focus) again.focus();
+    }
   });
 
   document.addEventListener("input", e => {
     if (!e.target || !e.target.matches || !e.target.matches("[data-fhp-search]")) return;
     fhpQuery = e.target.value;
     const scope = (e.target.closest && (e.target.closest("#fhp-drawer-portal") || e.target.closest("[data-fhp-inline]"))) || document;
-    fhpApplyFilter(scope);
+    fhpApplyFilter(scope, false);
   });
 
   window.fhpCompareState = function () { return { selected: fhpCmpSel.slice(), comparing: fhpCmpMode }; };
@@ -2941,7 +3111,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   /* Reports > Clients: unified table + comparison view */
   function fhpCards() {
-    return `<section class="fhp-inline-clients" data-fhp-inline aria-label="${esc(fhpTr("Clients and plans"))}">${fhpInlineInnerHTML()}</section>`;
+    return `<section class="fhp-inline-clients" data-fhp-inline data-fhp-v="${fhpInlineVer}" aria-label="${esc(fhpTr("Clients and plans"))}">${fhpInlineInnerHTML()}</section>`;
   }
 
   /* A welcoming header for the client: initials badge, "prepared for", the name in large type and a one-line summary of the plan. Shared by both planners. */

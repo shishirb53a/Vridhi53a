@@ -196,7 +196,7 @@ function makeContext() {
         return null;
       },
       createElement(tag) {
-        const el = makeScopeHelpers({ tagName: tag, id: '', _html: '' }, true);
+        const el = makeScopeHelpers({ tagName: tag, id: '', _html: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); } }, true);
         Object.defineProperty(el, 'innerHTML', {
           get() { return this._html; },
           set(val) { this._html = val; parsePortalState(val); }
@@ -476,12 +476,28 @@ function dispatch(listeners, type, evt) {
     'Inline Reports -> Clients renders unified comparison table and plan-name links'
   );
 
-  // I. Metric caching avoids redundant engine recalculation on repeated drawer redraws
+  // I. Metric caching avoids redundant engine recalculation on client switch & repeated drawer redraws
+  let valCount = 0;
+  const origVal = FHE.validateAll;
+  FHE.validateAll = function () { valCount++; return origVal.apply(this, arguments); };
+
   const beforeReopenCalc = calcCount;
+  const beforeReopenVal = valCount;
   dispatch(listeners, 'click', {
     target: { closest(sel) { return sel === '[data-fhp-drawer-trigger]' ? env.triggerEl : null; } }
   });
   const afterFirstReopenCalc = calcCount;
+  assert.strictEqual(
+    afterFirstReopenCalc,
+    beforeReopenCalc,
+    'Switching active client causes zero redundant FHE.calculate recomputations when reopening Clients drawer'
+  );
+  assert.strictEqual(
+    valCount,
+    beforeReopenVal,
+    'Opening Clients drawer hits FHP_METRICS_CACHE without pre-validating every client plan'
+  );
+
   dispatch(listeners, 'click', {
     target: { closest(sel) { return sel === '[data-fhp]' ? { dataset: { fhp: 'det:meera' }, closest: () => env.portal } : null; } }
   });
@@ -490,7 +506,116 @@ function dispatch(listeners, type, evt) {
     afterFirstReopenCalc,
     'Expanding details reuses FHP_METRICS_CACHE without recomputing every client plan'
   );
-  assert.ok(afterFirstReopenCalc - beforeReopenCalc <= 2, 'Only active-flag-changed clients recompute after switch');
+  assert.strictEqual(
+    valCount,
+    beforeReopenVal,
+    'Expanding details triggers zero FHE.validateAll calls'
+  );
 
-  console.log('  ok   Retirement Planner Clients drawer, inline table, compare matrix, lazy portal, caching, and keyboard access work cleanly');
+  // J. O(1) scroll handler skips DOM queries when no kebab menu is open
+  let kebabQueryCount = 0;
+  const origDocQS = context.document.querySelector;
+  context.document.querySelector = function (sel) {
+    if (sel && sel.includes('fhp-kebab')) kebabQueryCount++;
+    return origDocQS.apply(this, arguments);
+  };
+  dispatch(listeners, 'scroll', {});
+  assert.strictEqual(kebabQueryCount, 0, 'Global scroll listener exits O(1) without querying DOM when no kebab menu is open');
+  context.document.querySelector = origDocQS;
+
+  // K. Duplicate mutation rebuilds drawer HTML only once per render/sync cycle
+  let drawerBuildCount = 0;
+  const origDrawerHTML = context.fhpDrawerHTML;
+  context.fhpDrawerHTML = function () { drawerBuildCount++; return origDrawerHTML.apply(this, arguments); };
+  dispatch(listeners, 'click', {
+    target: { closest(sel) { return sel === '[data-fhp]' ? { dataset: { fhp: 'dup:feasible' }, closest: () => env.portal } : null; } }
+  });
+  assert.strictEqual(drawerBuildCount, 1, 'Duplicate mutation rebuilds open drawer once, not multiple times');
+  context.fhpDrawerHTML = origDrawerHTML;
+
+  // L. 30-client LRU engine cache & FHP_METRICS_CACHE stability + surgical checkbox selection
+  for (let idx = Object.keys(context.S.fhp.profiles).length; idx < 30; idx++) {
+    const pid = 'client-' + idx;
+    context.S.fhp.profiles[pid] = {
+      name: 'Client ' + idx,
+      v: buildPlan(FHE, { age: String(35 + (idx % 20)), retire: '60', until: '85', corpus: String(15000000 + idx * 1000000), monthly: '85000', children: '0' }),
+      t: 1700000000000 + idx * 1000,
+      rep: 0,
+      created: idx + 10
+    };
+  }
+  const before30Calc = calcCount;
+  env.portal.__fhpLazy = true;
+  dispatch(listeners, 'click', { target: { closest(sel) { return sel === '[data-fhp-close]' ? env.closeBtnEl : null; } } });
+  dispatch(listeners, 'click', { target: { closest(sel) { return sel === '[data-fhp-drawer-trigger]' ? env.triggerEl : null; } } });
+  const addedPlansComputed = calcCount - before30Calc;
+  assert.ok(addedPlansComputed > 0 && addedPlansComputed <= 23, 'Only newly added plans compute on 30-client drawer open');
+
+  const after30OpenCalc = calcCount;
+  // Re-open after closing without edits: 0 calculations and 0 validations across all 30 clients
+  dispatch(listeners, 'click', { target: { closest(sel) { return sel === '[data-fhp]' ? { dataset: { fhp: 'switch:client-25' }, closest: () => env.portal } : null; } } });
+  const afterSwitch30Calc = calcCount;
+  const afterSwitch30Val = valCount;
+  dispatch(listeners, 'click', { target: { closest(sel) { return sel === '[data-fhp-drawer-trigger]' ? env.triggerEl : null; } } });
+  assert.strictEqual(calcCount, afterSwitch30Calc, 'Reopening 30-client drawer after switching client incurs 0 recalculations');
+  assert.strictEqual(valCount, afterSwitch30Val, 'Reopening 30-client drawer incurs 0 duplicate validations');
+  assert.ok(afterSwitch30Calc - after30OpenCalc <= 2, 'Switching active client among 30 clients only evaluates the newly active plan (LRU cache retained)');
+
+  // M. Surgical checkbox DOM update avoids full innerHTML rebuild when toolbar elements are present
+  const cmpBtnStub = { disabled: true, textContent: 'Compare', parentNode: { insertBefore() {}, removeChild() {} } };
+  const selHintStub = { textContent: 'Select 2–5 plans to compare' };
+  const cbStub = {
+    checked: true,
+    disabled: false,
+    title: '',
+    dataset: { fhpSel: 'feasible' },
+    matches(s) { return s === '[data-fhp-sel]'; },
+    closest(s) {
+      if (s === '#fhp-drawer-portal') return env.portal;
+      if (s === '[data-fhp-card]') return { classList: { toggle() {} } };
+      return null;
+    }
+  };
+  const origPortalQS = env.portal.querySelector;
+  const origPortalQSA = env.portal.querySelectorAll;
+  env.portal.querySelector = function (sel) {
+    if (sel === '[data-fhp="compare"]') return cmpBtnStub;
+    if (sel === '.gpp-sel-hint') return selHintStub;
+    if (sel === '[data-fhp="cmpclear"]') return null;
+    return origPortalQS.apply(this, arguments);
+  };
+  const cbStub2 = {
+    checked: true,
+    disabled: false,
+    title: '',
+    dataset: { fhpSel: 'meera' },
+    matches(s) { return s === '[data-fhp-sel]'; },
+    closest(s) {
+      if (s === '#fhp-drawer-portal') return env.portal;
+      if (s === '[data-fhp-card]') return { classList: { toggle() {} } };
+      return null;
+    }
+  };
+  env.portal.querySelectorAll = function (sel) {
+    if (sel === '[data-fhp-sel]') return [cbStub, cbStub2];
+    return origPortalQSA.apply(this, arguments);
+  };
+  const beforeSurgicalDrawer = env.portal.innerHTML;
+  let surgicalBuilds = 0;
+  context.fhpDrawerHTML = function () { surgicalBuilds++; return origDrawerHTML.apply(this, arguments); };
+  dispatch(listeners, 'change', { target: cbStub });
+  assert.strictEqual(surgicalBuilds, 0, 'Compare checkbox toggle updates DOM surgically without rebuilding table HTML');
+  assert.strictEqual(env.portal.innerHTML, beforeSurgicalDrawer, 'Surgical update preserves existing table DOM');
+  assert.strictEqual(selHintStub.textContent, 'Select 2\u20135 plans to compare', 'Surgical update preserves hint when fewer than 2 selected');
+  assert.strictEqual(cmpBtnStub.textContent, 'Compare (1)', 'Surgical update refreshes Compare button count');
+  assert.strictEqual(cmpBtnStub.disabled, true, 'Compare button stays disabled with 1 selected');
+
+  cbStub2.checked = true;
+  dispatch(listeners, 'change', { target: cbStub2 });
+  assert.strictEqual(surgicalBuilds, 0, 'Second compare checkbox toggle also updates DOM surgically');
+  assert.strictEqual(selHintStub.textContent, '2 selected', 'Surgical update refreshes selection hint when 2+ plans selected');
+  assert.strictEqual(cmpBtnStub.textContent, 'Compare (2)', 'Surgical update refreshes Compare button count to 2');
+  assert.strictEqual(cmpBtnStub.disabled, false, 'Compare button enables once 2 plans are selected');
+
+  console.log('  ok   Retirement Planner Clients drawer, inline table, compare matrix, lazy portal, caching, surgical updates, and keyboard access work cleanly');
 })();

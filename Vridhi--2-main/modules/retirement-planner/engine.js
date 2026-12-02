@@ -238,7 +238,7 @@
      sub-tabs that are not currently showing. Cross-field rules and timing checks need valid
      numbers, so they only run once no field problem or rule violation precedes them. Timing
      problems never block each other, so every education / wedding timing violation is reported. */
-  const FH_CACHE_MAX = 8;
+  const FH_CACHE_MAX = 40, FH_SIM_CACHE_MAX = 64, FH_HZ_CACHE_MAX = 12;
   const _valCache = new Map(), _simCache = new Map(), _calcCache = new Map(), _hzCache = new Map();
   function fhInpSig(inp) {
     if (!inp || typeof inp !== "object") return "";
@@ -247,14 +247,21 @@
     for (let i = 0; i < ks.length; i++) s += ks[i] + "=" + String(inp[ks[i]]) + "\x1f";
     return s;
   }
-  function fhPut(map, key, val) {
-    if (map.size >= FH_CACHE_MAX) map.delete(map.keys().next().value);
+  function fhGet(map, key) {
+    const hit = map.get(key);
+    if (hit !== undefined) { map.delete(key); map.set(key, hit); }
+    return hit;
+  }
+  function fhPut(map, key, val, max) {
+    const limit = max || FH_CACHE_MAX;
+    if (map.has(key)) map.delete(key);
+    else if (map.size >= limit) map.delete(map.keys().next().value);
     map.set(key, val);
     return val;
   }
   function validateAll(inp) {
     const inpSig = fhInpSig(inp), vKey = nowYear() + "|" + inpSig;
-    const hit = _valCache.get(vKey);
+    const hit = fhGet(_valCache, vKey);
     if (hit) return hit.slice();
     const kids = childCount(inp);
     const fields = fieldsFor(inp);
@@ -512,7 +519,7 @@
   function simulate(inp, noEarn) {
     const cy = nowYear(), extra = extraStreams(cy);
     const simKey = cy + "|" + (noEarn ? 1 : 0) + "|" + (noExtra ? 1 : 0) + "|" + JSON.stringify(extra) + "|" + fhInpSig(inp);
-    const hit = _simCache.get(simKey);
+    const hit = fhGet(_simCache, simKey);
     if (hit) return hit;
     const years = num(inp, "until") - num(inp, "age"), rate = num(inp, "roi") / 100, reserve = num(inp, "buffer"), kids = childCount(inp);
     const sources = incomeStreams(inp), streams = sources.concat(extra);
@@ -580,7 +587,7 @@
         lumpReceived: lump.received, lumpSpent: lump.spent, lumpHeld: lump.held, lumpAdded, policyBySource, policy, reserveYield, earn, used, draw, startP, interestP, endP: P,
         startS, interestS, endS: earning && merged ? merged : endS, merged, total: P + S, reduction });
     }
-    return fhPut(_simCache, simKey, { rows, startPool, today, todayTotal, R, reserve });
+    return fhPut(_simCache, simKey, { rows, startPool, today, todayTotal, R, reserve }, FH_SIM_CACHE_MAX);
   }
 
   /* ---------- annual cash-flow plan (year-end timing, as in the original) ----------
@@ -675,7 +682,7 @@
     const currentYear = (opts && opts.currentYear) || new Date().getFullYear();
     const cy = nowYear(), extra = extraStreams(cy);
     const hzKey = cy + "|" + currentYear + "|" + (noExtra ? 1 : 0) + "|" + JSON.stringify(extra) + "|" + fhInpSig(inp);
-    const hit = _hzCache.get(hzKey);
+    const hit = fhGet(_hzCache, hzKey);
     if (hit) return hit.map(r => Object.assign({}, r));
     const age = num(inp, "age"), years = num(inp, "until") - age, kids = childCount(inp), cutP = num(inp, "reducePercent");
     const streams = incomeStreams(inp).concat(extra), lumpSums = lumpSumStreams(inp), sim = simulate(inp), R = sim.R, retireAge = R > 0 ? num(inp, "retire") : null;
@@ -721,7 +728,7 @@
         earn: r.earn, netSaved: r.earning ? r.earn - r.O : 0, startS: r.startS, interestS: r.interestS, endS: r.merged ? r.merged : r.endS, merged: r.merged,
         paidByEarn: r.used, fromCorpus: r.draw });
     }
-    fhPut(_hzCache, hzKey, rows);
+    fhPut(_hzCache, hzKey, rows, FH_HZ_CACHE_MAX);
     return rows.map(r => Object.assign({}, r));
   }
 
@@ -730,7 +737,7 @@
     const currentYear = (opts && opts.currentYear) || new Date().getFullYear();
     const cy = nowYear(), extra = extraStreams(cy);
     const cKey = cy + "|" + currentYear + "|" + (noExtra ? 1 : 0) + "|" + JSON.stringify(extra) + "|" + fhInpSig(inp);
-    const hit = _calcCache.get(cKey);
+    const hit = fhGet(_calcCache, cKey);
     if (hit) return hit;
     const issues = validateAll(inp);
     if (issues.length) {
