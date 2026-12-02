@@ -92,6 +92,7 @@
     var ui = null;
     try { if (typeof UI !== "undefined" && UI) ui = UI; } catch (e) {}
     var tab = ui ? ui.tab : "Dashboard";
+    if (tab !== "Dashboard") activeGpClientNav = false;
     var rv = ui && ui.rv ? ui.rv : "year";
     var rp = window.RPUI || { tab: "status", rv: "clients" };
 
@@ -114,7 +115,7 @@
     }
 
     if (tab === "Dashboard" && activeGpClientNav) {
-      return { id: "gp:Client", group: "goal", title: "Goal Planner \\u00B7 Client", crumbs: ["Goal Planner", "Client"] };
+      return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
     }
     if (tab === "Dashboard") {
       return { id: "gp:Dashboard", group: "goal", title: "Goal Planner \u00B7 Dashboard", crumbs: ["Goal Planner", "Dashboard"] };
