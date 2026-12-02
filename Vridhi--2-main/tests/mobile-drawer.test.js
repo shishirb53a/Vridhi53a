@@ -973,10 +973,13 @@ test('Policies and all 4 Policy reports are integrated as left-menu sub-items on
 
   assert.ok(policyUI.includes('open: function (p, rep)') && policyUI.includes('getState: function ()'),
     'VRPolicyUI exposes open(p, rep) and getState() for left-menu Policy and Policy Report sub-item navigation');
-  assert.ok(policyCss.includes('html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}') &&
+  assert.ok(policyUI.includes("function bar() { return ''; }") && policyUI.includes("function nav() { return ''; }") && !policyUI.includes('class="vp-pills"'),
+    'Policies module bar(), nav(), and pRep() do not render redundant in-page Policies/Reports tab or pill bars');
+  assert.ok(policyCss.includes('html body .vp-bar{display:none!important}') &&
+    policyCss.includes('html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}') &&
     policyCss.includes('html body #vp-pg .vp-pills{display:none!important;margin:0}') &&
     policyFitCss.includes('html body #vp-pg.vpf.vpr>.vp-pills{display:none!important;'),
-    'In-page Policies bottom dock (.vp-nav) and report pills (.vp-pills) are hidden in favor of left-menu navigation');
+    'In-page Policies top bar (.vp-bar), bottom dock (.vp-nav), and report pills (.vp-pills) are hidden in favor of left-menu navigation');
 
   const h = makeHarness();
   h.win.innerWidth = 1280;

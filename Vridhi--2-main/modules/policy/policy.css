@@ -16,7 +16,7 @@ html body #vp-pg .seg{background:var(--card);border:1px solid var(--bd);flex-wra
 html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}
 html body .rp2-nav.vp-nav button{font-size:10.5px;min-width:0;padding:4px 2px}
 html body .rp2-nav.vp-nav button span:first-child{font-size:18px}
-html body .vp-bar{display:none}   /* Policies & Policy reports are navigated from the left menu */
+html body .vp-bar{display:none!important}   /* Policies & Policy reports are navigated from the left menu */
 html body #vp-pg{padding-bottom:16px}
 html body #vp-pg .rph{align-items:flex-start;gap:12px}
 html body #vp-pg .rph .rpr{display:flex;gap:8px;flex-wrap:wrap}

@@ -70,14 +70,8 @@
   }
 
   /* ---------- shell: top bar, bottom navigation, page router ---------- */
-  function bar() {
-    return '<div class="seg gpb vp-bar" role="group" aria-label="Policy sections">' + PAGES.map(function (p) {
-      return '<button type="button" data-vpp="' + p[0] + '" aria-pressed="' + (ST.page === p[0]) + '">' + p[1] + '</button>'; }).join('') + '</div>';
-  }
-  function nav() {
-    return '<div class="rp2-nav vp-nav" role="navigation" aria-label="Policies">' + PAGES.map(function (p) {
-      return '<button type="button" data-vpp="' + p[0] + '"' + (ST.page === p[0] ? ' aria-current="page"' : '') + '><span aria-hidden="true">' + p[2] + '</span><span>' + p[1] + '</span></button>'; }).join('') + '</div>';
-  }
+  function bar() { return ''; }
+  function nav() { return ''; }
   function clientBar() {
     var L = V.clients(), active = L.filter(function (c) { return c.active; })[0], n = V.list().length, nm = active ? active.name : '';
     var ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(function (w) { return w.charAt(0).toUpperCase(); }).join('') || 'P';
@@ -196,8 +190,7 @@
     var top = head('Policy reports', 'Reports built from your policy data.', '');
     if (!V.count()) return top + empty();
     var search = ST.rep === 'payout' ? '<div class="vp-tools"><input id="vp-rq" type="search" placeholder="Search year or policy\u2026" aria-label="Search policy payout report" value="' + esc(ST.rq) + '"></div>' : '';
-    return top + '<div class="vp-pills" role="group" aria-label="Report type">' + REPS.map(function (k) { return '<button type="button" data-vp="rtype" data-t="' + k[0] + '" aria-pressed="' + (ST.rep === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div>'
-      + '<div class="vp-card"><div class="rph2 vp-h" data-rpx><div class="rpt"><h2>' + esc(REPS.filter(function (k) { return k[0] === ST.rep; })[0][1]) + '</h2></div>' + csvBtn + '</div>' + search + '<div id="vpr">' + repHtml() + '</div></div>';
+    return top + '<div class="vp-card"><div class="rph2 vp-h" data-rpx><div class="rpt"><h2>' + esc(REPS.filter(function (k) { return k[0] === ST.rep; })[0][1]) + '</h2></div>' + csvBtn + '</div>' + search + '<div id="vpr">' + repHtml() + '</div></div>';
   }
   function repHtml() {
     var t = today();
