@@ -43,6 +43,7 @@
   var activePolPage = "list";
   var activePolRep = "payout";
   var activeSetTab = "plan";
+  var activeGpClientNav = false;
   var hasHistoryEntry = false;
   var ignoringPop = 0;
   var savedScrollY = 0;
@@ -91,6 +92,7 @@
     var ui = null;
     try { if (typeof UI !== "undefined" && UI) ui = UI; } catch (e) {}
     var tab = ui ? ui.tab : "Dashboard";
+    if (tab !== "Dashboard") activeGpClientNav = false;
     var rv = ui && ui.rv ? ui.rv : "year";
     var rp = window.RPUI || { tab: "status", rv: "clients" };
 
@@ -112,6 +114,9 @@
       activeSetTab = window.VRSettings.getTab() || "plan";
     }
 
+    if (tab === "Dashboard" && activeGpClientNav) {
+      return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
+    }
     if (tab === "Dashboard") {
       return { id: "gp:Dashboard", group: "goal", title: "Goal Planner \u00B7 Dashboard", crumbs: ["Goal Planner", "Dashboard"] };
     }
@@ -193,6 +198,7 @@
         items: [
           { id: "gp:Dashboard", label: "Dashboard" },
           { id: "gp:Holdings", label: "Holdings" },
+          { id: "gp:Client", label: "Client" },
           { id: "rv:year", label: "Annual projection", subhead: "Reports" },
           { id: "rv:month", label: "Monthly projection" },
           { id: "rv:int", label: "Interest & income" },
@@ -534,6 +540,18 @@
     closeDrawer(false);
     try {
       if (kind === "gp") {
+        if (val === "Client") {
+          activeGpClientNav = true;
+          if (typeof UI !== "undefined" && typeof render === "function") {
+            UI.tab = "Dashboard";
+            render();
+          }
+          var clientTrigger = document.getElementById("gpp-sel");
+          if (clientTrigger) clientTrigger.click();
+          if (window.scrollTo) window.scrollTo(0, 0);
+          return;
+        }
+        activeGpClientNav = false;
         if (val === "Holdings" && typeof UI !== "undefined") UI.hv = null;
         var gpBtn = document.querySelector('#m [data-gptab="' + val + '"]');
         if (gpBtn) { gpBtn.click(); return; }
