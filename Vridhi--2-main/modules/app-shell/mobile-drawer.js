@@ -41,6 +41,7 @@
   var lastFocused = null;
   var activeStTab = "overview";
   var activePolPage = "list";
+  var activePolRep = "payout";
   var activeSetTab = "plan";
   var hasHistoryEntry = false;
   var ignoringPop = 0;
@@ -96,8 +97,16 @@
     var stBtn = document.querySelector('#m [data-st-tab][aria-selected="true"]');
     if (stBtn) activeStTab = stBtn.getAttribute("data-st-tab") || "overview";
 
-    var polBtn = document.querySelector('#m [data-vpp][aria-current="page"], #m [data-vpp][aria-pressed="true"]');
-    if (polBtn) activePolPage = polBtn.getAttribute("data-vpp") || "list";
+    var polState = (window.VRPolicyUI && typeof window.VRPolicyUI.getState === "function") ? window.VRPolicyUI.getState() : null;
+    if (polState) {
+      activePolPage = polState.page === "rep" ? "rep" : "list";
+      if (polState.rep) activePolRep = polState.rep;
+    } else {
+      var polBtn = document.querySelector('#m [data-vpp][aria-current="page"], #m [data-vpp][aria-pressed="true"]');
+      if (polBtn) activePolPage = polBtn.getAttribute("data-vpp") || "list";
+      var polRepBtn = document.querySelector('#m [data-vp="rtype"][aria-pressed="true"]');
+      if (polRepBtn) activePolRep = polRepBtn.getAttribute("data-t") || "payout";
+    }
 
     var setSel = document.querySelector('#m [data-stab][aria-selected="true"]');
     if (setSel) activeSetTab = setSel.getAttribute("data-stab") || "plan";
@@ -140,9 +149,22 @@
       return { id: "st:" + activeStTab, group: "stress", title: "Stress Test \u00B7 " + stLbl, crumbs: ["Stress Test", stLbl] };
     }
     if (tab === "Policies") {
-      return activePolPage === "rep"
-        ? { id: "pol:rep", group: "policy", title: "Policies \u00B7 Policy reports", crumbs: ["Policies", "Policy reports"] }
-        : { id: "pol:list", group: "policy", title: "Policies \u00B7 My policies", crumbs: ["Policies", "My policies"] };
+      if (activePolPage === "rep") {
+        var polRepLabels = {
+          payout: "Policy payout details",
+          fy: "Premiums & payouts by year",
+          mat: "Maturity report",
+          sum: "Policy summary"
+        };
+        var prKey = polRepLabels[activePolRep] ? activePolRep : "payout";
+        return {
+          id: "pol:rep:" + prKey,
+          group: "policy",
+          title: "Policies \u00B7 " + polRepLabels[prKey],
+          crumbs: ["Policies", "Policy reports", polRepLabels[prKey]]
+        };
+      }
+      return { id: "pol:list", group: "policy", title: "Policies \u00B7 My policies", crumbs: ["Policies", "My policies"] };
     }
     if (tab === "Settings") {
       var stLabels = { plan: "Plan", reports: "Reports", appearance: "Appearance", data: "Data & backup" };
@@ -214,7 +236,10 @@
         icon: ICONS.policy,
         items: [
           { id: "pol:list", label: "My policies" },
-          { id: "pol:rep", label: "Policy reports" }
+          { id: "pol:rep:payout", label: "Policy payout details", subhead: "Policy reports" },
+          { id: "pol:rep:fy", label: "Premiums & payouts by year" },
+          { id: "pol:rep:mat", label: "Maturity report" },
+          { id: "pol:rep:sum", label: "Policy summary" }
         ]
       });
     }
@@ -560,14 +585,23 @@
         if (navSt) { navSt.click(); return; }
       }
       if (kind === "pol") {
-        activePolPage = val || "list";
+        activePolPage = val === "rep" ? "rep" : "list";
+        if (activePolPage === "rep") activePolRep = parts[2] || activePolRep || "payout";
         if (window.VRPolicyUI && typeof window.VRPolicyUI.open === "function") {
-          window.VRPolicyUI.open(activePolPage);
+          if (activePolPage === "rep") window.VRPolicyUI.open("rep", activePolRep);
+          else window.VRPolicyUI.open("list");
           if (window.scrollTo) window.scrollTo(0, 0);
           return;
         }
         var polBtn = document.querySelector('#m [data-vpp="' + activePolPage + '"]');
-        if (polBtn) { polBtn.click(); return; }
+        if (polBtn) {
+          polBtn.click();
+          if (activePolPage === "rep") {
+            var repBtn = document.querySelector('#m [data-vp="rtype"][data-t="' + activePolRep + '"]');
+            if (repBtn) repBtn.click();
+          }
+          return;
+        }
         var navPol = document.querySelector('#nav [data-t="Policies"]');
         if (navPol) { navPol.click(); return; }
       }

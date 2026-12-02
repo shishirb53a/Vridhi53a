@@ -13,11 +13,11 @@ html body .vp-bar{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 12px;background
 html body .vp-bar button,html body #vp-pg .seg button{background:transparent!important;color:var(--tx)!important;border:0;min-height:34px;padding:4px 14px;border-radius:8px;font-weight:600;box-shadow:none}
 html body .vp-bar button[aria-pressed=true],html body #vp-pg .seg button[aria-pressed=true]{background:var(--ac)!important;color:var(--ac2)!important;box-shadow:none}
 html body #vp-pg .seg{background:var(--card);border:1px solid var(--bd);flex-wrap:wrap}
-html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px)}
+html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}
 html body .rp2-nav.vp-nav button{font-size:10.5px;min-width:0;padding:4px 2px}
 html body .rp2-nav.vp-nav button span:first-child{font-size:18px}
-html body .vp-bar{display:none}   /* the bottom bar is the navigation, as in the Goal and Retirement Planners */
-html body #vp-pg{padding-bottom:76px}
+html body .vp-bar{display:none}   /* Policies & Policy reports are navigated from the left menu */
+html body #vp-pg{padding-bottom:16px}
 html body #vp-pg .rph{align-items:flex-start;gap:12px}
 html body #vp-pg .rph .rpr{display:flex;gap:8px;flex-wrap:wrap}
 html body #vp-pg .vp-sub{margin:2px 0 0;color:var(--mu);font-size:14px}
@@ -290,8 +290,8 @@ html body #vp-pg .vp-pr{display:flex;align-items:center;justify-content:space-be
 html body #vp-pg .vp-cnt{font-size:12.5px;font-weight:600;color:var(--mu)}
 html body #vp-pg .vp-pr .tbs{min-height:40px;padding:0 16px;border:1px solid var(--bd);border-radius:10px;background:var(--card);font-weight:600}
 html body #vp-pg .vp-picks{display:block;margin-top:14px;padding-top:0;border-top:0}
-/* reports header pills keep the same rhythm */
-html body #vp-pg .vp-pills{margin:0 0 18px}
+/* reports header pills hidden: individual policy reports are selected from the left menu */
+html body #vp-pg .vp-pills{display:none!important;margin:0}
 html body #vp-pg .vp-card{border-radius:16px;box-shadow:var(--vp-sh)}
 @media (max-width:640px){
   html body #vp-pg .vp-top{flex-wrap:wrap}html body #vp-pg .vp-meta{display:none}

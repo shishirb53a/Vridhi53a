@@ -92,8 +92,19 @@
     }
   }
   function page() { return '<div id="vp-pg">' + clientBar() + body() + '</div>'; }
-  function refresh() { var el = $$('vp-pg'); if (el) el.innerHTML = clientBar() + body(); else render(); }
-  function go(p) { ST.page = p; render(); window.scrollTo(0, 0); }
+  function syncNav() {
+    if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === 'function') window.VRNavSidebar.refresh();
+    if (window.VRMobileDrawer && typeof window.VRMobileDrawer.refresh === 'function') window.VRMobileDrawer.refresh();
+    if (ST.page === 'rep' && typeof window.vrReportFit === 'function') window.vrReportFit(true);
+  }
+  function refresh() { var el = $$('vp-pg'); if (el) { el.innerHTML = clientBar() + body(); fit(); syncNav(); } else render(); }
+  function go(p, rep) {
+    if (rep && REPS.some(function (k) { return k[0] === rep; })) { ST.rep = rep; ST.page = 'rep'; }
+    else if (p === 'rep' || p === 'list') ST.page = p;
+    render();
+    syncNav();
+    window.scrollTo(0, 0);
+  }
 
   /* ---------- POLICIES (management) ---------- */
   function pList() {
@@ -422,10 +433,10 @@
   /* ---------- one-screen fit: the Policies list (and its empty state) is sized to the visible window, so the page itself never scrolls ---------- */
   function fit() {
     var pg = $$('vp-pg'); if (!pg) return;
-    var rp = !!pg.querySelector(':scope > .vp-pills'), on = rp || !!pg.querySelector(':scope > .vp-stats, :scope > .vp-empty'); pg.classList.toggle('vpf', on); pg.classList.toggle('vpr', rp);
+    var rp = ST.page === 'rep' || !!pg.querySelector(':scope > .vp-pills'), on = rp || !!pg.querySelector(':scope > .vp-stats, :scope > .vp-empty'); pg.classList.toggle('vpf', on); pg.classList.toggle('vpr', rp);
     if (!on) { pg.style.removeProperty('--vp-h'); return; }
-    var nav = document.querySelector('.vp-nav'), top = pg.getBoundingClientRect().top + window.pageYOffset;
-    pg.style.setProperty('--vp-h', Math.max(300, window.innerHeight - top - (nav ? nav.offsetHeight : 0) - 10) + 'px');
+    var nav = document.querySelector('.vp-nav'), navH = nav && nav.offsetHeight > 0 ? nav.offsetHeight : 0, top = pg.getBoundingClientRect().top + window.pageYOffset;
+    pg.style.setProperty('--vp-h', Math.max(300, window.innerHeight - top - navH - 10) + 'px');
   }
   (function () {
     var t = 0, run = function () { cancelAnimationFrame(t); t = requestAnimationFrame(fit); };
@@ -434,5 +445,23 @@
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
   })();
   window.VRMODULES = (window.VRMODULES || []).concat([{ tab: TAB, label: 'Policies', bar: bar, page: page, nav: nav }]);
-  window.VRPolicyUI = { open: function (p) { if (p) ST.page = p; UI.tab = TAB; render(); window.scrollTo(0, 0); } };
+  window.VRPolicyUI = {
+    open: function (p, rep) {
+      if (rep && REPS.some(function (k) { return k[0] === rep; })) { ST.rep = rep; ST.page = 'rep'; }
+      else if (p === 'rep') ST.page = 'rep';
+      else if (p === 'list') ST.page = 'list';
+      if (typeof UI !== 'undefined' && UI.tab === TAB && $$('vp-pg')) {
+        refresh();
+      } else if (typeof window.setTab === 'function') {
+        window.setTab(TAB);
+        syncNav();
+      } else {
+        if (typeof UI !== 'undefined') UI.tab = TAB;
+        render();
+        syncNav();
+      }
+      if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+    },
+    getState: function () { return { page: ST.page, rep: ST.rep }; }
+  };
 })();

@@ -97,7 +97,7 @@ html body #vp-pg.vpf .vp-pr{margin-top:6px;padding-top:6px}
 }
 /* ===== Policy report pages: one screen; only the table scrolls inside its own box ===== */
 html body #vp-pg.vpf.vpr{display:flex;flex-direction:column;gap:8px}
-html body #vp-pg.vpf.vpr>.vp-pills{flex:none;display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:0;padding-bottom:2px}
+html body #vp-pg.vpf.vpr>.vp-pills{display:none!important;flex:none;flex-wrap:nowrap;gap:6px;overflow-x:auto;margin:0;padding-bottom:2px}
 html body #vp-pg.vpf.vpr>.vp-pills button{flex:none;white-space:nowrap;min-height:34px;height:34px;padding:0 14px}
 html body #vp-pg.vpf.vpr>.vp-card{flex:1 1 auto;min-height:0;display:flex;flex-direction:column;padding:10px 12px;overflow:hidden}
 html body #vp-pg.vpf.vpr .vp-h{flex:none;margin:0 0 6px}

@@ -414,7 +414,16 @@ function makeHarness() {
     },
     VRMODULES: [{ tab: 'Policies' }, { tab: 'Stress Test' }],
     RPUI: { tab: 'status', rv: 'clients' },
-    VRPolicyUI: { open: (p) => { calls.policyOpened.push(p); ctx.UI.tab = 'Policies'; } },
+    VRPolicyUI: {
+      _state: { page: 'list', rep: 'payout' },
+      open: (p, rep) => {
+        win.VRPolicyUI._state.page = p === 'rep' ? 'rep' : 'list';
+        if (rep) win.VRPolicyUI._state.rep = rep;
+        calls.policyOpened.push(rep ? `${p}:${rep}` : p);
+        ctx.UI.tab = 'Policies';
+      },
+      getState: () => ({ page: win.VRPolicyUI._state.page, rep: win.VRPolicyUI._state.rep })
+    },
     StressTestUI: { open: (t) => { calls.stressOpened.push(t); ctx.UI.tab = 'Stress Test'; } },
     gppActiveName: () => 'Aarav Mehta',
     scrollTo: () => {},
@@ -517,13 +526,21 @@ test('builds the 5 accordion categories matching the GUI mockups with zero dupli
     for (const it of g.items) ids.push(it.id);
   }
   assert.strictEqual(new Set(ids).size, ids.length, 'Every route ID across all 5 groups must be unique');
-  assert.ok(ids.includes('pol:list') && ids.includes('pol:rep'), 'Policies and Policy reports must both exist');
+  assert.ok(
+    ids.includes('pol:list') &&
+    ids.includes('pol:rep:payout') &&
+    ids.includes('pol:rep:fy') &&
+    ids.includes('pol:rep:mat') &&
+    ids.includes('pol:rep:sum'),
+    'Policies and all 4 Policy reports must exist under Policies'
+  );
   assert.ok(ids.includes('set:plan') && ids.includes('set:appearance') && ids.includes('set:Help'),
     'Settings items must include Plan, Appearance, and Help & FAQ');
 
   h.win.VRMobileDrawer.open();
-  const subhd = h.doc.querySelector('#vr-drawer .vr-acc-subhd');
-  assert.ok(subhd && subhd.textContent === 'Reports', 'Goal Planner mobile drawer renders Reports subheader');
+  const subhds = h.doc.querySelectorAll('#vr-drawer .vr-acc-subhd').map(el => el.textContent);
+  assert.deepStrictEqual(subhds, ['Reports', 'Policy reports'],
+    'Mobile drawer renders Reports subheader under Goal Planner and Policy reports subheader under Policies');
 });
 
 test('mobile drawer keeps categories collapsed except active category and switches single-open without navigating', () => {
@@ -559,9 +576,41 @@ test('navigates accurately across Reports, Policies, Stress Test, and Settings s
   const h = makeHarness();
   h.win.VRMobileDrawer.open();
 
-  h.doc.querySelector('[data-vr-nav="pol:rep"]').click();
-  assert.deepStrictEqual(Array.from(h.calls.policyOpened), ['rep'], 'Policy Reports navigates via VRPolicyUI.open("rep")');
+  h.doc.querySelector('[data-vr-nav="pol:rep:payout"]').click();
+  assert.deepStrictEqual(Array.from(h.calls.policyOpened), ['rep:payout'], 'Policy Payout Details navigates via VRPolicyUI.open("rep", "payout")');
   assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Drawer auto-closes on navigation');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.win.VRMobileDrawer.getRoute())), {
+    id: 'pol:rep:payout',
+    group: 'policy',
+    title: 'Policies \u00B7 Policy payout details',
+    crumbs: ['Policies', 'Policy reports', 'Policy payout details']
+  });
+
+  for (const [key, label] of [
+    ['fy', 'Premiums & payouts by year'],
+    ['mat', 'Maturity report'],
+    ['sum', 'Policy summary']
+  ]) {
+    h.win.VRMobileDrawer.open();
+    h.doc.querySelector(`[data-vr-nav="pol:rep:${key}"]`).click();
+    assert.strictEqual(h.calls.policyOpened[h.calls.policyOpened.length - 1], `rep:${key}`);
+    assert.deepStrictEqual(JSON.parse(JSON.stringify(h.win.VRMobileDrawer.getRoute())), {
+      id: `pol:rep:${key}`,
+      group: 'policy',
+      title: `Policies \u00B7 ${label}`,
+      crumbs: ['Policies', 'Policy reports', label]
+    });
+  }
+
+  h.win.VRMobileDrawer.open();
+  h.doc.querySelector('[data-vr-nav="pol:list"]').click();
+  assert.strictEqual(h.calls.policyOpened[h.calls.policyOpened.length - 1], 'list');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.win.VRMobileDrawer.getRoute())), {
+    id: 'pol:list',
+    group: 'policy',
+    title: 'Policies \u00B7 My policies',
+    crumbs: ['Policies', 'My policies']
+  });
 
   h.win.VRMobileDrawer.open();
   h.doc.querySelector('[data-vr-nav="st:scenarios"]').click();
@@ -915,6 +964,52 @@ test('mobile view displays only one theme toggle icon (#vr-mob-theme-btn) and hi
   btn.click();
   assert.strictEqual(h.doc.documentElement.getAttribute('data-theme'), 'light');
   assert.strictEqual(h.ctx.S.theme, 'light');
+});
+
+test('Policies and all 4 Policy reports are integrated as left-menu sub-items on desktop sidebar and mobile drawer while hiding in-page switcher bars', () => {
+  const policyUI = fs.readFileSync(path.join(ROOT, 'modules', 'policy', 'policy-ui.js'), 'utf8');
+  const policyCss = fs.readFileSync(path.join(ROOT, 'modules', 'policy', 'policy.css'), 'utf8');
+  const policyFitCss = fs.readFileSync(path.join(ROOT, 'modules', 'policy', 'policy-fit.css'), 'utf8');
+
+  assert.ok(policyUI.includes('open: function (p, rep)') && policyUI.includes('getState: function ()'),
+    'VRPolicyUI exposes open(p, rep) and getState() for left-menu Policy and Policy Report sub-item navigation');
+  assert.ok(policyCss.includes('html body .rp2-nav.vp-nav{grid-template-columns:repeat(2,1fr);width:min(100%,680px);display:none!important}') &&
+    policyCss.includes('html body #vp-pg .vp-pills{display:none!important;margin:0}') &&
+    policyFitCss.includes('html body #vp-pg.vpf.vpr>.vp-pills{display:none!important;'),
+    'In-page Policies bottom dock (.vp-nav) and report pills (.vp-pills) are hidden in favor of left-menu navigation');
+
+  const h = makeHarness();
+  h.win.innerWidth = 1280;
+  h.win.VRNavSidebar.refresh();
+  const side = h.doc.getElementById('vr-side');
+
+  // Expand Policies in desktop sidebar
+  side.querySelector('[data-side-acc="policy"]').click();
+  const subhds = side.querySelectorAll('#vr-side-pnl-policy .vr-side-subhd').map(el => el.textContent);
+  assert.deepStrictEqual(subhds, ['Policy reports'], 'Desktop sidebar Policies panel renders Policy reports subheader');
+
+  for (const [key, label] of [
+    ['payout', 'Policy payout details'],
+    ['fy', 'Premiums & payouts by year'],
+    ['mat', 'Maturity report'],
+    ['sum', 'Policy summary']
+  ]) {
+    const item = side.querySelector(`[data-side-nav="pol:rep:${key}"]`);
+    assert.ok(item, `Desktop sidebar item pol:rep:${key} exists`);
+    item.click();
+    h.win.VRNavSidebar.refresh();
+    const cur = side.querySelector('.vr-side-item[aria-current="page"]');
+    assert.ok(cur && cur.getAttribute('data-side-nav') === `pol:rep:${key}`,
+      `Desktop sidebar highlights active policy report pol:rep:${key}`);
+    const bc = h.doc.getElementById('vr-side-bc');
+    assert.ok(bc && bc.textContent.includes('Policies') && bc.textContent.includes('Policy reports') && bc.textContent.includes(label),
+      `Desktop breadcrumb shows Policies › Policy reports › ${label}`);
+  }
+
+  side.querySelector('[data-side-nav="pol:list"]').click();
+  h.win.VRNavSidebar.refresh();
+  const curList = side.querySelector('.vr-side-item[aria-current="page"]');
+  assert.ok(curList && curList.getAttribute('data-side-nav') === 'pol:list', 'Desktop sidebar highlights My policies');
 });
 
 console.log(`All ${passed} navigation tests passed.`);
