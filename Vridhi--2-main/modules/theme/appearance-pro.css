@@ -155,7 +155,7 @@ html[data-utcol="custom"][data-utc="off"]:not([data-minimal-theme="true"]):not(.
 /* Preserve mobile card-transformed table layouts */
 @media (max-width:900px){
  html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body .gpp-table-wrap:has(.gpp-table){background-color:transparent!important;border-color:transparent!important}
- html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body .gpp-drawer .gpp-table tr.gpp-row > td{background-color:transparent!important;border:0!important}
+ html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row > td{background-color:transparent!important;border:0!important}
 }
 @media (max-width:720px){
  html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body .vp-tw.vp-fit table.vp-sumt td{background-color:transparent!important;border-right:0!important}

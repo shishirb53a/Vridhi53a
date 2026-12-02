@@ -1,7 +1,7 @@
 /* Semantic colours reuse the app's own chip colours (.fhp-ok / .fhp-bad); the skins flatten --ok to a neutral, so they are scoped here. */
-html body .gpp-drawer{--cmp-ok:#0f7a4e;--cmp-bad:#be123c}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body .gpp-drawer{--cmp-ok:#4ade80;--cmp-bad:#fb7185}}
-:root[data-theme="dark"] body .gpp-drawer{--cmp-ok:#4ade80;--cmp-bad:#fb7185}
+html body :is(.gpp-drawer,.fhp-inline-clients){--cmp-ok:#0f7a4e;--cmp-bad:#be123c}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) body :is(.gpp-drawer,.fhp-inline-clients){--cmp-ok:#4ade80;--cmp-bad:#fb7185}}
+:root[data-theme="dark"] body :is(.gpp-drawer,.fhp-inline-clients){--cmp-ok:#4ade80;--cmp-bad:#fb7185}
 /* Clients screen: comparison table + side-by-side compare (Option 2). Theme variables only; no hardcoded palette. */
 
 html body .gpp-sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap;border:0}
@@ -16,7 +16,7 @@ html body .gpp-act{min-height:36px;padding:0 12px;border:1px solid var(--bd);bor
 html body .gpp-act:hover:not(:disabled),html body .gpp-act[aria-expanded=true]{border-color:var(--ac);color:var(--ac)}
 html body .gpp-act:disabled{opacity:.5;cursor:not-allowed}
 html body .gpp-act-del:hover:not(:disabled){border-color:var(--cmp-bad);color:var(--cmp-bad)}
-html body .gpp-drawer :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
+html body :is(.gpp-drawer,.fhp-inline-clients) :focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 
 html body .gpp-table-wrap{overflow-x:auto;border:1px solid var(--bd);border-radius:12px;background:var(--card)}
 html body .gpp-table,html body .gpp-cmp-table{width:100%;border-collapse:collapse;font-size:14px}
@@ -31,8 +31,8 @@ html body .gpp-row[hidden],html body .gpp-detail-row[hidden]{display:none}
 html body .gpp-c-sel{width:44px;text-align:center}
 html body .gpp-chk{width:20px;height:20px;cursor:pointer;accent-color:var(--ac)}
 html body .gpp-c-name{min-width:170px}
-html body .gpp-c-name .gpp-client-select{flex:none;display:inline-block;max-width:100%;text-align:left;cursor:pointer;color:var(--tx);text-decoration:underline;text-decoration-color:transparent}
-html body .gpp-c-name .gpp-client-select:hover{color:var(--ac);text-decoration-color:currentColor}
+html body .gpp-c-name .gpp-client-select,html body .gpp-c-name .fhp-plan-link{flex:none;display:inline-block;max-width:100%;text-align:left;cursor:pointer;color:var(--tx);font:inherit;font-weight:700;text-decoration:underline;text-decoration-color:transparent}
+html body .gpp-c-name .gpp-client-select:hover,html body .gpp-c-name .fhp-plan-link:hover{color:var(--ac);text-decoration-color:currentColor}
 html body .gpp-c-name .fhp-chip,html body .gpp-best-tag{margin-left:6px;vertical-align:middle}
 html body .gpp-best-tag{display:inline-flex;align-items:center;gap:3px;padding:1px 8px;border-radius:99px;font-size:11px;font-weight:700;color:var(--cmp-ok);background:color-mix(in srgb,var(--cmp-ok) 12%,var(--card));border:1px solid color-mix(in srgb,var(--cmp-ok) 45%,var(--bd));white-space:nowrap}
 html body .gpp-status.is-ok{color:var(--cmp-ok);border-color:color-mix(in srgb,var(--cmp-ok) 45%,var(--bd));background:color-mix(in srgb,var(--cmp-ok) 10%,var(--card))}
@@ -100,23 +100,24 @@ html body .gpp-cmp-table th,html body .gpp-cmp-table td{vertical-align:middle}
 html body .gpp-cmp-table thead th{vertical-align:top}
 html body .gpp-cmp-table thead th .gpp-cmp-name{font-size:15px;font-weight:800;color:var(--tx)}
 html body .gpp-cmp-table tbody th{font-size:13px}
-html body .gpp-drawer .gpp-client-select{background:transparent;border:0;box-shadow:none;border-radius:0;min-height:36px;padding:2px 0}
-html body .gpp-drawer .gpp-table{min-width:0}
-html body .gpp-drawer .gpp-cmp-table{min-width:0}
+html body :is(.gpp-drawer,.fhp-inline-clients) :is(.gpp-client-select,.fhp-plan-link){background:transparent;border:0;box-shadow:none;border-radius:0;min-height:36px;padding:2px 0}
+html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table{min-width:0}
+html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-cmp-table{min-width:0}
 @media (max-width:900px){
-  html body .gpp-drawer .gpp-table,html body .gpp-drawer .gpp-table tbody,html body .gpp-drawer .gpp-table tr.gpp-row{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
-  html body .gpp-drawer .gpp-table tr.gpp-row>td{min-width:0}
-  html body .gpp-drawer .gpp-cmp-table{width:max-content;min-width:100%}
+  html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table,html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tbody,html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row{width:100%;min-width:0;max-width:100%;box-sizing:border-box}
+  html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row>td{min-width:0}
+  html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-cmp-table{width:max-content;min-width:100%}
   html body .gpp-drawer .gpp-client-list{overflow-x:hidden}
 }
-/* the skins style every td/button; keep the plan cells and names clean inside this drawer */
-html body .gpp-drawer .gpp-client-select{background:transparent!important;border:0!important;box-shadow:none!important}
+/* the skins style every td/button; keep the plan cells and names clean inside this drawer and inline view */
+html body :is(.gpp-drawer,.fhp-inline-clients) :is(.gpp-client-select,.fhp-plan-link){background:transparent!important;border:0!important;box-shadow:none!important;border-radius:0!important}
+html body :is(.gpp-drawer,.fhp-inline-clients) :is(.gpp-client-select,.fhp-plan-link):hover{background:transparent!important;border:0!important;color:var(--ac)!important;text-decoration-color:currentColor}
 @media (max-width:900px){
-  html body .gpp-drawer .gpp-table tr.gpp-row>td{border:0!important;box-shadow:none!important;background:transparent!important}
-  html body .gpp-drawer .gpp-table tr.gpp-row{padding-left:44px}
+  html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row>td{border:0!important;box-shadow:none!important;background:transparent!important}
+  html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row{padding-left:44px}
 }
-html body .gpp-drawer .gpp-compare-btn:not(:disabled){background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
-html body .gpp-drawer .gpp-compare-btn:disabled{background:transparent!important;color:var(--mu)!important}
+html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-compare-btn:not(:disabled){background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
+html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-compare-btn:disabled{background:transparent!important;color:var(--mu)!important}
 
 /* Clients opens as a complete page (not a side drawer) */
 html body .gpp-overlay{display:block;background:var(--bg)}
@@ -132,3 +133,15 @@ html body .gpp-drawer.gpp-drawer-wide .gpp-add-client{max-width:320px;margin-lef
 /* Row action menu: opened menus are fixed-position (set from JS) so the scrolling table wrapper can never clip them */
 html body .gpp-kebab[open]>.gpp-menu{position:fixed;z-index:60;max-width:calc(100vw - 16px)}
 html body .gpp-kebab[open]>summary{border-color:var(--ac);color:var(--ac)}
+
+/* Retirement Planner Clients footer row & inline Reports -> Clients container */
+html body .fhp-inline-clients{display:grid;gap:12px}
+html body .fhp-drawer-footer-row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+html body .fhp-drawer-footer-row .gpp-add-client{flex:1 1 220px;max-width:320px;margin-left:auto}
+html body .fhp-drawer-footer-row .fhp-sample-btn{min-height:44px;padding:0 16px}
+html body .fhp-inline-footer{display:grid;gap:8px;padding-top:4px}
+html body .fhp-inline-footer .fhp-sm{margin:0}
+@media (max-width:639px){
+  html body .fhp-drawer-footer-row{flex-direction:column-reverse;align-items:stretch}
+  html body .fhp-drawer-footer-row .gpp-add-client,html body .fhp-drawer-footer-row .fhp-sample-btn{width:100%;max-width:none;margin-left:0;flex:none}
+}
