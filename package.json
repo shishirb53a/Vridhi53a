@@ -7,7 +7,9 @@
     "dev": "node server.mjs",
     "start": "node server.mjs",
     "build": "node -e \"const fs = require('node:fs'); if (!fs.existsSync('Vridhi--2-main/index.html')) process.exit(1); console.log('Static site verified');\"",
-    "lint": "node --check server.mjs"
+    "lint": "node --check server.mjs",
+    "review": "node Vridhi--2-main/tests/review-agent.js",
+    "review:json": "node Vridhi--2-main/tests/review-agent.js --json"
   },
   "dependencies": {
     "express": "^4.21.2"
