@@ -153,14 +153,15 @@ html body .st-root .st-t th.st-sep,html body .st-root .st-t td.st-sep{border-lef
 .st-mb i{display:block;height:100%;border-radius:4px}.st-mb u{position:absolute;top:-3px;bottom:-3px;border-left:2px dashed var(--c-ac)}
 .st-mcard.st-sel{border-color:var(--c-ac);background:color-mix(in srgb,var(--c-ac) 9%,var(--c-card))}
 
-/* Full-Window Maximize Mode: fits all selected columns on one screen without horizontal scroll */
+/* Full-Window Maximize Mode: constrains table wrapper to remaining viewport height and allows 2-axis scrolling when needed */
 .st-scen-card.st-max,.st-eng-card.st-max{position:fixed;inset:0;z-index:120;margin:0;border-radius:0;border:0;padding:14px 18px 16px;display:flex;flex-direction:column;background:var(--c-bg);box-shadow:none}
 .st-scen-card.st-max .st-scen-head,.st-eng-card.st-max .st-scen-head{margin-bottom:2px}
 .st-scen-card.st-max .st-scen-sub,.st-eng-card.st-max .st-scen-sub{margin-bottom:8px}
 .st-scen-card.st-max .msds,.st-eng-card.st-max .msds{margin:0 0 8px}
 .st-scen-card.st-max .st-tb-bar,.st-eng-card.st-max .st-tb-bar{margin-bottom:8px}
-.st-scen-card.st-max .st-wrap,.st-eng-card.st-max .st-wrap{flex:1;max-height:none;overflow-x:hidden;overflow-y:auto;box-shadow:0 4px 24px color-mix(in srgb,var(--c-tx) 8%,transparent)}
-.st-scen-card.st-max .st-wrap:has(.st-t.st-resized),.st-eng-card.st-max .st-wrap:has(.st-t.st-resized){overflow-x:auto}
+.st-scen-card.st-max #st-rr,.st-eng-card.st-max #st-eng-rr{flex:1;min-height:0;display:flex;flex-direction:column}
+.st-scen-card.st-max .st-wrap,.st-eng-card.st-max .st-wrap{flex:1;min-height:0;max-height:none;overflow:auto;box-shadow:0 4px 24px color-mix(in srgb,var(--c-tx) 8%,transparent)}
+.st-root .st-wrap:focus:not(:focus-visible){outline:none}
 .st-scen-card.st-max .st-t,.st-eng-card.st-max .st-t{font-size:12px;width:100%}
 html:not(#vrx) body .st-root :is(.st-scen-card,.st-eng-card).st-max .st-t thead th[data-st-colk]{position:sticky!important;top:0;left:auto!important;white-space:normal;line-height:1.2;vertical-align:bottom;padding:7px 15px 7px 5px!important;font-size:11px;z-index:2}
 html body .st-root .st-scen-card.st-max .st-t thead th .rpi,html body .st-root .st-eng-card.st-max .st-t thead th .rpi{width:13px;height:13px;flex:none}

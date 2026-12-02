@@ -27,8 +27,15 @@ for (const g of ['Monthly expense', 'Survival']) assert.ok(h.querySelector('.st-
 assert.ok(!txt().includes('What changes') && !txt().includes('Linked to planner') && !txt().includes('Changed by this scenario') && !txt().includes('You can edit'), 'removed group banners and legend clutter');
 h.querySelector('[data-st-max]').click();
 assert.ok(h.querySelector('.st-scen-card').classList.contains('st-max'), 'Maximize opens full-window table');
+const maxWrap = h.querySelector('.st-scen-card.st-max .st-wrap');
+assert.strictEqual(maxWrap.getAttribute('tabindex'), '-1', 'Maximized table wrapper is programmatically focusable');
+assert.strictEqual(w.document.activeElement, maxWrap, 'Maximize places keyboard focus inside the table wrapper');
+maxWrap.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowDown', bubbles: true, cancelable: true }));
+maxWrap.dispatchEvent(new w.KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true, cancelable: true }));
+assert.ok(maxWrap.scrollTop === 48 && maxWrap.scrollLeft === 48, 'Arrow keys scroll maximized Scenarios wrapper vertically and horizontally');
 h.querySelector('[data-st-max]').click();
 assert.ok(!h.querySelector('.st-scen-card').classList.contains('st-max'), 'Restore exits full-window table');
+assert.strictEqual(w.document.activeElement, h.querySelector('[data-st-max]'), 'Restore returns keyboard focus to Maximize button');
 assert.ok(!h.querySelector('.st-main .st-t').textContent.includes('Emergency buffer'), 'Starting position columns hidden by default');
 assert.ok(h.querySelector('[data-st-msdb="cols"]').textContent.includes('Default columns'), 'Columns dropdown shows Default columns');
 h.querySelector('[data-st-msda="cols:all"]').click();

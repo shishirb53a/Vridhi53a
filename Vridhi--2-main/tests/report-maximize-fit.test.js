@@ -33,8 +33,11 @@ assert.ok(rpUI.includes('data-rpx'), 'Retirement Planner Year-by-year plan expos
 assert.ok(policyUI.includes('class="rph2 vp-h" data-rpx'), 'Policies reports expose data-rpx for shared maximize');
 assert.ok(css.includes('overflow-x:hidden!important') && css.includes('.vr-fit-tight') && css.includes('.vr-fit-ultra'),
   'report-maximize.css defines 1-page no-horizontal-scroll fit rules and density tiers');
-assert.ok(stressCss.includes('.st-scen-card.st-max .st-wrap,.st-eng-card.st-max .st-wrap{flex:1;max-height:none;overflow-x:hidden;'),
-  'Stress Test maximized wrappers hide horizontal overflow');
+assert.ok(
+  stressCss.includes('.st-scen-card.st-max #st-rr,.st-eng-card.st-max #st-eng-rr{flex:1;min-height:0;display:flex;flex-direction:column}') &&
+  stressCss.includes('.st-scen-card.st-max .st-wrap,.st-eng-card.st-max .st-wrap{flex:1;min-height:0;max-height:none;overflow:auto;'),
+  'Stress Test maximized wrappers constrain flex height and allow two-axis scrolling'
+);
 assert.ok(stressUI.includes('Math.max(0.35,') && stressUI.includes('avail > 0 && need > avail + 1'),
   'Stress Test fitMaxTable handles wide tables and all viewport widths');
 

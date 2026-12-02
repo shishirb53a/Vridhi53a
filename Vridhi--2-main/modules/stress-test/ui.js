@@ -498,7 +498,7 @@
           (kvHTML ? `<div class="st-mkv">${kvHTML}</div>` : "") +
           `</article>`;
       }).join("");
-      return `<div class="st-wrap"><table class="st-t st-ts${showSno ? " has-sno" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
+      return `<div class="st-wrap" tabindex="-1"><table class="st-t st-ts${showSno ? " has-sno" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
     }
     function msdBox(key, title, summaryText, actionsHTML, bodyHTML) {
       const open = st.msd === key;
@@ -672,7 +672,7 @@
         }).join("");
         return `<article class="st-mcard${selCls}" data-st-er="${e.year}"><div class="st-mhead"><strong>Year ${e.year}${showAge ? ` · Age ${e.age}` : ""}</strong><span class="st-ch ${isPlanEnd ? "ok" : ""}">${isPlanEnd ? "Plan end" : `Year ${e.year}`}</span></div><div class="st-mkv">${detKV}${scKV}</div></article>`;
       }).join("");
-      return `<div class="st-wrap st-short"><table class="st-t st-te${showAge ? " has-age" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
+      return `<div class="st-wrap st-short" tabindex="-1"><table class="st-t st-te${showAge ? " has-age" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
     }
     function engDrops(R) {
       const allRows = R.rows.map((r, i) => { r.no = i + 1; return r; });
@@ -837,12 +837,12 @@
     function toggleMax(next) {
       st.max = typeof next === "boolean" ? next : !st.max;
       if (st.max) st.engMax = false;
-      render();
+      render(st.max ? ".st-scen-card.st-max .st-wrap" : "[data-st-max]");
     }
     function toggleEngMax(next) {
       st.engMax = typeof next === "boolean" ? next : !st.engMax;
       if (st.engMax) st.max = false;
-      render();
+      render(st.engMax ? ".st-eng-card.st-max .st-wrap" : "[data-st-eng-max]");
     }
     function render(refocusSel) {
       compute();
@@ -863,7 +863,9 @@
       }
       if (refocusSel) {
         const el = host.querySelector(refocusSel);
-        if (el && el.focus) el.focus();
+        if (el && el.focus && !(el.closest && el.closest("[hidden]"))) {
+          try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
+        }
       }
     }
     function readSettings() {
@@ -1201,6 +1203,29 @@
       const stBtn = host.querySelector("#st-tab-settings");
       if (stBtn && !stBtn.querySelector(".st-dot")) stBtn.insertAdjacentHTML("beforeend", '<i class="st-dot" aria-label="Unsaved changes"></i>');
     });
+    const ARROW_STEP = { ArrowLeft: [-48, 0], ArrowRight: [48, 0], ArrowUp: [0, -48], ArrowDown: [0, 48] };
+    function scrollTableByKey(e) {
+      const d = ARROW_STEP[e.key];
+      if (!d || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return false;
+      const t = e.target && e.target.nodeType === 3 ? e.target.parentElement : e.target;
+      if (t && (/^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName) || t.isContentEditable)) return false;
+      let region = t && t.closest ? t.closest("#st-rr .st-wrap, #st-eng-rr .st-wrap") : null;
+      const isMax = !!(st.max || st.engMax);
+      if (!region && isMax) {
+        if (t && t.closest && t.closest(".msd-p")) return false;
+        const maxCard = t && t.closest ? t.closest(".st-scen-card.st-max, .st-eng-card.st-max") : null;
+        if (maxCard) region = maxCard.querySelector(".st-wrap");
+        else if (!t || !t.closest || !t.closest(".st-root") || t === document.body || t === document.documentElement) {
+          region = host.querySelector(st.max ? ".st-scen-card.st-max .st-wrap" : ".st-eng-card.st-max .st-wrap");
+        }
+      }
+      if (!region) return false;
+      const x = region.scrollLeft || 0, y = region.scrollTop || 0;
+      if (d[0]) region.scrollLeft = Math.max(0, x + d[0]);
+      else region.scrollTop = Math.max(0, y + d[1]);
+      if (isMax || region.scrollLeft !== x || region.scrollTop !== y) e.preventDefault();
+      return true;
+    }
     host.addEventListener("keydown", e => {
       const rowEl = e.target.closest && e.target.closest("#st-rr tr[data-st-r]");
       if (rowEl && e.target === rowEl && (e.key === "Enter" || e.key === " ")) {
@@ -1219,6 +1244,7 @@
         if (st.max) { e.preventDefault(); toggleMax(false); return; }
         if (st.engMax) { e.preventDefault(); toggleEngMax(false); return; }
       }
+      if (scrollTableByKey(e)) return;
       if (e.key === "Enter" && e.target.matches && e.target.matches("[data-set]")) {
         e.preventDefault(); P.saveSettings(st.client, readSettings()); render();
       }
@@ -1236,7 +1262,10 @@
       if (e.key === "Escape") {
         if (st.msd) { e.preventDefault(); st.msd = null; syncMsd(); return; }
         if (st.max) { e.preventDefault(); toggleMax(false); return; }
-        if (st.engMax) { e.preventDefault(); toggleEngMax(false); }
+        if (st.engMax) { e.preventDefault(); toggleEngMax(false); return; }
+      }
+      if (!e.defaultPrevented && (st.max || st.engMax)) {
+        scrollTableByKey(e);
       }
     };
     const onWinResize = () => { if ((st.max || st.engMax) && host.isConnected) fitMaxTable(); };
