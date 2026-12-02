@@ -108,8 +108,9 @@
       if (polRepBtn) activePolRep = polRepBtn.getAttribute("data-t") || "payout";
     }
 
-    var setSel = document.querySelector('#m [data-stab][aria-selected="true"]');
-    if (setSel) activeSetTab = setSel.getAttribute("data-stab") || "plan";
+    if (window.VRSettings && typeof window.VRSettings.getTab === "function") {
+      activeSetTab = window.VRSettings.getTab() || "plan";
+    }
 
     if (tab === "Dashboard") {
       return { id: "gp:Dashboard", group: "goal", title: "Goal Planner \u00B7 Dashboard", crumbs: ["Goal Planner", "Dashboard"] };
@@ -608,29 +609,30 @@
       if (kind === "set") {
         if (["plan", "reports", "appearance", "data"].indexOf(val) >= 0) {
           activeSetTab = val;
-          navigateTo("set:Settings");
-          var stBtnNow = document.querySelector('#m [data-stab="' + val + '"]');
-          if (stBtnNow) {
-            stBtnNow.click();
-          } else {
-            setTimeout(function () {
-              var stBtnLate = document.querySelector('#m [data-stab="' + val + '"]');
-              if (stBtnLate) stBtnLate.click();
-            }, 30);
+          var onSettings = (typeof UI !== "undefined" && UI && UI.tab === "Settings");
+          if (window.VRSettings && typeof window.VRSettings.show === "function") {
+            window.VRSettings.show(val);
+            if (!onSettings) {
+              navigateTo("set:Settings");
+            } else {
+              syncHeaderChrome();
+              if (window.scrollTo) window.scrollTo(0, 0);
+            }
+          } else if (!onSettings) {
+            navigateTo("set:Settings");
           }
           return;
         }
-        var setBtn = document.querySelector('#m [data-settab="' + val + '"]');
-        if (setBtn) { setBtn.click(); return; }
-        if (val === "Settings") {
-          var sItem = document.querySelector('#settings-menu [data-settings-tab="Settings"]');
-          if (sItem) { sItem.click(); return; }
-        }
+        if (val === "Users" && !allowUsers()) return;
         if (typeof UI !== "undefined" && typeof render === "function") {
           UI.tab = val;
           render();
           if (window.scrollTo) window.scrollTo(0, 0);
           return;
+        }
+        if (val === "Settings") {
+          var sItem = document.querySelector('#settings-menu [data-settings-tab="Settings"]');
+          if (sItem) { sItem.click(); return; }
         }
       }
     } catch (e) {}

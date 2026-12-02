@@ -345,8 +345,6 @@ function makeHarness() {
         '<button data-vpp="list"><span aria-hidden="true">emoji</span><span>Policies</span></button>' +
         '<button data-vpp="rep"><span aria-hidden="true">emoji</span><span>Reports</span></button>' +
       '</div>' +
-      '<button data-stab="plan">Plan</button>' +
-      '<button data-stab="appearance">Appearance</button>' +
     '</main>' +
     '<dialog id="dg"></dialog>';
 
@@ -424,6 +422,16 @@ function makeHarness() {
       },
       getState: () => ({ page: win.VRPolicyUI._state.page, rep: win.VRPolicyUI._state.rep })
     },
+    VRSettings: {
+      _tab: 'plan',
+      show: (k) => {
+        if (!['plan', 'reports', 'appearance', 'data'].includes(k)) return false;
+        win.VRSettings._tab = k;
+        calls.settingsTabs.push(k);
+        return true;
+      },
+      getTab: () => win.VRSettings._tab
+    },
     StressTestUI: { open: (t) => { calls.stressOpened.push(t); ctx.UI.tab = 'Stress Test'; } },
     gppActiveName: () => 'Aarav Mehta',
     scrollTo: () => {},
@@ -485,12 +493,6 @@ function makeHarness() {
     if (gp) {
       ctx.UI.tab = gp.getAttribute('data-gptab');
       ctx.render();
-    }
-    const st = t && t.closest && t.closest('[data-stab]');
-    if (st) {
-      const val = st.getAttribute('data-stab');
-      calls.settingsTabs.push(val);
-      doc.querySelectorAll('[data-stab]').forEach(b => b.setAttribute('aria-selected', String(b === st)));
     }
     const sm = t && t.closest && t.closest('[data-settings-tab="Settings"]');
     if (sm) {
@@ -620,7 +622,8 @@ test('navigates accurately across Reports, Policies, Stress Test, and Settings s
   h.win.VRMobileDrawer.open();
   h.doc.querySelector('[data-vr-nav="set:appearance"]').click();
   assert.strictEqual(h.ctx.UI.tab, 'Settings');
-  assert.ok(h.calls.settingsTabs.includes('appearance'), 'Settings > Appearance selects data-stab="appearance"');
+  assert.ok(h.calls.settingsTabs.includes('appearance'), 'Settings > Appearance invokes VRSettings.show("appearance")');
+  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'set:appearance', 'getRoute() reports set:appearance via VRSettings.getTab()');
 });
 
 test('displays stacked Available funds card in drawer header and routes to Holdings when tapped', () => {
@@ -1015,6 +1018,61 @@ test('Policies and all 4 Policy reports are integrated as left-menu sub-items on
   h.win.VRNavSidebar.refresh();
   const curList = side.querySelector('.vr-side-item[aria-current="page"]');
   assert.ok(curList && curList.getAttribute('data-side-nav') === 'pol:list', 'Desktop sidebar highlights My policies');
+});
+
+test('Settings sub-pages remove top/category tab bars while keeping sidebar and drawer navigation working in-place', () => {
+  const appCore = fs.readFileSync(path.join(ROOT, 'modules', 'app-core', 'app.js'), 'utf8');
+  const settingsJs = fs.readFileSync(path.join(ROOT, 'modules', 'settings', 'settings.js'), 'utf8');
+  const settingsCss = fs.readFileSync(path.join(ROOT, 'modules', 'settings', 'settings.css'), 'utf8');
+
+  assert.ok(!appCore.includes('function setBar(') && !appCore.includes('data-settab'),
+    'app-core/app.js removes setBar() and [data-settab] Settings|Help|Users bar');
+  assert.ok(appCore.includes("SET.includes(UI.tab)?'':pageBar()"),
+    'app-core/app.js renders no redundant bar above Settings, Help, or Users');
+  assert.ok(!settingsJs.includes('vrs-tabs') && !settingsJs.includes('data-stab') && !settingsCss.includes('.vrs-tabs'),
+    'settings.js and settings.css remove the inner Plan|Reports|Appearance|Data & backup tablist');
+  const setNavBlock = js.slice(js.indexOf('if (kind === "set")'), js.indexOf('function showSupportModal'));
+  assert.ok(!js.includes('data-stab') && !js.includes('data-settab') && !setNavBlock.includes('setTimeout'),
+    'mobile-drawer.js does not poll or depend on removed [data-stab]/[data-settab] DOM buttons');
+
+  const h = makeHarness();
+  h.win.innerWidth = 1280;
+  h.win.VRNavSidebar.refresh();
+  const side = h.doc.getElementById('vr-side');
+
+  side.querySelector('[data-side-acc="settings"]').click();
+  const rendersBefore = h.calls.rendered.length;
+  side.querySelector('[data-side-nav="set:reports"]').click();
+  assert.strictEqual(h.ctx.UI.tab, 'Settings', 'Switching from Dashboard to Settings > Reports opens Settings');
+  assert.strictEqual(h.calls.rendered.length, rendersBefore + 1, 'Initial entry into Settings renders once');
+  assert.strictEqual(h.win.VRSettings.getTab(), 'reports');
+  h.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:reports');
+  assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes('Settings') && h.doc.getElementById('vr-side-bc').textContent.includes('Reports'));
+
+  const rendersOnSettings = h.calls.rendered.length;
+  for (const [key, label] of [
+    ['appearance', 'Appearance'],
+    ['data', 'Data & backup'],
+    ['plan', 'Plan']
+  ]) {
+    side.querySelector(`[data-side-nav="set:${key}"]`).click();
+    assert.strictEqual(h.win.VRSettings.getTab(), key, `Settings switches to ${key}`);
+    assert.strictEqual(h.calls.rendered.length, rendersOnSettings, `Switching to ${key} inside Settings does not trigger full render()`);
+    h.win.VRNavSidebar.refresh();
+    assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), `set:${key}`);
+    assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes(label), `Breadcrumb updates to ${label}`);
+  }
+
+  side.querySelector('[data-side-nav="set:Help"]').click();
+  assert.strictEqual(h.ctx.UI.tab, 'Help');
+  h.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:Help');
+
+  side.querySelector('[data-side-nav="set:Users"]').click();
+  assert.strictEqual(h.ctx.UI.tab, 'Users');
+  h.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:Users');
 });
 
 console.log(`All ${passed} navigation tests passed.`);

@@ -92,5 +92,20 @@ assert.ok(settings.indexOf('id="columns"') < settings.indexOf('id="colour"') &&
   settings.indexOf('id="colour"') < settings.indexOf('id="appearance"') &&
   settings.indexOf('id="appearance"') < settings.indexOf('id="snapshots"'),
 'Settings sections preserve their original markup order');
+assert.ok(!settings.includes('vrs-tabs') && !settings.includes('data-stab'),
+  'Settings omits the redundant category tab bar');
+assert.strictEqual(context.VRSettings.getTab(), 'plan', 'VRSettings defaults to plan');
+assert.strictEqual(context.VRSettings.show('appearance'), true, 'VRSettings.show switches to appearance');
+assert.strictEqual(context.VRSettings.getTab(), 'appearance', 'VRSettings.getTab reflects updated sub-page');
+const rerenderedSettings = context.VRSettings.render({
+  state: { start: 2026, end: 2040, members: [{ age: 40 }], theme: 'system', lang: 'en', cc: '#123456' },
+  family: '<section id="family"></section>',
+  languages: [['en', 'English']],
+  reportColumns: () => '', snapshots: () => '', colourTheme: () => '', appearance: () => ''
+});
+assert.ok(rerenderedSettings.includes('id="stp-appearance" >') || rerenderedSettings.includes('id="stp-appearance">'),
+  'VRSettings.render shows the active panel selected via VRSettings.show');
+assert.ok(rerenderedSettings.includes('id="stp-plan" hidden'),
+  'VRSettings.render hides inactive Settings panels');
 
 console.log('Help and Settings extraction tests passed');

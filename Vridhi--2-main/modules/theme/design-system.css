@@ -223,7 +223,6 @@ html:not([data-minimal-theme="true"])[data-uwt="bold"] body { font-weight: 700; 
 html:not([data-minimal-theme="true"])[data-uic="off"] body :is(
   nav#nav button svg,
   .rp2-nav button svg,
-  .vrs-tabs button svg,
   h1[data-hic]::before,
   h2[data-hic]::before
 ) {
@@ -726,9 +725,9 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
   font-weight: 700 !important;
 }
 
-/* Section Tab Strips (Settings, Goal Planner, Holdings Detail, Reports) */
+/* Section Tab Strips (Goal Planner, Holdings Detail, Reports) */
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
-  .vrs-tabs, .gpb, .mtabs, .hd-tabs
+  .gpb, .mtabs, .hd-tabs
 ) {
   gap: 4px;
   border-bottom: 1px solid var(--ds-border) !important;
@@ -736,7 +735,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
 }
 
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
-  .vrs-tabs, .gpb, .mtabs, .hd-tabs
+  .gpb, .mtabs, .hd-tabs
 ) button {
   border-radius: var(--ds-r-ctl) !important;
   border: 1px solid transparent !important;
@@ -749,14 +748,14 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
 }
 
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
-  .vrs-tabs, .gpb, .mtabs, .hd-tabs
+  .gpb, .mtabs, .hd-tabs
 ) button:hover {
   background: var(--ds-surface-2) !important;
   color: var(--tx) !important;
 }
 
 html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
-  .vrs-tabs, .gpb, .mtabs, .hd-tabs
+  .gpb, .mtabs, .hd-tabs
 ) button:is(.on, [aria-selected="true"], [aria-current="page"], [aria-pressed="true"]) {
   background: var(--ds-accent-soft) !important;
   color: var(--ds-accent) !important;
