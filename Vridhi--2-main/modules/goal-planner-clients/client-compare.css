@@ -145,3 +145,32 @@ html body .fhp-inline-footer .fhp-sm{margin:0}
   html body .fhp-drawer-footer-row{flex-direction:column-reverse;align-items:stretch}
   html body .fhp-drawer-footer-row .gpp-add-client,html body .fhp-drawer-footer-row .fhp-sample-btn{width:100%;max-width:none;margin-left:0;flex:none}
 }
+html body dialog.gp-wiz{width:min(720px,96vw)}
+html body dialog.gp-wiz .gp-w-hd{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin-bottom:8px}
+html body dialog.gp-wiz .gp-w-hd h2{margin:0}
+html body dialog.gp-wiz .gp-w-body{display:grid;gap:12px;margin:10px 0}
+html body dialog.gp-wiz .gp-w-presets{margin-top:8px}
+html body dialog.gp-wiz .gp-w-grat>summary{cursor:pointer;font-weight:700;color:var(--tx);padding:4px 0}
+html body dialog.gp-wiz .gp-wmem-list{display:grid;gap:6px;margin-bottom:10px}
+html body dialog.gp-wiz .gp-wmem-row,html body dialog.gp-wiz .gp-wh-item{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--bg)}
+html body dialog.gp-wiz .gp-wmem-add{display:grid;grid-template-columns:1.3fr .9fr .7fr auto;gap:8px;align-items:center}
+html body dialog.gp-wiz .gp-wh-hdr{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+html body dialog.gp-wiz .gp-wh-list{display:grid;gap:8px}
+html body dialog.gp-wiz .gp-wh-btns,html body dialog.gp-wiz .gp-wh-acts{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+html body dialog.gp-wiz .gp-wh-acts{margin-top:10px}
+html body dialog.gp-wiz .gp-w-tb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;justify-content:flex-end;margin-top:10px}
+html body .dz-client .rp-plan-bar,html body .fhp .rp-plan-bar{display:flex;align-items:center;gap:8px;min-width:0}
+html body .dz-client .rp-plan-bar select,html body .fhp .rp-plan-bar select{height:38px;min-height:38px;padding:0 12px;border:1px solid color-mix(in srgb,var(--ac) 45%,var(--bd));border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:13px;font-weight:700;max-width:210px;cursor:pointer}
+html body .dz-hero .rp-plan-pill{display:inline-flex;align-items:center;padding:4px 10px;border-radius:99px;background:color-mix(in srgb,var(--ac) 14%,var(--card));border:1px solid color-mix(in srgb,var(--ac) 45%,var(--bd));color:var(--ac);font-size:12px;font-weight:700;white-space:nowrap}
+html body #gp-start-pform{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--ac) 35%,var(--bd));border-radius:var(--rtr,12px);background:color-mix(in srgb,var(--ac) 6%,var(--card))}
+html body #gp-start-pform label{font-size:13px;font-weight:700;color:var(--tx)}
+html body #gp-start-pform input{min-height:42px;padding:0 12px;border:1px solid var(--bd);border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:14px;box-sizing:border-box;width:100%}
+html body #gp-start-pform button[type=submit]{min-height:42px;padding:0 18px;font-weight:700;white-space:nowrap}
+@media (max-width:720px){
+  html body .dz-client .rp-plan-bar{flex:1 1 100%}
+  html body .dz-client .rp-plan-bar select{flex:1 1 auto;max-width:none;height:44px;min-height:44px}
+}
+@media (max-width:600px){
+  html body dialog.gp-wiz .gp-wmem-add{grid-template-columns:1fr 1fr}
+  html body dialog.gp-wiz .gp-wmem-add button{grid-column:1/-1}
+}

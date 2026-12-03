@@ -10,22 +10,79 @@ const snap=s=>{const o={};for(const k of KEYS)o[k]=JSON.parse(JSON.stringify(s[k
 const defName=()=>{try{const m=S.members&&S.members[0],n=m&&nm(m.name);if(n&&n.toLowerCase()!=='self')return n}catch(e){}return'My portfolio'};
 let drawerOpen=false,drawerCloseTimer=0;
 function translate(key){return typeof tr==='function'?tr(key):key}
+const GP_MAX_PLANS=10,GP_STEPS=['profile','goal','holdings','review'],GP_STEP_LABELS={profile:'Profile & Timeline',goal:'Goal Target',holdings:'Holdings',review:'Review'};
+const gpStart={clientId:null,newMode:false,err:'',planErr:'',q:''};
+const GPW={open:false,clientId:null,planId:null,planName:'Goal Plan 1',step:'profile',draft:null,holdingIdx:null,holdingErr:'',dirty:false,saving:false,err:''};
 function ensure(){
   if(typeof S==='undefined'||!S)return null;
   let P=S.gpp;
-  if(!P||!P.profiles||!Object.keys(P.profiles).length){const n=defName(),id=slug(n);P=S.gpp={active:id,profiles:{[id]:{name:n,d:snap(S),created:Date.now()}}}}
+  if(!P||!P.profiles||!Object.keys(P.profiles).length){
+    const n=defName(),id=slug(n),d=snap(S);
+    const isBlankAuto=n==='My portfolio'&&(!d.assets||!d.assets.length);
+    const rec={name:n,d,created:Date.now()};
+    if(isBlankAuto)rec.auto=1;
+    P=S.gpp={active:id,profiles:{[id]:rec}};
+  }
   if(!Object.prototype.hasOwnProperty.call(P.profiles,P.active))P.active=Object.keys(P.profiles)[0];
   return P}
-window.gppSync=function(){const P=S&&S.gpp;if(P&&P.profiles&&P.profiles[P.active])P.profiles[P.active].d=snap(S)};
+window.gppSync=function(){
+  const P=S&&S.gpp,pr=P&&P.profiles&&P.profiles[P.active];
+  if(!pr)return;
+  const d=snap(S);
+  pr.d=d;
+  if(pr.auto===1&&d.assets&&d.assets.length)delete pr.auto;
+  if(pr.plans&&pr.activePlan&&pr.plans[pr.activePlan]){
+    pr.plans[pr.activePlan].d=JSON.parse(JSON.stringify(d));
+    pr.plans[pr.activePlan].updated=Date.now();
+  }
+};
 const list=()=>{const P=ensure();return P?Object.keys(P.profiles).map(id=>Object.assign({id,active:id===P.active},P.profiles[id])):[]};
 window.gppClientList=()=>list().map(p=>({id:p.id,name:p.name}));
+function gppIsRealProfile(pr){
+  if(!pr)return false;
+  if(pr.auto===1&&(!pr.plans||!Object.keys(pr.plans).length)&&(!pr.d||!Array.isArray(pr.d.assets)||!pr.d.assets.length))return false;
+  return true;
+}
+function gppRealClients(){return list().filter(gppIsRealProfile)}
+function gppClientPlans(pr){
+  if(!pr)return[];
+  if(pr.plans&&typeof pr.plans==='object'&&Object.keys(pr.plans).length){
+    const keys=Object.keys(pr.plans),ap=Object.prototype.hasOwnProperty.call(pr.plans,pr.activePlan)?pr.activePlan:keys[0];
+    return keys.map(pid=>Object.assign({id:pid,active:pid===ap},pr.plans[pid]));
+  }
+  if(pr.d&&Array.isArray(pr.d.assets)&&pr.d.assets.length){
+    return[{id:'plan-1',name:'Goal Plan 1',d:pr.d,step:'review',status:'completed',created:pr.created||0,updated:pr.created||0,active:true,legacy:true}];
+  }
+  return[];
+}
+function gppEnsurePlans(pr){
+  if(!pr)return{};
+  if(!pr.plans||typeof pr.plans!=='object'||!Object.keys(pr.plans).length){
+    if(pr.d&&Array.isArray(pr.d.assets)&&pr.d.assets.length){
+      pr.plans={'plan-1':{name:'Goal Plan 1',d:JSON.parse(JSON.stringify(pr.d)),step:'review',status:'completed',created:pr.created||Date.now(),updated:Date.now()}};
+      pr.activePlan='plan-1';
+    }else{
+      pr.plans={};
+    }
+  }
+  const pids=Object.keys(pr.plans);
+  if(pids.length&&!Object.prototype.hasOwnProperty.call(pr.plans,pr.activePlan))pr.activePlan=pids[0];
+  return pr.plans;
+}
 const taken=(n,P,ex)=>Object.keys(P.profiles).some(id=>id!==ex&&P.profiles[id].name.toLowerCase()===n.toLowerCase());
 const uid=(n,P)=>{const b=slug(n);let id=b,i=2;while(id in Object.prototype||Object.prototype.hasOwnProperty.call(P.profiles,id))id=b.slice(0,20)+'-'+i++;return id};
-const fresh=n=>{const d=DEF();return{members:[MB(1,n,'Self',d.members[0].age)],start:d.start,end:d.end,ret:d.ret,retP:d.retP,hor:d.hor,goal:d.goal,link:false,grat:{basic:0,svc:0,rem:0,cap:0},policies:[],assets:[]}};
+const fresh=n=>{const d=typeof DEF==='function'?DEF():{start:2026,end:2049,ret:57,retP:57,hor:6,goal:50000000,members:[{age:48}]};return{members:[MB(1,n,'Self',d.members[0].age)],start:d.start,end:d.end,ret:d.ret,retP:d.retP,hor:d.hor,goal:d.goal,link:false,grat:{basic:0,svc:0,rem:0,cap:0},policies:[],assets:[]}};
 
+function gppLoadProfileIntoState(pr){
+  if(!pr)return;
+  const ap=pr.plans&&pr.activePlan&&pr.plans[pr.activePlan]?pr.plans[pr.activePlan]:null;
+  const src=ap?ap.d:pr.d;
+  if(ap)pr.d=JSON.parse(JSON.stringify(ap.d));
+  if(src)Object.assign(S,JSON.parse(JSON.stringify(src)));
+}
 function sw(id,tab){
   const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;
-  window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));
+  window.gppSync();P.active=id;gppLoadProfileIntoState(P.profiles[id]);
   UI.q='';UI.cat='All';UI.sel=null;UI.rq='';UI.rsel=undefined;UI.rcl=undefined;
   if(tab)UI.tab=tab;save();render();return true}
 function add(name){
@@ -34,7 +91,7 @@ function add(name){
   if(taken(n,P))return'A person with this name already exists.';
   const id=uid(n,P);window.gppSync();P.profiles[id]={name:n,d:fresh(n),created:Date.now()};sw(id,'Holdings');return''}
 function ren(id,name){const P=ensure(),n=nm(name);if(!P||!P.profiles[id])return'Could not rename.';if(!n)return'Enter a name.';if(taken(n,P,id))return'A person with this name already exists.';P.profiles[id].name=n;save();render();return''}
-function dup(id){const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length>=MAXP)return null;window.gppSync();const src=P.profiles[id];let n=nm(src.name+' (copy)'),i=2;while(taken(n,P))n=nm(src.name).slice(0,24)+' (copy '+i+++')';P.profiles[uid(n,P)]={name:n,d:JSON.parse(JSON.stringify(src.d)),created:Date.now()};save();render();return n}
+function dup(id){const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length>=MAXP)return null;window.gppSync();const src=P.profiles[id];let n=nm(src.name+' (copy)'),i=2;while(taken(n,P))n=nm(src.name).slice(0,24)+' (copy '+i+++')';const cloned={name:n,d:JSON.parse(JSON.stringify(src.d)),created:Date.now()};if(src.plans){cloned.plans=JSON.parse(JSON.stringify(src.plans));cloned.activePlan=src.activePlan}P.profiles[uid(n,P)]=cloned;save();render();return n}
 function del(id){const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length<2)return null;window.gppSync();const snapP=P.profiles[id],was=P.active===id;delete P.profiles[id];if(was)sw(Object.keys(P.profiles)[0]);else{save();render()}return{id,snap:snapP,was}}
 function restore(x){const P=ensure();if(!P||!x||P.profiles[x.id])return;P.profiles[x.id]=x.snap;if(x.was)sw(x.id);else{save();render()}}
 
@@ -48,7 +105,7 @@ function currentPolSig(){
 function metricsSig(p,polSig){
   if(!p||!p.d)return'';
   const pol=polSig!==undefined?polSig:currentPolSig();
-  return p.id+'|'+(p.active?'1':'0')+'|'+pol+'|'+JSON.stringify(p.d);
+  return p.id+'|'+(p.active?'1':'0')+'|'+(p.activePlan||'')+'|'+pol+'|'+JSON.stringify(p.d);
 }
 function setPortalHTML(portal){
   const html=window.gppDrawerHTML();
@@ -62,23 +119,30 @@ function ensurePortalLazy(){
   else{portal.__gppLazy=true}
   return portal;
 }
+function planSwitcherHTML(pr){
+  const plans=pr?gppClientPlans(pr):[],ap=pr&&pr.activePlan;
+  if(plans.length<=1)return'';
+  return'<div class="rp-plan-bar"><label class="rp-plan-l" for="gp-plan-sel">'+esc(translate('Plan'))+'</label><select id="gp-plan-sel" aria-label="'+esc(translate('Active goal plan'))+'">'+plans.map(pl=>'<option value="'+esc(pl.id)+'"'+((pl.id===ap||pl.active)?' selected':'')+'>'+esc(pl.name)+'</option>').join('')+'</select></div>';
+}
 window.gppBarHTML=function(top){
-  const clients=list(),active=clients.find(p=>p.active),label=active?displayName(active.name):translate('Add your first client');
+  const P=ensure(),pr=P&&P.profiles[P.active],clients=list(),active=clients.find(p=>p.active),label=active?displayName(active.name):translate('Add your first client');
   if(!top)return'';
   let portal=document.getElementById('gpp-drawer-portal');
   if(!portal){portal=document.createElement('div');portal.id='gpp-drawer-portal';document.body.appendChild(portal)}
   setPortalHTML(portal);
-  return'<span class="fhp-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" id="gpp-sel" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(label)+'"><span class="client-trigger-value">'+esc(label)+'</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button>'
+  return planSwitcherHTML(pr)+'<span class="fhp-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" id="gpp-sel" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(label)+'"><span class="client-trigger-value">'+esc(label)+'</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button>'
 };
 window.gppDashClient=function(){
-  const clients=list(),active=clients.find(p=>p.active),label=active?displayName(active.name):translate('Add your first client');
+  const P=ensure(),pr=P&&P.profiles[P.active],clients=list(),active=clients.find(p=>p.active),label=active?displayName(active.name):translate('Add your first client');
   ensurePortalLazy();
-  return'<div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" id="gpp-sel" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(label)+'"><span class="client-trigger-value">'+esc(label)+'</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div>'
+  return'<div class="dz-client">'+planSwitcherHTML(pr)+'<span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" id="gpp-sel" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(label)+'"><span class="client-trigger-value">'+esc(label)+'</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div>'
 };
 window.gppHeroInner=function(){const P=ensure();if(!P)return'';const p=P.profiles[P.active],m=S.members&&S.members[0],M0=typeof cr==='function'?cr:null,nm=displayName(p.name||'');if(!nm)return'';
   const bits=[];if(m&&Number.isFinite(+m.age))bits.push('Age '+(+m.age));if(Number.isFinite(+S.ret))bits.push('retiring at '+(+S.ret));if(Number.isFinite(+S.goal)&&M0)bits.push('goal '+String(M0(+S.goal)));
+  const plObj=p.plans&&p.activePlan&&p.plans[p.activePlan]?p.plans[p.activePlan]:null;
+  const plPill=plObj?' <span class="rp-plan-pill">'+esc(plObj.name)+'</span>':'';
   const ini=nm.split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('');
-  return'<div class="dz-who"><span class="fhp-av sm" aria-hidden="true">'+esc(ini)+'</span><div class="fhp-ht"><span class="fhp-eb">Goal plan prepared for</span><div class="dz-nr"><h2 class="fhp-nm sm">'+esc(nm)+'</h2>'+(bits.length?'<span class="fhp-sub">'+bits.join(' \u00b7 ')+'</span>':'')+'</div></div></div>'};
+  return'<div class="dz-who"><span class="fhp-av sm" aria-hidden="true">'+esc(ini)+'</span><div class="fhp-ht"><span class="fhp-eb">Goal plan prepared for</span><div class="dz-nr"><h2 class="fhp-nm sm">'+esc(nm)+'</h2>'+plPill+(bits.length?'<span class="fhp-sub">'+bits.join(' \u00b7 ')+'</span>':'')+'</div></div></div>'};
 window.gppMBar=function(){return''};
 window.gppHoldingList=function(){/* read-only: every Goal Planner client with today's value of each holding (the same numbers as Current Corpus on the Goal Planner summary) */
   const P=ensure();if(!P)return[];window.gppSync();
@@ -172,14 +236,46 @@ function nameDialog(mode,id){const P=ensure(),cur=mode==='ren'&&P.profiles[id]?P
   dg.innerHTML='<h2>'+(mode==='ren'?translate('Rename'):translate('Add client'))+'</h2><form id="gpp-f" novalidate data-mode="'+mode+'" data-id="'+esc(id||'')+'"><p class="fh-note">'+(mode==='ren'?translate('Change the name shown in the client list.'):translate('Opens a new plan for this client with no holdings yet.'))+'</p><label for="gpp-n">'+translate('Name')+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="'+esc(cur)+'"><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+translate('Cancel')+'</button><button type="submit" class="p">'+(mode==='ren'?translate('Save'):translate('Create'))+'</button></div></form>';
   dg.showModal();const i=document.getElementById('gpp-n');if(i){i.focus();i.select()}}
 let gppAddReturnFocus=null;
-dg.addEventListener('close',()=>{
-  if(!gppAddReturnFocus)return;
-  const id=gppAddReturnFocus;gppAddReturnFocus=null;
-  const trigger=document.getElementById(id);if(trigger)trigger.focus();
+if(dg&&typeof dg.addEventListener==='function'){
+  dg.addEventListener('close',()=>{
+    if(GPW.open)GPW.open=false;
+    if(!gppAddReturnFocus)return;
+    const id=gppAddReturnFocus;gppAddReturnFocus=null;
+    const trigger=document.getElementById(id);if(trigger)trigger.focus();
+  });
+}
+document.addEventListener('submit',e=>{
+  const f=e.target&&e.target.id==='gpp-f'?e.target:null;
+  if(f){
+    e.preventDefault();
+    const name=document.getElementById('gpp-n').value,err=f.dataset.mode==='ren'?ren(f.dataset.id,name):add(name);
+    if(err){document.getElementById('gpp-e').textContent=err;return}dg.close();toast(f.dataset.mode==='ren'?'Renamed':nm(name)+' added');
+    return;
+  }
+  const nf=e.target&&e.target.id==='gp-start-newform'?e.target:null;
+  if(nf){
+    e.preventDefault();
+    const inp=document.getElementById('gp-start-cname'),r=gppCreateClientOnly(inp?inp.value:'');
+    if(r.err){gpStart.err=r.err;const er=document.getElementById('gp-start-cerr');if(er){er.textContent=r.err;er.hidden=false}return}
+    gpStart.err='';gpStart.newMode=false;gpStart.clientId=null;
+    if(typeof render==='function')render();
+    openGoalWizard({clientId:r.id,planId:null,planName:'Goal Plan 1',freshPlan:true,step:'profile'});
+    return;
+  }
+  const pf=e.target&&e.target.id==='gp-start-pform'?e.target:null;
+  if(pf){
+    e.preventDefault();
+    const cid=pf.dataset.cid,P=ensure(),pr=P&&P.profiles[cid];if(!pr)return;
+    const inp=document.getElementById('gp-start-pname'),plans=gppClientPlans(pr);
+    const raw=String(inp?inp.value:'').replace(/\s+/g,' ').trim().slice(0,40)||('Goal Plan '+(plans.length+1));
+    if(plans.some(pl=>pl.name.toLowerCase()===raw.toLowerCase())){
+      gpStart.planErr='A plan with this name already exists for this client.';
+      const pe=document.getElementById('gp-start-perr');if(pe){pe.textContent=gpStart.planErr;pe.hidden=false}return;
+    }
+    gpStart.planErr='';P.active=cid;
+    openGoalWizard({clientId:cid,planId:null,planName:raw,freshPlan:true,step:'profile'});
+  }
 });
-document.addEventListener('submit',e=>{const f=e.target&&e.target.id==='gpp-f'?e.target:null;if(!f)return;e.preventDefault();
-  const name=document.getElementById('gpp-n').value,err=f.dataset.mode==='ren'?ren(f.dataset.id,name):add(name);
-  if(err){document.getElementById('gpp-e').textContent=err;return}dg.close();toast(f.dataset.mode==='ren'?'Renamed':nm(name)+' added')});
 document.addEventListener('keydown',e=>{
   const overlay=document.getElementById('gpp-drawer-overlay');if(!overlay||overlay.hidden)return;
   const dialog=document.getElementById('gpp-drawer');if(!dialog)return;
@@ -207,14 +303,152 @@ function switchAndClose(id){
   return true;
 }
 document.addEventListener('click',e=>{
-  if(e.target.closest){const kb=e.target.closest('details.gpp-kebab');if(!kb||e.target.closest('.gpp-menu button'))gppCloseMenus(null)}
-  const trigger=e.target.closest&&e.target.closest('[data-gpp-drawer-trigger]');if(trigger){if(drawerOpen)closeDrawer(false);else openDrawer();return}
-  if(e.target&&e.target.matches&&e.target.matches('[data-gpp-overlay]')){closeDrawer(true);return}
-  if(e.target.closest&&e.target.closest('[data-gpp-close]')){closeDrawer(true);return}
-  const card=e.target.closest&&e.target.closest('[data-gpp-card]');
-  if(card&&!(e.target.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
-  if(e.target&&e.target.id==='gpp-x'){dg.close();return}
-  const b=e.target.closest&&e.target.closest('[data-gpp]');if(!b)return;
+  const t=e.target;if(!t)return;
+  if(t.closest){const kb=t.closest('details.gpp-kebab');if(!kb||t.closest('.gpp-menu button'))gppCloseMenus(null)}
+  const trigger=t.closest&&t.closest('[data-gpp-drawer-trigger]');if(trigger){if(drawerOpen)closeDrawer(false);else openDrawer();return}
+  if(t.matches&&t.matches('[data-gpp-overlay]')){closeDrawer(true);return}
+  if(t.closest&&t.closest('[data-gpp-close]')){closeDrawer(true);return}
+  const card=t.closest&&t.closest('[data-gpp-card]');
+  if(card&&!(t.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
+  if(t.id==='gpp-x'){dg.close();return}
+  if(GPW.open&&t.closest){
+    if(t.id==='gp-wx'){GPW.open=false;if(dg&&typeof dg.close==='function')dg.close();return}
+    const ws=t.closest('[data-gp-wstep]');
+    if(ws){
+      const nextStep=ws.dataset.gpWstep;
+      if(nextStep!==GPW.step){
+        if(GPW.step==='holdings'&&GPW.holdingIdx!==null){const hn=document.getElementById('gp-wh-name');if(hn&&hn.value.trim()&&!gpApplyHoldingSubform())return}
+        if(GPW.dirty){const r=gpCommitDraft({step:nextStep,status:GPW.planId?undefined:'draft'});if(!r.ok){GPW.err=r.err;renderGoalWizard();return}}
+        GPW.step=nextStep;GPW.holdingIdx=null;renderGoalWizard();
+      }
+      return;
+    }
+    const ed=t.closest('[data-gp-edit-step],[data-gp-fix-step]');
+    if(ed){
+      const st=ed.dataset.gpEditStep||ed.dataset.gpFixStep,fid=ed.dataset.gpFixId;
+      GPW.step=st;GPW.holdingIdx=null;renderGoalWizard();
+      if(fid){const fel=document.getElementById(fid);if(fel&&fel.focus)fel.focus()}
+      return;
+    }
+    if(t.id==='gp-wback'||t.id==='gp-wnext'){
+      if(t.id==='gp-wnext'&&GPW.step==='holdings'&&GPW.holdingIdx!==null){const hn=document.getElementById('gp-wh-name');if(hn&&hn.value.trim()&&!gpApplyHoldingSubform())return}
+      const idx=GP_STEPS.indexOf(GPW.step),nextStep=GP_STEPS[Math.max(0,Math.min(GP_STEPS.length-1,idx+(t.id==='gp-wnext'?1:-1)))];
+      if(GPW.step==='profile')gpNormalizeTimeline(GPW.draft);
+      if(GPW.dirty){const r=gpCommitDraft({step:nextStep,status:GPW.planId?undefined:'draft'});if(!r.ok){GPW.err=r.err;renderGoalWizard();return}}
+      GPW.step=nextStep;GPW.holdingIdx=null;renderGoalWizard();return;
+    }
+    if(t.id==='gp-wdraft'){
+      if(GPW.saving)return;
+      if(GPW.step==='holdings'&&GPW.holdingIdx!==null){const hn=document.getElementById('gp-wh-name');if(hn&&hn.value.trim()&&!gpApplyHoldingSubform())return}
+      GPW.saving=true;
+      try{
+        if(GPW.step==='profile')gpNormalizeTimeline(GPW.draft);
+        const r=gpCommitDraft({status:'draft',step:GPW.step});
+        if(!r.ok){GPW.err=r.err;renderGoalWizard();return}
+        renderGoalWizard();
+        toast('Draft saved');
+      }finally{GPW.saving=false}
+      return;
+    }
+    if(t.id==='gp-wfinish'){
+      if(GPW.saving)return;
+      GPW.saving=true;
+      const fb=document.getElementById('gp-wfinish');
+      if(fb)fb.disabled=true;
+      let succeeded=false;
+      try{
+        gpNormalizeTimeline(GPW.draft);
+        const issues=gpValidateAll(GPW.draft);
+        if(issues.length){GPW.step='review';renderGoalWizard();return}
+        const r=gpCommitDraft({status:'completed',step:'review'});
+        if(!r.ok){GPW.err=r.err;renderGoalWizard();return}
+        GPW.open=false;
+        if(dg&&typeof dg.close==='function')dg.close();
+        UI.tab='Dashboard';
+        if(typeof render==='function')render();
+        if(typeof window.scrollTo==='function')window.scrollTo(0,0);
+        toast(GPW.planName+' generated');
+        succeeded=true;
+      }finally{
+        GPW.saving=false;
+        if(!succeeded&&fb&&!GPW.open)fb.disabled=false;
+      }
+      return;
+    }
+    const prBtn=t.closest('[data-gp-wpreset]');
+    if(prBtn){
+      GPW.draft.goal=Math.round(+prBtn.dataset.gpWpreset*1e7);GPW.dirty=true;
+      const gi=document.getElementById('gp-w-goal'),gl=document.getElementById('gp-w-gcr');
+      if(gi)gi.value=GPW.draft.goal;if(gl)gl.textContent=money(GPW.draft.goal)+' ('+prBtn.dataset.gpWpreset+' Cr)';
+      document.querySelectorAll('[data-gp-wpreset]').forEach(b=>b.setAttribute('aria-pressed',String(b===prBtn)));
+      return;
+    }
+    if(t.id==='gp-w-madd'){
+      const mn=document.getElementById('gp-w-mn'),mr=document.getElementById('gp-w-mr'),ma=document.getElementById('gp-w-ma');
+      const mName=String(mn?mn.value:'').trim().slice(0,30),mRole=mr?mr.value:'Child',mAge=Math.round(gpClamp(ma?ma.value:10,0,100,10));
+      if(!mName||(GPW.draft.members&&GPW.draft.members.length>=12))return;
+      GPW.draft.members.push(MB(GPW.draft.members.length+1,mName,mRole,mAge,mRole==='Child'?5:1,4));
+      GPW.dirty=true;renderGoalWizard();return;
+    }
+    const mdel=t.closest('[data-gp-wmem-del]');
+    if(mdel){const mi=+mdel.dataset.gpWmemDel;if(mi>0&&GPW.draft.members[mi]){GPW.draft.members.splice(mi,1);GPW.dirty=true;renderGoalWizard()}return}
+    if(t.closest('[data-gp-wh-add]')){GPW.holdingIdx=-1;GPW.holdingErr='';renderGoalWizard();return}
+    const he=t.closest('[data-gp-wh-edit]');
+    if(he){GPW.holdingIdx=+he.dataset.gpWhEdit;GPW.holdingErr='';renderGoalWizard();return}
+    const hd=t.closest('[data-gp-wh-del]');
+    if(hd){const hi=+hd.dataset.gpWhDel;if(GPW.draft.assets[hi]){GPW.draft.assets.splice(hi,1);GPW.dirty=true;renderGoalWizard()}return}
+    if(t.closest('[data-gp-wh-cancel]')){GPW.holdingIdx=null;GPW.holdingErr='';renderGoalWizard();return}
+    if(t.id==='gp-wh-save'){gpApplyHoldingSubform();return}
+  }
+  if(t.closest){
+    const sc=t.closest('[data-gp-start-client]');
+    if(sc){
+      const cid=sc.dataset.gpStartClient,P=ensure(),pr=P&&P.profiles[cid];
+      if(!pr)return;
+      const plans=gppClientPlans(pr);
+      gpStart.err='';gpStart.planErr='';
+      if(!plans.length){
+        P.active=cid;gppLoadProfileIntoState(pr);
+        openGoalWizard({clientId:cid,planId:null,planName:'Goal Plan 1',freshPlan:true,step:'profile'});
+      }else{
+        gpStart.clientId=cid;
+        if(typeof render==='function')render();
+      }
+      return;
+    }
+    const bg=t.closest('[data-gp-start-begin]');
+    if(bg){
+      const cid=bg.dataset.gpStartBegin,P=ensure(),pr=P&&P.profiles[cid];
+      if(!pr)return;
+      P.active=cid;gppLoadProfileIntoState(pr);
+      openGoalWizard({clientId:cid,planId:null,planName:'Goal Plan 1',freshPlan:true,step:'profile'});
+      return;
+    }
+    const ct=t.closest('[data-gp-start-continue]');
+    if(ct){
+      const pid=ct.dataset.gpStartContinue,cid=ct.dataset.gpStartCid,P=ensure(),pr=P&&P.profiles[cid];
+      if(!pr)return;
+      const plans=gppEnsurePlans(pr),pl=plans[pid];if(!pl)return;
+      P.active=cid;pr.activePlan=pid;gppLoadProfileIntoState(pr);
+      if(typeof save==='function')save();
+      openGoalWizard({clientId:cid,planId:pid,planName:pl.name,freshPlan:false,step:pl.step||'profile'});
+      return;
+    }
+    const ds=t.closest('[data-gp-start-dash]');
+    if(ds){
+      gppSelectPlan(ds.dataset.gpStartCid,ds.dataset.gpStartDash,true);
+      if(typeof window!=='undefined'&&typeof window.scrollTo==='function')window.scrollTo(0,0);
+      return;
+    }
+    const act=t.closest('[data-gp-start]');
+    if(act){
+      if(act.dataset.gpStart==='back'){gpStart.clientId=null;gpStart.planErr=''}
+      else if(act.dataset.gpStart==='toggle-new'){gpStart.newMode=!gpStart.newMode;gpStart.err=''}
+      if(typeof render==='function')render();
+      return;
+    }
+  }
+  const b=t.closest&&t.closest('[data-gpp]');if(!b)return;
   const [act,id]=b.dataset.gpp.split(':'),P=ensure();if(!P)return;
   if(act==='add'){
     if(Object.keys(P.profiles).length>=MAXP){toast('Maximum 12 family members');return}
@@ -231,10 +465,47 @@ document.addEventListener('click',e=>{
     confirmBox('Delete \u201c'+displayName(P.profiles[id].name)+'\u201d and their saved holdings? This cannot be undone.',()=>{const x=del(id);if(x)toast('Deleted '+displayName(x.snap.name),()=>restore(x))})}});
 function redrawDrawer(){const portal=document.getElementById('gpp-drawer-portal');if(!portal)return;const list0=portal.querySelector('[data-gpp-client-list]'),top=list0?list0.scrollTop:0;const html=window.gppDrawerHTML();portal.__gppHtml=html;portal.innerHTML=html;const l=portal.querySelector('[data-gpp-client-list]');if(l)l.scrollTop=top;applyFilter()}
 function applyFilter(){const q=cmpQuery.trim().toLowerCase();let shown=0;document.querySelectorAll('[data-gpp-card]').forEach(row=>{const hit=row.dataset.gppCardName.includes(q);row.hidden=!hit;if(hit)shown++;const d=document.querySelector('[data-gpp-card-detail="'+row.dataset.gppCard+'"]');if(d)d.hidden=!hit});const n=document.querySelector('[data-gpp-none]');if(n)n.hidden=shown>0||!q}
-document.addEventListener('change',e=>{const c=e.target&&e.target.matches&&e.target.matches('[data-gpp-sel]')?e.target:null;if(!c)return;const id=c.dataset.gppSel,at=cmpSel.indexOf(id);
+document.addEventListener('change',e=>{
+  const t=e.target;if(!t)return;
+  if(t.id==='gp-plan-sel'){const P=ensure();if(P)gppSelectPlan(P.active,t.value,false);return}
+  if(GPW.open&&t.id==='gp-wh-kind'){
+    const isY=t.value==='yearly',mb=document.getElementById('gp-wh-mb'),yb=document.getElementById('gp-wh-yb');
+    if(mb)mb.hidden=isY;if(yb)yb.hidden=!isY;
+    return;
+  }
+  const c=t.matches&&t.matches('[data-gpp-sel]')?t:null;if(!c)return;const id=c.dataset.gppSel,at=cmpSel.indexOf(id);
   if(c.checked){if(at<0){if(cmpSel.length>=MAXC){c.checked=false;toast(translate('You can compare up to 5 plans'));return}cmpSel.push(id)}}else if(at>-1)cmpSel.splice(at,1);
   redrawDrawer();const again=document.querySelector('[data-gpp-sel="'+id+'"]');if(again)again.focus()});
-document.addEventListener('input',e=>{if(!e.target.matches||!e.target.matches('[data-gpp-search]'))return;cmpQuery=e.target.value;applyFilter()});
+document.addEventListener('input',e=>{
+  const t=e.target;if(!t)return;
+  if(t.matches&&t.matches('[data-gpp-search]')){cmpQuery=t.value;applyFilter();return}
+  if(t.matches&&t.matches('[data-gp-start-q]')){
+    gpStart.q=t.value;
+    const ql=gpStart.q.trim().toLowerCase(),scope=(t.closest&&t.closest('.rp-start-page'))||document;
+    let shown=0;
+    if(scope&&scope.querySelectorAll){
+      scope.querySelectorAll('.rp-start-client').forEach(card=>{
+        const nm=String(card.getAttribute('data-gp-start-name')||''),hit=!ql||nm.includes(ql);
+        if(card.hidden!==!hit)card.hidden=!hit;
+        if(hit)shown++;
+      });
+      const none=scope.querySelector('[data-gp-start-none]');
+      if(none)none.hidden=shown>0;
+    }
+    return;
+  }
+  if(!GPW.open||!GPW.draft)return;
+  const d=GPW.draft,id=t.id;
+  if(id==='gp-w-age'&&d.members&&d.members[0]){d.members[0].age=+t.value;GPW.dirty=true}
+  else if(id==='gp-w-ret'){d.ret=d.retP=+t.value;GPW.dirty=true}
+  else if(id==='gp-w-start'){d.start=+t.value;GPW.dirty=true}
+  else if(id==='gp-w-end'){d.end=+t.value;GPW.dirty=true}
+  else if(id==='gp-w-goal'){d.goal=+t.value;GPW.dirty=true;const gl=document.getElementById('gp-w-gcr');if(gl)gl.textContent=money(d.goal||0)+' ('+(+(Number(d.goal||0)/1e7).toFixed(4))+' Cr)'}
+  else if(id==='gp-w-gb'){d.grat=d.grat||{basic:0,svc:0,rem:0,cap:2000000};d.grat.basic=Math.max(0,+t.value||0);GPW.dirty=true}
+  else if(id==='gp-w-gs'){d.grat=d.grat||{basic:0,svc:0,rem:0,cap:2000000};d.grat.svc=gpClamp(t.value,0,60,0);GPW.dirty=true}
+  else if(id==='gp-w-gm'){d.grat=d.grat||{basic:0,svc:0,rem:0,cap:2000000};d.grat.rem=gpClamp(t.value,0,60,0);GPW.dirty=true}
+  else if(id==='gp-w-gc'){d.grat=d.grat||{basic:0,svc:0,rem:0,cap:2000000};d.grat.cap=Math.max(0,+t.value||0);GPW.dirty=true}
+});
 /* Row action menu (⋮): the plans table scrolls sideways (overflow-x:auto), which also clips anything that hangs below the last row.
    The open menu is therefore positioned against the viewport (fixed) and flips upward when there is no room below. */
 function gppPlaceMenu(d){const sum=d.querySelector('summary'),menu=d.querySelector('.gpp-menu');if(!sum||!menu)return;
@@ -250,4 +521,391 @@ if(typeof window.addEventListener==='function')window.addEventListener('resize',
 document.addEventListener('scroll',gppRepositionMenu,true);
 window.gppCompareState=function(){return{selected:cmpSel.slice(),comparing:cmpMode}};
 if(UI.rv==null||UI.rv==='clients')UI.rv='year';
+
+/* ---- Guided Start Your Goal Plan flow (UI.tab === 'GoalStart') + Multi-plan Goal Planning Wizard ---- */
+window.gppStartPrepare=function(){gpStart.clientId=null;gpStart.newMode=false;gpStart.err='';gpStart.planErr='';gpStart.q=''};
+function gppFmtDate(ts){if(!ts)return'';try{return new Date(ts).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'})}catch(e){return''}}
+function gppCreateClientOnly(name){
+  const P=ensure(),n=nm(name);
+  if(!P)return{err:'Could not add the client.'};
+  if(!n)return{err:'Enter a client name.'};
+  const real=gppRealClients();
+  const autoKey=Object.keys(P.profiles).find(k=>!gppIsRealProfile(P.profiles[k]));
+  if(!autoKey&&real.length>=MAXP)return{err:'You can keep up to '+MAXP+' clients.'};
+  if(real.some(c=>c.name.toLowerCase()===n.toLowerCase()))return{err:'A client with this name already exists.'};
+  if(autoKey)delete P.profiles[autoKey];
+  const id=uid(n,P);
+  P.profiles[id]={name:n,d:fresh(n),plans:{},activePlan:null,created:Date.now()};
+  P.active=id;
+  gppLoadProfileIntoState(P.profiles[id]);
+  if(typeof save==='function'&&save()===false){
+    return{err:'Could not save the client. Please check permissions or connection and try again.'};
+  }
+  return{id:id,err:''};
+}
+function gppSelectPlan(cid,pid,goDash){
+  const P=ensure(),pr=P&&P.profiles[cid];
+  if(!pr)return false;
+  const plans=gppEnsurePlans(pr),pl=plans[pid];
+  if(!pl)return false;
+  window.gppSync();
+  P.active=cid;pr.activePlan=pid;gppLoadProfileIntoState(pr);
+  UI.q='';UI.cat='All';UI.sel=null;UI.rq='';UI.rsel=undefined;UI.rcl=undefined;
+  if(goDash)UI.tab='Dashboard';
+  if(typeof save==='function'&&save()===false)return false;
+  if(typeof render==='function')render();
+  return true;
+}
+function gpStartPlanCardHTML(clientId,pl){
+  const holdings=pl.d&&Array.isArray(pl.d.assets)?pl.d.assets.length:0;
+  const isDraft=pl.status==='draft'||holdings===0;
+  const stepText=GP_STEP_LABELS[pl.step]||'Profile & Timeline';
+  const meta=[];
+  if(pl.d&&pl.d.goal)meta.push('Goal '+esc(money(pl.d.goal)));
+  if(pl.d&&Number.isFinite(+pl.d.ret))meta.push('Retire at '+esc(String(pl.d.ret)));
+  meta.push(holdings+' '+translate(holdings===1?'holding':'holdings'));
+  const dtStr=gppFmtDate(pl.updated||pl.created);
+  if(dtStr)meta.push('Updated '+esc(dtStr));
+  return'<article class="rp-start-pcard'+(pl.active?' is-active':'')+'">'
+    +'<div class="rp-start-phd"><div><b>'+esc(pl.name)+'</b>'
+    +'<span class="rp-start-badge '+(isDraft?'is-draft':'is-done')+'">'+(isDraft?'Draft \u00b7 '+esc(stepText):'Completed')+'</span></div>'
+    +'<p class="rp-start-pmeta">'+meta.join(' \u00b7 ')+'</p></div>'
+    +'<div class="rp-start-pact">'
+    +'<button type="button" class="p" data-gp-start-continue="'+esc(pl.id)+'" data-gp-start-cid="'+esc(clientId)+'">Continue Existing Plan</button>'
+    +(holdings>0?'<button type="button" data-gp-start-dash="'+esc(pl.id)+'" data-gp-start-cid="'+esc(clientId)+'">View Dashboard</button>':'')
+    +'</div></article>';
+}
+window.gpStartPage=function(){
+  const P=ensure(),real=gppRealClients();
+  if(gpStart.clientId&&(!P||!P.profiles[gpStart.clientId]))gpStart.clientId=null;
+
+  if(gpStart.clientId){
+    const pr=P.profiles[gpStart.clientId],dn=displayName(pr.name),plans=gppClientPlans(pr);
+    const ini=dn.split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('');
+    if(!plans.length){
+      return'<div class="fh-page rp-start-page"><section class="card rp-start-card">'
+        +'<div class="rp-start-head"><button type="button" class="rp-start-back" data-gp-start="back">\u2190 Back to clients</button>'
+        +'<div class="rp-start-who"><span class="fhp-av sm" aria-hidden="true">'+esc(ini)+'</span><div><span class="fhp-eb">Selected client</span><h2>'+esc(dn)+'</h2></div></div></div>'
+        +'<p class="rp-start-lede">No goal plan exists for '+esc(dn)+' yet. Start the guided goal planning wizard to set their timeline, target corpus, and holdings.</p>'
+        +'<div class="rp-start-actions"><button type="button" class="p" data-gp-start-begin="'+esc(gpStart.clientId)+'">Start Goal Planning Wizard</button></div></section></div>';
+    }
+    const nextNum=plans.length+1;
+    return'<div class="fh-page rp-start-page">'
+      +'<div class="rp-start-topcard"><button type="button" class="rp-start-back" data-gp-start="back">\u2190 Choose another client</button>'
+      +'<div class="rp-start-who"><span class="fhp-av sm" aria-hidden="true">'+esc(ini)+'</span><div><span class="fhp-eb">Client selected \u00b7 '+plans.length+' existing plan'+(plans.length===1?'':'s')+'</span><h2>'+esc(dn)+'</h2></div></div></div>'
+      +'<div class="rp-start-split">'
+      +'<section class="card rp-start-card" aria-labelledby="gp-st-cont"><p class="dz-ey">Option 1</p><h3 id="gp-st-cont">Continue Existing Plan</h3>'
+      +'<p class="rp-start-lede">Resume a saved or in-progress goal plan with its saved timeline, goal, and holdings loaded.</p>'
+      +'<div class="rp-start-plist">'+plans.map(pl=>gpStartPlanCardHTML(gpStart.clientId,pl)).join('')+'</div></section>'
+      +'<section class="card rp-start-card" aria-labelledby="gp-st-newp"><p class="dz-ey">Option 2</p><h3 id="gp-st-newp">Create Another Plan</h3>'
+      +'<p class="rp-start-lede">Start a separate goal plan for '+esc(dn)+' without modifying or overwriting existing plans.</p>'
+      +'<form id="gp-start-pform" data-cid="'+esc(gpStart.clientId)+'" novalidate>'
+      +'<label for="gp-start-pname">Plan Name</label>'
+      +'<input id="gp-start-pname" maxlength="40" autocomplete="off" placeholder="e.g. Goal Plan '+nextNum+'" value="Goal Plan '+nextNum+'">'
+      +'<div class="fh-err" id="gp-start-perr" role="alert"'+(gpStart.planErr?'':' hidden')+'>'+esc(gpStart.planErr)+'</div>'
+      +'<button type="submit" class="p" id="gp-start-create-plan">Create Another Plan</button></form></section>'
+      +'</div></div>';
+  }
+
+  if(!real.length){
+    return'<div class="fh-page rp-start-page"><section class="card rp-start-card rp-start-empty" aria-labelledby="gp-st-h">'
+      +'<p class="dz-ey">Start Your Goal Plan \u00b7 Step 1</p>'
+      +'<h2 id="gp-st-h">Create your first client</h2>'
+      +'<p class="rp-start-lede">No clients exist yet. Create a client profile to set their goal timeline, target corpus, and holdings.</p>'
+      +'<form id="gp-start-newform" novalidate>'
+      +'<label for="gp-start-cname">Client Name</label>'
+      +'<input id="gp-start-cname" maxlength="30" autocomplete="off" placeholder="e.g. Ananya Rao">'
+      +'<div class="fh-err" id="gp-start-cerr" role="alert"'+(gpStart.err?'':' hidden')+'>'+esc(gpStart.err)+'</div>'
+      +'<button type="submit" class="p" id="gp-start-create-btn">Create Client &amp; Start Plan</button></form></section></div>';
+  }
+
+  const ql=gpStart.q.trim().toLowerCase();
+  let shown=0;
+  const cards=real.map(c=>{
+    const dn=displayName(c.name),plans=gppClientPlans(c),act=plans.find(p=>p.active)||plans[0]||null;
+    const ini=dn.split(/\s+/).filter(Boolean).slice(0,2).map(w=>Array.from(w)[0].toUpperCase()).join('');
+    const hit=!ql||dn.toLowerCase().includes(ql)||c.name.toLowerCase().includes(ql);
+    if(hit)shown++;
+    const hCount=act&&act.d&&Array.isArray(act.d.assets)?act.d.assets.length:0;
+    const sub=!plans.length?'No goal plan yet':(plans.length+' plan'+(plans.length===1?'':'s')+(act&&act.d&&act.d.goal?' \u00b7 Target '+money(act.d.goal):'')+' \u00b7 '+hCount+' '+(hCount===1?'holding':'holdings'));
+    return'<article class="rp-start-client'+(c.active?' is-active':'')+'" data-gp-start-name="'+esc((dn+' '+c.name).toLowerCase())+'"'+(hit?'':' hidden')+'>'
+      +'<div class="rp-start-cwho"><span class="fhp-av sm" aria-hidden="true">'+esc(ini)+'</span><div><b>'+esc(dn)+(c.active?' <span class="rp-start-cur">Active</span>':'')+'</b><small>'+esc(sub)+'</small></div></div>'
+      +'<button type="button" class="p" data-gp-start-client="'+esc(c.id)+'">Select Client</button></article>';
+  }).join('');
+
+  return'<div class="fh-page rp-start-page"><section class="card rp-start-card" aria-labelledby="gp-st-list">'
+    +'<div class="rp-start-hdr"><div><p class="dz-ey">Start Your Goal Plan</p><h2 id="gp-st-list">Select a Client</h2>'
+    +'<p class="rp-start-lede">Choose an existing client to continue a goal plan or create a new one.</p></div>'
+    +'<button type="button" data-gp-start="toggle-new" aria-expanded="'+gpStart.newMode+'">'+(gpStart.newMode?'Cancel':'+ Add New Client')+'</button></div>'
+    +(gpStart.newMode?'<form id="gp-start-newform" class="rp-start-inline" novalidate><label for="gp-start-cname">New Client Name</label><div class="rp-start-row"><input id="gp-start-cname" maxlength="30" autocomplete="off" placeholder="e.g. Ananya Rao"><button type="submit" class="p" id="gp-start-create-btn">Create &amp; Start</button></div><div class="fh-err" id="gp-start-cerr" role="alert"'+(gpStart.err?'':' hidden')+'>'+esc(gpStart.err)+'</div></form>':'')
+    +(real.length>4?'<div class="rp-start-search"><input type="search" id="gp-start-q" data-gp-start-q placeholder="Search clients\u2026" aria-label="Search clients" value="'+esc(gpStart.q)+'"></div>':'')
+    +'<div class="rp-start-grid">'+cards+'</div>'
+    +'<p class="rp-start-lede" data-gp-start-none'+(shown?' hidden':'')+'>No clients match your search.</p>'
+    +'</section></div>';
+};
+
+/* ---- Goal Planning Wizard (4 steps: Profile & Timeline, Goal Target, Holdings, Review) ---- */
+const gpCats=()=>typeof CATS!=='undefined'&&Array.isArray(CATS)&&CATS.length?CATS:['Equity','Fixed income','Retirement','Gold / Metal','Cash','Other'];
+const gpRoles=()=>typeof ROLES!=='undefined'&&Array.isArray(ROLES)&&ROLES.length?ROLES:['Self','Spouse','Child','Parent','Other'];
+const gpTodayStr=()=>{const t=new Date();return t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0')};
+function gpClamp(v,lo,hi,dv){const n=+v;return isFinite(n)?Math.min(hi,Math.max(lo,n)):dv}
+function gpNormalizeTimeline(d){
+  const a0=Math.round(gpClamp(d.members&&d.members[0]?d.members[0].age:40,0,100,40));
+  if(d.members&&d.members[0])d.members[0].age=a0;
+  d.start=Math.round(gpClamp(d.start,1990,2100,2026));
+  const mxEnd=d.start+Math.min(60,Math.max(1,100-a0));
+  d.end=Math.round(gpClamp(d.end,d.start+1,mxEnd,Math.min(d.start+23,mxEnd)));
+  const maxRet=a0+(d.end-d.start);
+  d.ret=Math.round(gpClamp(d.ret,Math.min(maxRet,a0+1),maxRet,Math.min(maxRet,57)));
+  d.retP=d.ret;
+}
+function gpValidateAll(d){
+  const issues=[];
+  if(!d||!d.members||!d.members.length){issues.push({step:'profile',focusId:'gp-w-age',msg:'Client member details are required.'});return issues}
+  const a0=+d.members[0].age;
+  if(!(a0>=0&&a0<=100))issues.push({step:'profile',focusId:'gp-w-age',msg:'Client age must be between 0 and 100.'});
+  const st=+d.start,en=+d.end,rt=+d.ret;
+  if(!(st>=1990&&st<=2100))issues.push({step:'profile',focusId:'gp-w-start',msg:'Start year must be between 1990 and 2100.'});
+  const mxEnd=st+Math.min(60,Math.max(1,100-(isFinite(a0)?a0:40)));
+  if(!(en>st&&en<=mxEnd))issues.push({step:'profile',focusId:'gp-w-end',msg:'End year must be after start year and within '+mxEnd+'.'});
+  if(!(rt>a0&&rt<=a0+(en-st)))issues.push({step:'profile',focusId:'gp-w-ret',msg:'Retirement age must be greater than current age ('+a0+') and within the forecast horizon.'});
+  const gl=+d.goal;
+  if(!(gl>=1&&gl<=1e12))issues.push({step:'goal',focusId:'gp-w-goal',msg:'Desired target corpus must be between ₹1 and ₹1,00,000 Cr.'});
+  if(!Array.isArray(d.assets)||!d.assets.length)issues.push({step:'holdings',focusId:'gp-wh-add-btn',msg:'Add at least one holding to generate the goal plan.'});
+  return issues;
+}
+function gpUidPlan(plans,name){
+  const b=slug(name||'plan');let id=b,i=2;
+  while(id in Object.prototype||Object.prototype.hasOwnProperty.call(plans,id))id=b.slice(0,20)+'-'+i++;
+  return id;
+}
+function gpCommitDraft(opts){
+  const P=ensure(),pr=P&&P.profiles[GPW.clientId];
+  if(!P||!pr||!GPW.draft)return{ok:false,err:'Client profile not found.'};
+  const snapGpp=JSON.stringify(S.gpp),snapTop=JSON.stringify(snap(S));
+  try{
+    const plans=gppEnsurePlans(pr);
+    let pid=GPW.planId;
+    if(!pid){
+      if(Object.keys(plans).length>=GP_MAX_PLANS)return{ok:false,err:'Maximum '+GP_MAX_PLANS+' plans per client reached.'};
+      pid=gpUidPlan(plans,GPW.planName);
+    }
+    const cleanD=JSON.parse(JSON.stringify(GPW.draft));
+    gpNormalizeTimeline(cleanD);
+    if(typeof yrsOf==='function')cleanD.assets.forEach(x=>{if(x.type!=='gratuity')x.yrs=yrsOf(x,cleanD)});
+    const prev=plans[pid];
+    plans[pid]={
+      name:GPW.planName||('Goal Plan '+(Object.keys(plans).length+1)),
+      d:cleanD,
+      step:(opts&&opts.step)||GPW.step||'profile',
+      status:(opts&&opts.status)||(prev&&prev.status==='completed'?'completed':'draft'),
+      created:prev&&prev.created?prev.created:Date.now(),
+      updated:Date.now()
+    };
+    delete pr.auto;
+    P.active=GPW.clientId;
+    pr.activePlan=pid;
+    pr.d=JSON.parse(JSON.stringify(cleanD));
+    Object.assign(S,JSON.parse(JSON.stringify(cleanD)));
+    METRICS_CACHE.clear();
+    if(typeof save==='function'&&save()===false){
+      S.gpp=JSON.parse(snapGpp);
+      Object.assign(S,JSON.parse(snapTop));
+      return{ok:false,err:'Could not save plan. Please check permissions or connection and try again.'};
+    }
+    GPW.planId=pid;
+    GPW.dirty=false;
+    GPW.err='';
+    return{ok:true,pid:pid};
+  }catch(err){
+    try{S.gpp=JSON.parse(snapGpp);Object.assign(S,JSON.parse(snapTop))}catch(e){}
+    return{ok:false,err:(err&&err.message)||'Could not save plan.'};
+  }
+}
+function gpRenderWizardStepBody(){
+  const d=GPW.draft,a0=d.members&&d.members[0]?+d.members[0].age:40;
+  if(GPW.step==='profile'){
+    const yrs=Math.max(1,d.end-d.start+1),maxAge=a0+yrs-1;
+    const memRows=(d.members||[]).map((m,idx)=>'<div class="gp-wmem-row"><span><b>'+esc(m.name)+'</b> <small>('+esc(m.role)+', age '+esc(String(m.age))+')</small></span>'+(idx>0?'<button type="button" class="tbs d" data-gp-wmem-del="'+idx+'">Remove</button>':'<span class="mu">Primary</span>')+'</div>').join('');
+    return'<section class="hs"><h3>Client &amp; Retirement Timeline</h3>'
+      +'<div class="hg">'
+      +'<div class="hf1"><label for="gp-w-age">Current Age</label><input id="gp-w-age" type="number" min="0" max="100" value="'+esc(String(a0))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-ret">Planned Retirement Age</label><input id="gp-w-ret" type="number" min="'+(a0+1)+'" max="'+maxAge+'" value="'+esc(String(d.ret))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-start">Start Year</label><input id="gp-w-start" type="number" min="1990" max="2100" value="'+esc(String(d.start))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-end">Plan End Year</label><input id="gp-w-end" type="number" min="'+(d.start+1)+'" max="'+(d.start+Math.min(60,Math.max(1,100-a0)))+'" value="'+esc(String(d.end))+'"></div>'
+      +'</div>'
+      +'<p class="mu hn" id="gp-w-tlhint">Forecast covers '+yrs+' years ('+d.start+'\u2013'+d.end+'), age '+a0+' to '+maxAge+'.</p>'
+      +'</section>'
+      +'<section class="hs"><h3>Family Members (Optional)</h3>'
+      +'<div class="gp-wmem-list">'+memRows+'</div>'
+      +'<div class="gp-wmem-add"><input id="gp-w-mn" maxlength="30" placeholder="Member name"><select id="gp-w-mr" aria-label="Role">'+gpRoles().filter(r=>r!=='Self').map(r=>'<option value="'+esc(r)+'">'+esc(r)+'</option>').join('')+'</select><input id="gp-w-ma" type="number" min="0" max="100" placeholder="Age" aria-label="Member age"><button type="button" class="tbs" id="gp-w-madd">+ Add</button></div>'
+      +'</section>';
+  }
+  if(GPW.step==='goal'){
+    const gcr=+(Number(d.goal||0)/1e7).toFixed(4),presets=[2.5,3,4,5,7.5,10],g=d.grat||{basic:0,svc:0,rem:0,cap:2000000};
+    return'<section class="hs"><h3>Desired Target Corpus</h3>'
+      +'<div class="hf1"><label for="gp-w-goal">Target Goal Amount (\u20b9)</label><input id="gp-w-goal" type="number" min="1" max="1000000000000" step="100000" inputmode="decimal" value="'+esc(String(d.goal||50000000))+'"><small class="hh" id="gp-w-gcr">'+esc(money(d.goal||0))+' ('+esc(String(gcr))+' Cr)</small></div>'
+      +'<div class="dz-pr gp-w-presets">'+presets.map(v=>'<button type="button" data-gp-wpreset="'+v+'" aria-pressed="'+(Math.abs(gcr-v)<0.0005)+'">\u20b9 '+v+' Cr</button>').join('')+'</div>'
+      +'</section>'
+      +'<details class="hs gp-w-grat"><summary>Gratuity Assumptions (Optional)</summary><div class="hg">'
+      +'<div class="hf1"><label for="gp-w-gb">Basic Monthly Pay (\u20b9)</label><input id="gp-w-gb" type="number" min="0" value="'+esc(String(g.basic||0))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-gs">Completed Years of Service</label><input id="gp-w-gs" type="number" min="0" max="60" value="'+esc(String(g.svc||0))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-gm">Remaining Working Years</label><input id="gp-w-gm" type="number" min="0" max="60" value="'+esc(String(g.rem||0))+'"></div>'
+      +'<div class="hf1"><label for="gp-w-gc">Tax-Free Gratuity Cap (\u20b9)</label><input id="gp-w-gc" type="number" min="0" value="'+esc(String(g.cap||2000000))+'"></div>'
+      +'</div></details>';
+  }
+  if(GPW.step==='holdings'){
+    if(GPW.holdingIdx!==null){
+      const isNew=GPW.holdingIdx<0,ex=!isNew&&d.assets[GPW.holdingIdx]?d.assets[GPW.holdingIdx]:null;
+      const rY=d.start+Math.max(0,d.ret-(d.members[0]?d.members[0].age:40));
+      const hv=ex||{name:'',cat:gpCats()[0],value:0,add:0,madd:0,ret:0.10,edate:d.start+'-04-01',kind:'monthly',mfrom:'',mto:rY+'-03',yfrom:'',yto:String(rY-1)+'-12',amon:4,cmp:'annual',mat:0};
+      const isY=hv.kind==='yearly';
+      return'<section class="hs"><h3>'+(isNew?'Add Holding':'Edit Holding')+'</h3>'
+        +'<div class="hg">'
+        +'<div class="hf1"><label for="gp-wh-name">Holding Name</label><input id="gp-wh-name" maxlength="40" placeholder="e.g. Core Equity Mutual Fund" value="'+esc(hv.name||'')+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-cat">Category</label><select id="gp-wh-cat">'+gpCats().map(c=>'<option value="'+esc(c)+'"'+(c===hv.cat?' selected':'')+'>'+esc(c)+'</option>').join('')+'</select></div>'
+        +'<div class="hf1"><label for="gp-wh-val">Current Value (\u20b9)</label><input id="gp-wh-val" type="number" min="0" step="any" value="'+esc(String(hv.value||0))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-edate">Balance As Of</label><input id="gp-wh-edate" type="date" value="'+esc(hv.edate||(d.start+'-04-01'))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-ret">Expected Return (% p.a.)</label><input id="gp-wh-ret" type="number" min="0" max="50" step="any" value="'+esc(String(+((hv.ret||0.08)*100).toFixed(2)))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-cmp">Interest Calculation</label><select id="gp-wh-cmp">'
+          +'<option value="annual"'+(hv.cmp==='annual'?' selected':'')+'>Annual compounding</option>'
+          +'<option value="monthly"'+(hv.cmp==='monthly'?' selected':'')+'>Monthly compounding</option>'
+          +'<option value="ppf"'+(hv.cmp==='ppf'?' selected':'')+'>PPF style (1 Apr)</option>'
+          +'<option value="oa"'+(hv.cmp==='oa'?' selected':'')+'>Opening + additions</option></select></div>'
+        +'<div class="hf1"><label for="gp-wh-kind">Contribution Type</label><select id="gp-wh-kind"><option value="monthly"'+(!isY?' selected':'')+'>Monthly</option><option value="yearly"'+(isY?' selected':'')+'>Yearly</option></select></div>'
+        +'<div class="hf1"><label for="gp-wh-mat">Maturity Year (optional)</label><input id="gp-wh-mat" type="number" min="1990" max="2200" placeholder="Leave empty if none" value="'+esc(hv.mat?String(hv.mat):'')+'"></div>'
+        +'</div>'
+        +'<div class="hg gp-wh-mb" id="gp-wh-mb"'+(isY?' hidden':'')+'>'
+        +'<div class="hf1"><label for="gp-wh-madd">Monthly Addition (\u20b9)</label><input id="gp-wh-madd" type="number" min="0" step="any" value="'+esc(String(hv.madd||0))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-mfrom">Monthly From (optional)</label><input id="gp-wh-mfrom" type="month" value="'+esc(hv.mfrom||'')+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-mto">Monthly Until</label><input id="gp-wh-mto" type="month" value="'+esc(hv.mto||(rY+'-03'))+'"></div>'
+        +'</div>'
+        +'<div class="hg gp-wh-yb" id="gp-wh-yb"'+(!isY?' hidden':'')+'>'
+        +'<div class="hf1"><label for="gp-wh-add">Yearly Addition (\u20b9)</label><input id="gp-wh-add" type="number" min="0" step="any" value="'+esc(String(hv.add||0))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-yfrom">Yearly From (year)</label><input id="gp-wh-yfrom" type="number" min="1990" max="2200" value="'+esc((hv.yfrom||'').slice(0,4))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-yto">Yearly Until (year)</label><input id="gp-wh-yto" type="number" min="1990" max="2200" value="'+esc((hv.yto||'').slice(0,4)||String(rY-1))+'"></div>'
+        +'<div class="hf1"><label for="gp-wh-amon">Paid In Month (1\u201312)</label><input id="gp-wh-amon" type="number" min="1" max="12" value="'+esc(String(hv.amon||4))+'"></div>'
+        +'</div>'
+        +'<div class="fh-err" id="gp-wh-err" role="alert"'+(GPW.holdingErr?'':' hidden')+'>'+esc(GPW.holdingErr)+'</div>'
+        +'<div class="gp-wh-acts"><button type="button" data-gp-wh-cancel="1">Cancel</button><button type="button" class="p" id="gp-wh-save">Save Holding</button></div>'
+        +'</section>';
+    }
+    const items=(d.assets||[]).map((x,idx)=>{
+      const contrib=x.type==='gratuity'?'Automatic':(x.madd>0?money(x.madd)+'/mo':(x.add>0?money(x.add)+'/yr':'No additions'));
+      return'<div class="gp-wh-item"><div><b>'+esc(x.name)+'</b> <small>'+esc(x.cat)+' \u00b7 '+esc(money(x.value))+' \u00b7 '+esc(contrib)+' \u00b7 '+esc((+(x.ret*100).toFixed(1))+'%')+'</small></div>'
+        +(x.type==='gratuity'?'':'<div class="gp-wh-btns"><button type="button" class="tbs" data-gp-wh-edit="'+idx+'">Edit</button><button type="button" class="tbs d" data-gp-wh-del="'+idx+'">Delete</button></div>')+'</div>';
+    }).join('');
+    return'<section class="hs"><div class="gp-wh-hdr"><div><h3>Holdings ('+d.assets.length+')</h3><p class="mu hn">Add investments for this plan or edit existing ones.</p></div>'
+      +'<button type="button" class="p" id="gp-wh-add-btn" data-gp-wh-add="1">+ Add Holding</button></div>'
+      +(d.assets.length?'<div class="gp-wh-list">'+items+'</div>':'<p class="mu gp-wh-empty">No holdings added yet. Click <b>+ Add Holding</b> above to add your first investment.</p>')
+      +'</section>';
+  }
+  const issues=gpValidateAll(d);
+  let kpiHtml='';
+  if(!issues.length&&typeof calc==='function'){
+    try{
+      const simD=calc(JSON.parse(JSON.stringify(d)));
+      const todayV=simD&&simD.rows&&simD.rows[0]?simD.rows[0].tot:0;
+      const retRow=simD&&simD.rows&&simD.rows[simD.ri]?simD.rows[simD.ri]:null;
+      const retV=retRow?retRow.tot:0,pct=d.goal>0?Math.round(retV/d.goal*100):0,ok=retV>=d.goal;
+      kpiHtml='<div class="fh-rev-kpis">'
+        +'<div class="fh-rev-kpi"><span>Worth Today</span><b>'+esc(money(todayV))+'</b></div>'
+        +'<div class="fh-rev-kpi"><span>Projected (Age '+esc(String(d.ret))+')</span><b>'+esc(money(retV))+'</b></div>'
+        +'<div class="fh-rev-kpi"><span>Target Goal</span><b>'+esc(money(d.goal))+'</b></div>'
+        +'<div class="fh-rev-kpi"><span>Readiness</span><b class="'+(ok?'is-ok':'is-bad')+'">'+(ok?'On Track':'Behind Goal')+' ('+pct+'%)</b></div>'
+        +'</div>';
+    }catch(e){}
+  }
+  const alertHtml=issues.length?'<div class="fh-rev-alert" role="alert"><b>Please complete the following before generating:</b><ul>'
+    +issues.map(it=>'<li><span>'+esc(it.msg)+'</span> <button type="button" class="fh-fix-btn" data-gp-fix-step="'+esc(it.step)+'" data-gp-fix-id="'+esc(it.focusId)+'">Fix</button></li>').join('')+'</ul></div>':'';
+  const totalCur=(d.assets||[]).reduce((t,x)=>t+(+x.value||0),0);
+  return alertHtml+kpiHtml
+    +'<div class="fh-rev-grid">'
+    +'<section class="fh-rev-sec"><div class="fh-rev-sh"><h3>1. Profile &amp; Timeline</h3><button type="button" class="fh-edit-link" data-gp-edit-step="profile">Edit</button></div>'
+    +'<dl class="fh-rev-dl"><div><dt>Client Age</dt><dd>'+esc(String(a0))+' yrs</dd></div><div><dt>Retirement Age</dt><dd>'+esc(String(d.ret))+' yrs</dd></div><div><dt>Forecast Window</dt><dd>'+esc(d.start+' \u2013 '+d.end)+'</dd></div><div><dt>Family Members</dt><dd>'+esc(String((d.members||[]).length))+'</dd></div></dl></section>'
+    +'<section class="fh-rev-sec"><div class="fh-rev-sh"><h3>2. Goal Target</h3><button type="button" class="fh-edit-link" data-gp-edit-step="goal">Edit</button></div>'
+    +'<dl class="fh-rev-dl"><div><dt>Target Corpus</dt><dd>'+esc(money(d.goal))+'</dd></div><div><dt>Gratuity Basic Pay</dt><dd>'+esc(d.grat&&d.grat.basic?money(d.grat.basic):'None')+'</dd></div></dl></section>'
+    +'<section class="fh-rev-sec"><div class="fh-rev-sh"><h3>3. Holdings</h3><button type="button" class="fh-edit-link" data-gp-edit-step="holdings">Edit</button></div>'
+    +'<dl class="fh-rev-dl"><div><dt>Count</dt><dd>'+esc(String(d.assets.length))+'</dd></div><div><dt>Current Total Value</dt><dd>'+esc(money(totalCur))+'</dd></div></dl></section>'
+    +'</div>';
+}
+function renderGoalWizard(){
+  if(!GPW.open||!dg)return;
+  const idx=GP_STEPS.indexOf(GPW.step),isLast=idx===GP_STEPS.length-1,isFirst=idx===0;
+  const P=ensure(),pr=P&&P.profiles[GPW.clientId],cname=pr?displayName(pr.name):'Client';
+  const tabs=GP_STEPS.map((st,i)=>'<button type="button" role="tab" id="gp-wt-'+st+'" data-gp-wstep="'+st+'" aria-selected="'+(st===GPW.step)+'">'+(i+1)+'. '+esc(GP_STEP_LABELS[st])+'</button>').join('');
+  dg.className='hf fh gp-wiz';
+  dg.innerHTML='<form id="gp-wform" novalidate>'
+    +'<div class="gp-w-hd"><div><h2>'+esc(GPW.planName)+'</h2><p class="fh-note">Client: <b>'+esc(cname)+'</b></p></div>'
+    +'<button type="button" id="gp-wx" class="vr-ib vr-ib-close" aria-label="Close">\u00d7</button></div>'
+    +'<div class="fh-tabs" role="tablist" aria-label="Goal planning steps">'+tabs+'</div>'
+    +'<div class="gp-w-body">'+gpRenderWizardStepBody()+'</div>'
+    +'<div class="fh-err fh-save-err" id="gp-wz-err" role="alert"'+(GPW.err?'':' hidden')+'>'+esc(GPW.err)+'</div>'
+    +'<div class="tb gp-w-tb">'
+      +(isFirst?'':'<button type="button" id="gp-wback">Back</button>')
+      +'<button type="button" class="fh-draft-btn" id="gp-wdraft">Save Draft</button>'
+      +(isLast?'<button type="button" class="p" id="gp-wfinish">Generate Goal Plan</button>':'<button type="button" class="p" id="gp-wnext">Next</button>')
+    +'</div></form>';
+  if(!dg.open&&typeof dg.showModal==='function')dg.showModal();
+}
+function openGoalWizard(opts){
+  const P=ensure(),cid=(opts&&opts.clientId)||(P&&P.active),pr=P&&P.profiles[cid];
+  if(!pr)return;
+  GPW.open=true;
+  GPW.clientId=cid;
+  GPW.planId=(opts&&opts.planId)||null;
+  GPW.planName=(opts&&opts.planName)||'Goal Plan 1';
+  GPW.step=(opts&&opts.step&&GP_STEPS.includes(opts.step))?opts.step:'profile';
+  GPW.holdingIdx=null;
+  GPW.holdingErr='';
+  GPW.dirty=false;
+  GPW.saving=false;
+  GPW.err='';
+  if(opts&&opts.freshPlan){
+    const base=fresh(pr.name);
+    if(pr.d&&Array.isArray(pr.d.members)&&pr.d.members.length)base.members=JSON.parse(JSON.stringify(pr.d.members));
+    GPW.draft=base;
+  }else{
+    const plans=gppClientPlans(pr),pl=GPW.planId?plans.find(p=>p.id===GPW.planId):null;
+    GPW.draft=JSON.parse(JSON.stringify((pl&&pl.d)||pr.d||fresh(pr.name)));
+  }
+  renderGoalWizard();
+}
+function gpApplyHoldingSubform(){
+  const d=GPW.draft,idx=GPW.holdingIdx,ex=idx>=0&&d.assets[idx]?d.assets[idx]:null;
+  const g=id=>{const el=document.getElementById(id);return el?el.value:''};
+  const name=g('gp-wh-name').trim(),cat=g('gp-wh-cat')||gpCats()[0],val=+g('gp-wh-val'),ret=+g('gp-wh-ret'),cmp=g('gp-wh-cmp')||'annual',kind=g('gp-wh-kind')==='yearly'?'yearly':'monthly';
+  const edate=typeof vd==='function'?vd(g('gp-wh-edate')):g('gp-wh-edate');
+  const matRaw=g('gp-wh-mat').trim(),mat=matRaw===''?0:Math.round(+matRaw);
+  const errs=[];
+  if(!name||name.length>40)errs.push('Holding Name is required (max 40 characters).');
+  if(d.assets.some((y,j)=>j!==idx&&y.name.toLowerCase()===name.toLowerCase()))errs.push('A holding with this name already exists in this plan.');
+  if(!(val>=0)||val>1e12)errs.push('Current Value must be 0 or more.');
+  if(!(ret>=0&&ret<=50))errs.push('Expected Return must be between 0 and 50%.');
+  if(!edate)errs.push('Enter a valid Balance As Of date.');
+  if(matRaw!==''&&!(mat>=1990&&mat<=2200))errs.push('Maturity Year must be between 1990 and 2200.');
+  let madd=0,mfrom='',mto='',addVal=0,yfrom='',yto='',amon=4;
+  if(kind==='monthly'){
+    madd=+g('gp-wh-madd');mfrom=g('gp-wh-mfrom');mto=g('gp-wh-mto');
+    if(!(madd>=0)||madd>1e12)errs.push('Monthly Addition must be 0 or more.');
+    if(madd>0&&!mto)errs.push('Select Monthly Until month.');
+  }else{
+    addVal=+g('gp-wh-add');amon=Math.round(gpClamp(g('gp-wh-amon'),1,12,4));
+    const y1=g('gp-wh-yfrom').trim(),y2=g('gp-wh-yto').trim();
+    yfrom=y1?Math.round(+y1)+'-01':'';yto=y2?Math.round(+y2)+'-12':'';
+    if(!(addVal>=0)||addVal>1e12)errs.push('Yearly Addition must be 0 or more.');
+    if(addVal>0&&!yto)errs.push('Enter Yearly Until year.');
+  }
+  if(errs.length){GPW.holdingErr=errs.join(' ');const ee=document.getElementById('gp-wh-err');if(ee){ee.textContent=GPW.holdingErr;ee.hidden=false}return false}
+  const rY=d.start+Math.max(0,d.ret-(d.members[0]?d.members[0].age:40));
+  const y=typeof yrsOf==='function'?yrsOf({madd,add:addVal,mto,yto},d):Math.max(1,rY-d.start+1);
+  const rec=typeof A==='function'
+    ?A(ex?ex.id:Date.now(),name,cat,val,addVal,ret/100,Math.round(y),undefined,madd,amon,edate,cmp==='ppf',mfrom,mto,cmp,false,0,ex?ex.ca:new Date().toISOString(),new Date().toISOString(),kind,yfrom,yto,mat,ex?ex.comments:[])
+    :{id:ex?ex.id:Date.now(),name,cat,value:val,add:addVal,ret:ret/100,yrs:Math.round(y),madd,amon,edate,icr:cmp==='ppf',mfrom,mto,cmp,kind,yfrom,yto,mat,comments:ex?ex.comments:[]};
+  if(idx<0)d.assets.push(rec);else d.assets[idx]=rec;
+  GPW.holdingIdx=null;GPW.holdingErr='';GPW.dirty=true;
+  renderGoalWizard();
+  return true;
+}
+
 })();

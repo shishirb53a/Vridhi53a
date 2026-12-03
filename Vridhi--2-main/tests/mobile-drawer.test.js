@@ -391,7 +391,8 @@ function makeHarness() {
     saved: 0,
     themed: 0,
     copied: [],
-    startPrepared: 0
+    startPrepared: 0,
+    gpStartPrepared: 0
   };
 
   body.querySelector('#so').onclick = () => { calls.signedOut++; };
@@ -414,6 +415,7 @@ function makeHarness() {
     VRMODULES: [{ tab: 'Policies' }, { tab: 'Stress Test' }],
     RPUI: { tab: 'status', rv: 'clients' },
     fhpStartPrepare: () => { calls.startPrepared++; },
+    gppStartPrepare: () => { calls.gpStartPrepared++; },
     VRPolicyUI: {
       _state: { page: 'list', rep: 'payout' },
       open: (p, rep) => {
@@ -1112,6 +1114,45 @@ test('Retirement Planner keeps Start Your Retirement Plan as a permanent single 
   assert.strictEqual(h.win.RPUI.tab, 'start');
   assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'rp:start');
   assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile drawer closes on selecting rp:start');
+});
+
+test('Goal Planner keeps Start Your Goal Plan as a permanent single left-menu entry across desktop sidebar, mobile drawer, and RBAC', () => {
+  const h = makeHarness();
+  const goalGroup = h.win.VRMobileDrawer.getGroups().find(g => g.id === 'goal');
+  assert.ok(goalGroup, 'Goal Planner group exists');
+  const startItems = goalGroup.items.filter(it => it.id === 'gp:start');
+  assert.strictEqual(startItems.length, 1, 'Exactly one gp:start entry exists (no duplicates)');
+  assert.strictEqual(startItems[0].label, 'Start Your Goal Plan');
+  assert.strictEqual(goalGroup.items[0].id, 'gp:start', 'Start Your Goal Plan is the primary entry in Goal Planner group');
+
+  h.win.innerWidth = 1280;
+  h.win.VRNavSidebar.refresh();
+  const side = h.doc.getElementById('vr-side');
+  side.querySelector('[data-side-acc="goal"]').click();
+  const sideStart = side.querySelector('[data-side-nav="gp:start"]');
+  assert.ok(sideStart, 'Desktop sidebar renders Start Your Goal Plan item');
+  sideStart.click();
+
+  assert.strictEqual(h.ctx.UI.tab, 'GoalStart');
+  assert.ok(h.calls.gpStartPrepared >= 1, 'Navigating to gp:start invokes gppStartPrepare()');
+  h.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:start');
+  assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes('Goal Planner') &&
+    h.doc.getElementById('vr-side-bc').textContent.includes('Start Your Goal Plan'),
+    'Desktop breadcrumb reflects Start Your Goal Plan');
+
+  h.ctx.UI.tab = 'Dashboard';
+  h.win.VRMobileDrawer.open();
+  const mobStart = h.doc.querySelector('#vr-drawer [data-vr-nav="gp:start"]');
+  assert.ok(mobStart, 'Mobile drawer renders Start Your Goal Plan item');
+  mobStart.click();
+  assert.strictEqual(h.ctx.UI.tab, 'GoalStart');
+  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'gp:start');
+  assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile drawer closes on selecting gp:start');
+
+  // Verify RBAC removes Goal Planner group cleanly when denied
+  h.perms.sections['Goal Planner'] = false;
+  assert.ok(!h.win.VRMobileDrawer.getGroups().some(g => g.id === 'goal'), 'Goal Planner group hidden when access is denied');
 });
 
 console.log(`All ${passed} navigation tests passed.`);

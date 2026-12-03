@@ -114,6 +114,10 @@
       activeSetTab = window.VRSettings.getTab() || "plan";
     }
 
+    if (tab === "GoalStart") {
+      activeGpClientNav = false;
+      return { id: "gp:start", group: "goal", title: "Goal Planner \u00B7 Start Your Goal Plan", crumbs: ["Goal Planner", "Start Your Goal Plan"] };
+    }
     if (tab === "Dashboard" && activeGpClientNav) {
       return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
     }
@@ -199,6 +203,7 @@
         label: "Goal Planner",
         icon: ICONS.dashboard,
         items: [
+          { id: "gp:start", label: "Start Your Goal Plan" },
           { id: "gp:Dashboard", label: "Dashboard" },
           { id: "gp:Holdings", label: "Holdings" },
           { id: "gp:Client", label: "Client" },
@@ -544,6 +549,16 @@
     closeDrawer(false);
     try {
       if (kind === "gp") {
+        if (val === "start") {
+          activeGpClientNav = false;
+          if (typeof window.gppStartPrepare === "function") window.gppStartPrepare();
+          if (typeof UI !== "undefined" && typeof render === "function") {
+            UI.tab = "GoalStart";
+            render();
+            if (window.scrollTo) window.scrollTo(0, 0);
+            return;
+          }
+        }
         if (val === "Client") {
           activeGpClientNav = true;
           if (typeof UI !== "undefined" && typeof render === "function") {
