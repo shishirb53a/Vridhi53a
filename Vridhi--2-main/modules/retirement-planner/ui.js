@@ -3127,6 +3127,11 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       if (t && typeof t.focus === "function") t.focus();
     }
   }
+  if (typeof window !== "undefined") {
+    window.fhpCloseDrawer = function (returnFocus, immediate) {
+      if (fhpDrawerOpen) fhpCloseDrawer(returnFocus, immediate);
+    };
+  }
   function fhpRedrawDrawer() {
     const portal = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-portal") : null;
     if (!portal) return;

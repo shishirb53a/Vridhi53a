@@ -432,6 +432,17 @@
     width: 100% !important;
     max-width: none !important;
   }
+
+  html.vr-side-on:not(#vrx) body .gpp-overlay {
+    left: 256px !important;
+    width: calc(100% - 256px) !important;
+    z-index: 90 !important;
+  }
+
+  html.vr-side-on:not(#vrx) body .gpp-drawer.gpp-drawer-wide {
+    left: 256px !important;
+    width: calc(100% - 256px) !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

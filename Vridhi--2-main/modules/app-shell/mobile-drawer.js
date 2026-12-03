@@ -546,7 +546,14 @@
   function navigateTo(targetId) {
     var parts = String(targetId || "").split(":");
     var kind = parts[0], val = parts[1];
+    var isGpClient = (kind === "gp" && val === "Client");
+    var wasGpClientNav = activeGpClientNav;
     closeDrawer(false);
+    if (!isGpClient) {
+      activeGpClientNav = false;
+      if (typeof window.gppCloseDrawer === "function") window.gppCloseDrawer(false, true);
+      if (typeof window.fhpCloseDrawer === "function") window.fhpCloseDrawer(false, true);
+    }
     try {
       if (kind === "gp") {
         if (val === "start") {
@@ -561,16 +568,27 @@
         }
         if (val === "Client") {
           activeGpClientNav = true;
-          if (typeof UI !== "undefined" && typeof render === "function") {
+          if (typeof window.fhpCloseDrawer === "function") window.fhpCloseDrawer(false, true);
+          var clientTrigger = document.getElementById("gpp-sel");
+          if (typeof UI !== "undefined" && (UI.tab !== "Dashboard" || !clientTrigger) && typeof render === "function") {
             UI.tab = "Dashboard";
             render();
+            clientTrigger = document.getElementById("gpp-sel");
           }
-          var clientTrigger = document.getElementById("gpp-sel");
-          if (clientTrigger) clientTrigger.click();
+          var clientOverlay = document.getElementById("gpp-drawer-overlay");
+          if (clientTrigger && (!clientOverlay || clientOverlay.hidden)) clientTrigger.click();
+          syncHeaderChrome();
+          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
           if (window.scrollTo) window.scrollTo(0, 0);
           return;
         }
         activeGpClientNav = false;
+        if (val === "Dashboard" && wasGpClientNav && typeof UI !== "undefined" && UI.tab === "Dashboard") {
+          syncHeaderChrome();
+          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
+          if (window.scrollTo) window.scrollTo(0, 0);
+          return;
+        }
         if (val === "Holdings" && typeof UI !== "undefined") UI.hv = null;
         var gpBtn = document.querySelector('#m [data-gptab="' + val + '"]');
         if (gpBtn) { gpBtn.click(); return; }
@@ -1062,7 +1080,13 @@
     getGroups: buildGroups,
     getRoute: currentRoute,
     navigate: navigateTo,
-    showSupport: showSupportModal
+    showSupport: showSupportModal,
+    onClientDrawerClose: function () {
+      if (!activeGpClientNav) return;
+      activeGpClientNav = false;
+      syncHeaderChrome();
+      if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
+    }
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObservers);
