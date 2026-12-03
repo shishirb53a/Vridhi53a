@@ -13,7 +13,8 @@
   /* Working copy of the inputs lives in FH.v. It is persisted only by Finish, inside Vriddhi's own state
      object (S.fh) via the app's save(), so it follows the same per-user storage and cloud sync as holdings. */
   const FH = { v: null, step: "family", house: "expenses", plan: "ready", incEdit: 0, incNew: 0, incUndo: null, lumpEdit: 0, lumpNew: 0, lumpUndo: null, sel: { college: 1, weddings: 1 }, sig: "",
-    sec: "status", mode: "wizard", doneAt: 0, defAlloc: false, smTab: "buckets", lumpRange: "" };
+    sec: "status", mode: "wizard", doneAt: 0, defAlloc: false, smTab: "buckets", lumpRange: "",
+    planId: null, pendingNewPlan: null, dirty: false, saving: false, freshPlan: false, skipCloseRender: false };
   const initValues = () => { FH.v = {}; for (const f of FHE.FIELDS) FH.v[f.id] = String(f.initial); FH.defAlloc = false; };
   function ensureIncomeValues() {
     const count = Number(FH.v.incomeCount);
@@ -51,10 +52,11 @@
   /* The child's age on the wedding date, shown like the education page's "Child's age then" */
   const wedAge = (v, c) => { const a = FHE.weddingAgeOf(v, c); return a === null ? (FHE.isBlank(v["childAge" + c]) ? "Add age in Family" : "\u2014") : `Age ${a}`; };
   let root = null;
-  const $ = id => root.querySelector("#fh-" + id);
-  const $$ = sel => Array.from(root.querySelectorAll(sel));
+  const $ = id => root ? root.querySelector("#fh-" + id) : null;
+  const $$ = sel => root ? Array.from(root.querySelectorAll(sel)) : [];
   const kids = () => { const n = Number(FH.v.children); return n === 1 || n === 2 ? n : 0; };
-  const steps = () => FHE.stepsFor(kids());
+  const steps = () => FHE.stepsFor(kids()).concat(["review"]);
+  const stepLabel = name => name === "review" ? "Review" : (FHE.STEP_LABELS[name] || name);
 
   // One calculation per input state, shared by every view (wizard Result, status summary, detailed summary).
   let memo = { key: "", r: null };
@@ -70,15 +72,66 @@
 
   /* ---------- persistence (Vriddhi's S + save() pattern) ---------- */
   const savedState = () => { try { const f = typeof S !== "undefined" && S && S.fh; return f && f.v ? f : null; } catch (e) { return null; } };
-  function persist(rep) {
+  function showSaveErr(msg) {
+    const el = $("save-err");
+    if (el) { el.textContent = msg || ""; el.hidden = !msg; }
+    if (msg && typeof toast === "function") { try { toast(msg); } catch (e) { /* cosmetic */ } }
+  }
+  function persist(rep, opts) {
     try {
-      if (typeof S === "undefined") return false;
-      S.fh = { v: Object.assign({}, FH.v), t: Date.now(), rep: (rep || (S.fh && S.fh.rep)) ? 1 : 0 };
-      fhpStore();
-      if (typeof save === "function") save();
-      FH.doneAt = S.fh.t;
+      if (typeof S === "undefined") { showSaveErr("Unable to save: application state unavailable."); return false; }
+      const isDraft = !!(opts && opts.status === "draft");
+      const targetStep = (opts && opts.step) || FH.step || "family";
+      const prevRep = S.fh && S.fh.rep && !FH.pendingNewPlan && !FH.freshPlan ? 1 : 0;
+      const repVal = isDraft ? 0 : (rep || prevRep ? 1 : 0);
+      const now = Date.now();
+      const prevSfh = S.fh, prevFhp = S.fhp ? JSON.stringify(S.fhp) : null;
+      S.fh = { v: Object.assign({}, FH.v), t: now, rep: repVal };
+      fhpStore({
+        clientId: FH.pendingNewPlan ? FH.pendingNewPlan.clientId : (opts && opts.clientId),
+        planName: (opts && opts.planName) || (FH.pendingNewPlan && FH.pendingNewPlan.name),
+        isNewPlan: !!FH.pendingNewPlan,
+        status: isDraft ? "draft" : "completed",
+        step: targetStep,
+        rep: repVal,
+        t: now
+      });
+      if (typeof save === "function") {
+        const res = save();
+        if (res === false) {
+          S.fh = prevSfh;
+          if (prevFhp) { try { S.fhp = JSON.parse(prevFhp); } catch (e2) {} }
+          showSaveErr("Could not save changes. Check write access or try again.");
+          return false;
+        }
+      }
+      FH.doneAt = now;
+      FH.dirty = false;
+      FH.freshPlan = false;
+      FH.pendingNewPlan = null;
+      showSaveErr("");
       return true;
+    } catch (e) {
+      showSaveErr("Failed to save plan. Your entries are still on screen — please try again.");
+      return false;
+    }
+  }
+  function currentPlanIsDraft() {
+    try {
+      const P = fhpEnsure();
+      if (!P) return false;
+      const pr = P.profiles[P.active];
+      if (!pr || !pr.plans) return !pr.v || FHE.validateAll(pr.v).length > 0;
+      const pid = FH.planId || pr.activePlan;
+      const pl = pid && pr.plans[pid];
+      return !pl || pl.status !== "completed";
     } catch (e) { return false; }
+  }
+  function persistDraft(nextStep) {
+    if (!FH.v || !FH.dirty) return true;
+    const isDraftTarget = !!(FH.pendingNewPlan || FH.freshPlan || currentPlanIsDraft());
+    if (!isDraftTarget) return true;
+    return persist(false, { status: "draft", step: nextStep || FH.step });
   }
   function applySaved(sv) {
     initValues();
@@ -94,15 +147,18 @@
     ensureLumpSumValues();
     if (!("preOn" in sv.v)) FH.v.preOn = "0";                   // plans saved before the earning phase existed keep working unchanged
     memo = { key: "", r: null };
+    FH.dirty = false;
     if (FHE.validateAll(FH.v).length === 0) { FH.mode = "done"; FH.doneAt = sv.t || 0; }
     else { FH.mode = "wizard"; FH.step = "family"; }
   }
   function syncFromState() {
     const sv = savedState();
+    const P = fhpEnsure(), pr = P && P.profiles[P.active];
+    FH.planId = pr && pr.activePlan ? pr.activePlan : null;
     if (!FH.v) { initValues(); if (sv) applySaved(sv); return; }
     if (FH.mode === "done") {               // not mid-edit: follow whatever is saved (including another device)
       if (sv) applySaved(sv);
-      else { initValues(); FH.mode = "wizard"; FH.step = "family"; memo = { key: "", r: null }; }
+      else { initValues(); FH.mode = "wizard"; FH.step = "family"; FH.dirty = false; memo = { key: "", r: null }; }
     }
   }
 
@@ -307,12 +363,81 @@
       `<p class="fh-lede" id="fh-${p}explain"></p>`) +
     disclosure("How this estimate works", HOW) + "</div>";
 
+  function reviewPanelHTML() {
+    return `<div class="fh-rev" id="fh-rev-body"><p class="fh-lede">Loading plan review…</p></div>`;
+  }
+  function renderReview() {
+    const host = $("rev-body");
+    if (!host) return;
+    const v = FH.v, n = kids(), issues = FHE.validateAll(v), r = issues.length ? { ok: false } : result();
+    const M0 = typeof cr === "function" ? cr : FHE.currency, M = x => String(M0(x)).replace("\u20b9 ", "\u20b9");
+    const P = fhpEnsure(), pr = P && P.profiles[P.active];
+    const clientName = pr ? fhpDisplayName(pr.name) : "Client";
+    const activePlan = pr ? fhpActivePlanMeta(pr) : null;
+    const planLabel = (FH.pendingNewPlan && FH.pendingNewPlan.name) || (activePlan && activePlan.name) || "Retirement Plan 1";
+    const statusBanner = issues.length
+      ? `<div class="fh-rev-alert" role="alert"><b>${issues.length} item${issues.length === 1 ? "" : "s"} need attention before generating the plan</b><ul>` +
+        issues.slice(0, 6).map(it => `<li><span>${esc(it.message)}</span><button type="button" class="fh-rev-fix" data-fh-fix-step="${esc(it.step)}" data-fh-fix-field="${esc(it.field)}" data-fh-fix-sub="${esc(it.sub || "")}" data-fh-fix-child="${esc(it.child || "")}">Fix</button></li>`).join("") +
+        `</ul></div>`
+      : `<div class="fh-rev-ok"><div><small>${esc(clientName)} \u00b7 ${esc(planLabel)}</small><b>${r.surplus >= 0 ? "Plan ready · On Track" : "Plan ready · Shortfall detected"}</b></div>` +
+        `<div class="fh-rev-kpis"><div><small>Required corpus</small><b>${esc(M(r.needed))}</b></div><div><small>Available today</small><b>${esc(M(r.available))}</b></div><div><small>${r.surplus >= 0 ? "Surplus" : "Shortfall"}</small><b>${esc(M(Math.abs(r.surplus)))}</b></div><div><small>Horizon</small><b>${esc(r.plan && r.plan.runout ? "Age " + r.plan.runout : "Age " + v.until + "+")}</b></div></div></div>`;
+
+    const secCard = (title, stepId, rows) => `<section class="fh-rev-sec"><header class="fh-rev-sh"><h4>${title}</h4><button type="button" class="fh-rev-ed" data-fh-step="${stepId}">Edit</button></header><dl class="fh-rev-dl">` +
+      rows.map(([k, val]) => `<div><dt>${k}</dt><dd>${esc(val)}</dd></div>`).join("") + `</dl></section>`;
+
+    const incSum = FHE.incomeSummary(v), lumps = FHE.lumpSumRows(v).filter(x => x.complete);
+    const basicRows = [
+      ["Current age", v.age ? v.age + " yrs" : "—"],
+      ["Target retirement age", v.retire ? v.retire + " yrs" : "Not specified"],
+      ["Planning horizon", v.until ? "Age " + v.until : "—"],
+      ["Children", n === 0 ? "None" : n === 1 ? "1 child" : "2 children"]
+    ];
+    if (n >= 1) basicRows.push(["Child 1", (v.childAge1 ? "Age " + v.childAge1 + " · " : "") + (Number(v.stage1) > 0 ? "College yr " + v.stage1 : "Class " + (v.classToday1 || "—"))]);
+    if (n >= 2) basicRows.push(["Child 2", (v.childAge2 ? "Age " + v.childAge2 + " · " : "") + (Number(v.stage2) > 0 ? "College yr " + v.stage2 : "Class " + (v.classToday2 || "—"))]);
+
+    const assetRows = [
+      ["Current corpus", FHE.isBlank(v.corpus) ? "—" : M(Number(v.corpus))],
+      ["Expected portfolio return", (v.roi || "0") + "% p.a."],
+      ["Pre-retirement earnings", String(v.preOn) === "1" ? M(Number(v.preEarn || 0)) + "/yr (" + (v.preRoi || 0) + "% return)" : "Not enabled"],
+      ["Other regular income", incSum.has ? M(incSum.amount) + "/yr (" + incSum.yearsText + ")" : "None"],
+      ["Lump sums", lumps.length ? lumps.length + " (" + M(lumps.reduce((t, q) => t + (Number(q.amount) || 0), 0)) + ")" : "None"],
+      ["Emergency reserve", M(Number(v.buffer || 0)) + " (" + (v.bufferRoi || 0) + "% return)"],
+      ["Growth engine balance", M(Math.max(0, FHE.growthEngine(v)))]
+    ];
+
+    const houseRows = [
+      ["Monthly living expense", FHE.isBlank(v.monthly) ? "—" : M(Number(v.monthly)) + "/mo"],
+      ["Household inflation", (v.houseInflation || "0") + "% p.a."],
+      ["Later-life reduction", Number(v.reducePercent) > 0 ? v.reducePercent + "% after age " + v.reduceAge : "None"]
+    ];
+    if (n > 0) {
+      houseRows.push(["Education inflation", (v.educationInflation || "0") + "% p.a."]);
+      houseRows.push(["Wedding inflation", (v.weddingInflation || "0") + "% p.a."]);
+    }
+
+    let kidsCard = "";
+    if (n > 0) {
+      const kRows = [];
+      for (let c = 1; c <= n; c++) {
+        kRows.push([`Child ${c} college`, Number(v["feeYears" + c]) > 0 ? `${M(Number(v["annualFee" + c] || 0))}/yr for ${v["feeYears" + c]} yrs` : "No fee years left"]);
+        kRows.push([`Child ${c} wedding`, Number(v["weddingCost" + c]) > 0 ? `${M(Number(v["weddingCost" + c]))} in ${v["weddingYears" + c]} yrs` : "No wedding budget"]);
+      }
+      kidsCard = secCard("Children Goals", "college", kRows);
+    }
+
+    host.innerHTML = statusBanner + `<div class="fh-rev-grid">` +
+      secCard("Basic Details & Family", "family", basicRows) +
+      secCard("Assets, Income & Buckets", "planning", assetRows) +
+      secCard("Household & Assumptions", "household", houseRows) +
+      kidsCard + `</div>`;
+  }
+
   function markup() {
     return `<form id="fh" novalidate><h2><span id="fh-title">Vriddhi</span><span class="fh-pill" id="fh-pill" hidden></span><span class="fh-hact"><button type="button" id="fh-sx-dl" hidden>Download Report</button><button type="button" id="fh-sx-add" hidden>Add to Planner</button><button type="button" id="fh-hedit">\u270f\ufe0f Edit Plan</button><button type="button" id="fh-hx" class="vr-ib vr-ib-close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></span></h2>
 
 <div id="fh-s-status" role="tabpanel" aria-label="Plan inputs">
 <div id="fh-wizard">
-<div class="fh-top"><span id="fh-count">Step 1 of 6</span><span>* required</span></div>
+<div class="fh-top"><span id="fh-count">Step 1 of 7</span><span>* required</span></div>
 <div class="wzt fh-wzt" id="fh-nav" role="tablist" aria-label="Planning steps"></div>
 <p class="fh-note" id="fh-note"><b>Returns and inflation rates are assumptions</b> you can edit, not predictions or guarantees. This pop-up uses its own simple model. It reads your Goal Planner holdings only when you tick them under Current Corpus, and never changes them.</p>
 ${panel("family", `<div class="fh-fam"><div class="hs">` + grid(f => f.panel === "family" && f.child === null).replace('class="hg"', 'class="hg fh-g2"') +
@@ -339,6 +464,7 @@ ${panel("college", `<div class="fh-plan fh-cw"><div class="fh-hrow">${childPills
   grid(f => f.panel === "college" && f.child === null).replace('<div class="hg">', "").replace(/<\/div>$/, "") + cwPanel("college", 1) + cwPanel("college", 2) + `</div></div></div>`)}
 ${panel("weddings", `<div class="fh-plan fh-cw"><div class="fh-hrow">${childPills("weddings")}<span class="fh-badge" id="fh-wbadge">—</span></div><div class="hs"><div class="hg">` +
   grid(f => f.panel === "weddings" && f.child === null).replace('<div class="hg">', "").replace(/<\/div>$/, "") + cwPanel("weddings", 1) + cwPanel("weddings", 2) + `</div></div></div>`)}
+${panel("review", `<div class="fh-plan"><div class="fh-ph"><h3>Review Your Retirement Plan</h3><span class="fh-badge">Final Check</span></div>${reviewPanelHTML()}</div>`)}
 </div>
 
 </div>
@@ -356,7 +482,8 @@ ${panel("weddings", `<div class="fh-plan fh-cw"><div class="fh-hrow">${childPill
 <button type="button" data-fh-edit="1"><span aria-hidden="true">\ud83d\udcdd</span><span>Plan Inputs</span></button>
 <button type="button" data-fh-top="milestones"><span aria-hidden="true">\ud83c\udfaf</span><span>Milestones</span></button></div>
 
-<div class="tb"><button type="button" id="fh-close" class="vr-ib vr-ib-close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><button type="button" id="fh-back">Back</button><button type="button" id="fh-edit" hidden>Edit inputs</button><button type="button" class="p" id="fh-next">Continue</button><button type="button" class="p" id="fh-finish" hidden>Finish</button><button type="button" class="p" id="fh-report" hidden>Done</button><button type="button" class="p" id="fh-dl" hidden>Download Report</button></div>
+<div class="fh-save-err" id="fh-save-err" role="alert" hidden></div>
+<div class="tb"><button type="button" id="fh-close" class="vr-ib vr-ib-close" title="Close" aria-label="Close"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button><button type="button" id="fh-back">Back</button><button type="button" id="fh-draft" class="fh-draft-btn">Save Draft</button><button type="button" id="fh-edit" hidden>Edit inputs</button><button type="button" class="p" id="fh-next">Continue</button><button type="button" class="p" id="fh-finish" hidden>Generate Retirement Plan</button><button type="button" class="p" id="fh-report" hidden>Done</button><button type="button" class="p" id="fh-dl" hidden>Download Report</button></div>
 </form>`;
   }
 
@@ -372,13 +499,13 @@ ${panel("weddings", `<div class="fh-plan fh-cw"><div class="fh-hrow">${childPill
 
   function buildNav() {
     const list = steps(), sig = list.join();
-    if (sig === FH.sig && $("nav").children.length) return;
+    if (sig === FH.sig && $("nav") && $("nav").children.length) return;
     FH.sig = sig;
     $("nav").replaceChildren(...list.map((name, i) => {
       const b = document.createElement("button");
       b.type = "button"; b.id = "fh-t-" + name; b.setAttribute("role", "tab");
       b.setAttribute("aria-controls", "fh-p-" + name); b.dataset.fhStep = name;
-      b.textContent = `${i + 1}. ${FHE.STEP_LABELS[name]}`;
+      b.textContent = `${i + 1}. ${stepLabel(name)}`;
       return b;
     }));
   }
@@ -460,7 +587,7 @@ ${panel("weddings", `<div class="fh-plan fh-cw"><div class="fh-hrow">${childPill
     const w = FHE.incomeWindow(FH.v);
     putStream(k, ["", "0", "2", w.from, w.to]);
   }
-  const dirty = () => { if (FH.mode === "done") FH.mode = "wizard"; };
+  const dirty = () => { FH.dirty = true; if (FH.mode === "done") FH.mode = "wizard"; };
   function editStream(k) {
     FH.incEdit = k; FH.incNew = 0; FH.incUndo = null;
     updateIncomeUI();
@@ -1406,16 +1533,17 @@ ${msMarkup(v, r)}</main></body></html>`;
 
   function updateFooter() {
     const list = steps(), i = list.indexOf(FH.step), last = i === list.length - 1, status = FH.sec === "status";
-    $("back").hidden = !status; $("back").disabled = i <= 0;
-    $("next").hidden = !(status && !last);
-    $("finish").hidden = !(status && last);
-    $("edit").hidden = true;
-    $("report").hidden = true;
-    $("dl").hidden = true;
-    const tbar = root.querySelector(".tb"); if (tbar) tbar.hidden = !status;
-    $("bn").hidden = status;
+    if ($("back")) { $("back").hidden = !status; $("back").disabled = i <= 0; }
+    if ($("draft")) $("draft").hidden = !status;
+    if ($("next")) $("next").hidden = !(status && !last);
+    if ($("finish")) { $("finish").hidden = !(status && last); $("finish").disabled = !!FH.saving; }
+    if ($("edit")) $("edit").hidden = true;
+    if ($("report")) $("report").hidden = true;
+    if ($("dl")) $("dl").hidden = true;
+    const tbar = root ? root.querySelector(".tb") : null; if (tbar) tbar.hidden = !status;
+    if ($("bn")) $("bn").hidden = status;
     const he = $("hedit"); if (he) he.textContent = status ? "\ud83d\udcca Summary" : "\u270f\ufe0f Edit Plan";
-    root.classList.toggle("fh-sumv", !status);
+    if (root) root.classList.toggle("fh-sumv", !status);
     hdrActs();
   }
 
@@ -1447,13 +1575,14 @@ ${msMarkup(v, r)}</main></body></html>`;
       b.setAttribute("aria-selected", String(on)); b.tabIndex = on ? 0 : -1;
       if (on) b.setAttribute("aria-current", "step"); else b.removeAttribute("aria-current");
     });
-    $("count").textContent = `Step ${i + 1} of ${list.length}`;
-    $("note").hidden = true;
+    if ($("count")) $("count").textContent = `Step ${i + 1} of ${list.length}`;
+    if ($("note")) $("note").hidden = true;
+    if (step === "review") renderReview();
     updateFooter();
     const tabBtn = $("t-" + step);
     if (tabBtn && tabBtn.scrollIntoView) tabBtn.scrollIntoView({ block: "nearest", inline: "nearest" });
-    if (!opts || !opts.keepScroll) { const d = root.closest("dialog"); if (d) d.scrollTop = 0; }
-    if (opts && opts.focusPanel) $("p-" + step).focus({ preventScroll: true });
+    if (!opts || !opts.keepScroll) { const d = root && root.closest ? root.closest("dialog") : null; if (d) d.scrollTop = 0; }
+    if (opts && opts.focusPanel && $("p-" + step)) $("p-" + step).focus({ preventScroll: true });
   }
 
   function refresh() { buildNav(); updateVisibility(); updateLive(); }
@@ -1466,7 +1595,7 @@ ${msMarkup(v, r)}</main></body></html>`;
     if (issue.step === "planning") FH.plan = issue.sub || "ready";
     { const m = /^inc[A-Za-z]+(\d+)$/.exec(issue.field || ""); if (m) { FH.incEdit = Number(m[1]); FH.incNew = 0; } }
     { const m = /^lump[A-Za-z]+(\d+)$/.exec(issue.field || ""); if (m) { FH.lumpEdit = Number(m[1]); FH.lumpNew = 0; } }   // open the row's editor so the field can take focus
-    if ((issue.step === "college" || issue.step === "weddings") && issue.child) FH.sel[issue.step] = issue.child;
+    if ((issue.step === "college" || issue.step === "weddings") && issue.child) FH.sel[issue.step] = Number(issue.child);
     updateVisibility();
     clearErrs(); clearInvalid();
     setErr(issue.field, issue.message);
@@ -1474,51 +1603,98 @@ ${msMarkup(v, r)}</main></body></html>`;
     if (el) { if (el.scrollIntoView) el.scrollIntoView({ block: "center" }); el.focus(); }
   }
 
-  // Validates every step before `dest`, in order; sends the person to the first problem.
+  // Validates every step before `dest`, in order; sends the person to the first problem. Saves dirty drafts on transition.
   function tryAdvance(dest) {
     const list = steps(), from = list.indexOf(FH.step), to = list.indexOf(dest);
     if (to > from) {
       for (let i = 0; i < to; i++) {
+        if (list[i] === "review") continue;
         const issues = FHE.validateStep(FH.v, list[i]);
         if (issues.length) { gotoIssue(issues[0]); return false; }
       }
     }
     clearErrs(); clearInvalid();
+    persistDraft(dest);
     show(dest);
     return true;
   }
 
-  // Finish: every applicable field is validated first, including hidden sub-tabs; then the wizard is saved.
+  function stepBack() {
+    const list = steps(), prev = list[Math.max(list.indexOf(FH.step) - 1, 0)];
+    persistDraft(prev);
+    show(prev, { focusPanel: true });
+  }
+
+  function saveDraftExplicit() {
+    if (FH.saving) return;
+    FH.saving = true;
+    try {
+      const ok = persist(false, { status: "draft", step: FH.step });
+      if (ok && typeof toast === "function") { try { toast("Draft saved. You can resume anytime."); } catch (e) { /* cosmetic */ } }
+    } finally { FH.saving = false; }
+  }
+
+  // Generate Retirement Plan: validate, save completed plan, close dialog and open the Retirement Planner dashboard.
   function finish() {
-    const issues = FHE.validateAll(FH.v);
-    if (issues.length) { gotoIssue(issues[0]); return; }
-    clearErrs(); clearInvalid();
-    persist();
-    FH.mode = "done"; FH.sec = "summary";
-    applyView();
-    $("s-summary").focus({ preventScroll: true });
-    root.closest("dialog").scrollTop = 0;
-    if (typeof toast === "function") { try { toast("Financial status saved"); } catch (e) { /* cosmetic */ } }
+    if (FH.saving) return;
+    FH.saving = true;
+    const fb = $("finish"); if (fb) fb.disabled = true;
+    try {
+      const issues = FHE.validateAll(FH.v);
+      if (issues.length) { if (fb) fb.disabled = false; gotoIssue(issues[0]); return; }
+      clearErrs(); clearInvalid();
+      const ok = persist(true, { status: "completed", step: "review" });
+      if (!ok) { if (fb) fb.disabled = false; return; }
+      FH.mode = "done";
+      RPT.tab = FH.smTab;
+      if (typeof RP !== "undefined") RP.tab = "status";
+      if (typeof UI !== "undefined") UI.tab = "Retirement planner";
+      FH.skipCloseRender = true;
+      const d = root && root.closest ? root.closest("dialog") : null;
+      if (d && d.open && typeof d.close === "function") d.close();
+      FH.skipCloseRender = false;
+      try { if (typeof render === "function") { render(); window.scrollTo(0, 0); } } catch (e) { /* page refresh is cosmetic */ }
+      if (typeof toast === "function") { try { toast("Retirement plan generated"); } catch (e) { /* cosmetic */ } }
+    } catch (e) {
+      if (fb) fb.disabled = false;
+      showSaveErr("Could not complete plan generation. Please try again.");
+    } finally {
+      FH.saving = false;
+    }
   }
 
   // Done (on the Financial Freedom Summary): validate, save, mark the final report, close; the report then shows on the page.
   function doneReport() {
-    const issues = FHE.validateAll(FH.v);
-    if (issues.length) { gotoIssue(issues[0]); return; }
-    clearErrs(); clearInvalid();
-    persist(true);
-    FH.mode = "done";
-    root.closest("dialog").close();
-    RPT.tab = FH.smTab;
-    try { if (typeof UI !== "undefined" && typeof render === "function") { UI.tab = "Retirement planner"; RP.tab = "status"; render(); window.scrollTo(0, 0); } } catch (e) { /* page refresh is cosmetic */ }
-    if (typeof toast === "function") { try { toast("Added to the Retirement Planner"); } catch (e) { /* cosmetic */ } }
+    if (FH.saving) return;
+    FH.saving = true;
+    try {
+      const issues = FHE.validateAll(FH.v);
+      if (issues.length) { gotoIssue(issues[0]); return; }
+      clearErrs(); clearInvalid();
+      const ok = persist(true, { status: "completed", step: FH.step });
+      if (!ok) return;
+      FH.mode = "done";
+      RPT.tab = FH.smTab;
+      if (typeof RP !== "undefined") RP.tab = "status";
+      if (typeof UI !== "undefined") UI.tab = "Retirement planner";
+      FH.skipCloseRender = true;
+      const d = root && root.closest ? root.closest("dialog") : null;
+      if (d && d.open && typeof d.close === "function") d.close();
+      FH.skipCloseRender = false;
+      try { if (typeof render === "function") { render(); window.scrollTo(0, 0); } } catch (e) { /* page refresh is cosmetic */ }
+      if (typeof toast === "function") { try { toast("Added to the Retirement Planner"); } catch (e) { /* cosmetic */ } }
+    } catch (e) {
+      showSaveErr("Failed to save plan. Please try again.");
+    } finally {
+      FH.saving = false;
+    }
   }
 
   function editInputs() {
     if (FH.mode === "done") FH.step = "family";
     FH.sec = "status";
     applyView();
-    $("p-" + FH.step).focus({ preventScroll: true });
+    if ($("p-" + FH.step)) $("p-" + FH.step).focus({ preventScroll: true });
   }
 
   function moveFocus(tabs, from, key) {
@@ -1555,7 +1731,7 @@ ${msMarkup(v, r)}</main></body></html>`;
       FH.v[id] = e.target.value;
       const amtEl = $(id + "-amt"); if (amtEl) amtEl.textContent = amtText(e.target.value);
       setErr(id, "");
-      if (FH.mode === "done") FH.mode = "wizard";            // edited after saving: the summary now shows unsaved entries
+      dirty();
       if (FH.defAlloc && ALLOC_IDS.includes(id)) { FH.defAlloc = false; const cb = $("defalloc"); if (cb) cb.checked = false; }   // typing an amount takes over from the default
       if (id === "children") { refresh(); show("family", { keepScroll: true }); }
       else { autofillFromFamily(id); updateLive(); }
@@ -1579,7 +1755,7 @@ ${msMarkup(v, r)}</main></body></html>`;
       if (e.target && e.target.id === "fh-preon") {
         FH.v.preOn = e.target.checked ? "1" : "0";
         for (const i of ["preEarn", "preRoi", "retire"]) setErr(i, "");
-        if (FH.mode === "done") FH.mode = "wizard";
+        dirty();
         updateLive(); return;
       }
       if (e.target && e.target.id === "fh-incon") {
@@ -1592,12 +1768,12 @@ ${msMarkup(v, r)}</main></body></html>`;
         for (let k = 1; k <= incCount(); k++) for (const pr of INC_PARTS) setErr(pr + k, "");
         FH.incUndo = null;
         if (e.target.checked && !Number(FH.v.incAmt1)) { FH.incEdit = 1; FH.incNew = 1; } else { FH.incEdit = 0; FH.incNew = 0; }   // a first, empty source opens its editor
-        if (FH.mode === "done") FH.mode = "wizard";
+        dirty();
         updateIncomeUI(); updateLive();
         if (FH.incEdit) { const el = $("incName1"); if (el) el.focus(); }
         return;
       }
-      if (e.target && e.target.id === "fh-defalloc") { FH.defAlloc = e.target.checked; if (FH.defAlloc) applyDefaultAllocation(); }
+      if (e.target && e.target.id === "fh-defalloc") { FH.defAlloc = e.target.checked; dirty(); if (FH.defAlloc) applyDefaultAllocation(); }
     });
     root.addEventListener("submit", e => e.preventDefault());
     root.addEventListener("click", e => {
@@ -1606,6 +1782,7 @@ ${msMarkup(v, r)}</main></body></html>`;
       const b = e.target.closest("button");
       if (!b) return;
       if (b.dataset.fhTop) { FH.sec = b.dataset.fhTop; applyView(); }
+      else if (b.dataset.fhFixStep) { gotoIssue({ step: b.dataset.fhFixStep, field: b.dataset.fhFixField, sub: b.dataset.fhFixSub, child: b.dataset.fhFixChild ? Number(b.dataset.fhFixChild) : null, message: (FHE.validateStep(FH.v, b.dataset.fhFixStep)[0] || {}).message || "Check this field." }); }
       else if (b.dataset.fhStep) tryAdvance(b.dataset.fhStep);
       else if (b.dataset.fhHouse) { FH.house = b.dataset.fhHouse; updateVisibility(); }
       else if (b.dataset.fhPlan) { FH.plan = b.dataset.fhPlan; updateVisibility(); }
@@ -1629,8 +1806,9 @@ ${msMarkup(v, r)}</main></body></html>`;
       else if (b.id === "fh-sx-dl") downloadReport(FH.sec === "milestones" ? "milestones" : "summary");
       else if (b.id === "fh-sx-add") doneReport();
       else if (b.id === "fh-dl") downloadReport();
-      else if (b.id === "fh-next") { const l = steps(); if (tryAdvance(l[Math.min(l.indexOf(FH.step) + 1, l.length - 1)])) $("p-" + FH.step).focus({ preventScroll: true }); }
-      else if (b.id === "fh-back") { const l = steps(); show(l[Math.max(l.indexOf(FH.step) - 1, 0)], { focusPanel: true }); }
+      else if (b.id === "fh-next") { const l = steps(); if (tryAdvance(l[Math.min(l.indexOf(FH.step) + 1, l.length - 1)]) && $("p-" + FH.step)) $("p-" + FH.step).focus({ preventScroll: true }); }
+      else if (b.id === "fh-back") stepBack();
+      else if (b.id === "fh-draft") saveDraftExplicit();
       else if (b.id === "fh-finish") finish();
       else if (b.id === "fh-edit") editInputs();
       else if (b.id === "fh-report") doneReport();
@@ -2215,56 +2393,198 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     for (const k of Object.keys(a)) d[k] = String(a[k]);
     return d;
   }
+  const fhpAutoPlaceholder = p => !!(p && p.auto && !p.v && (!p.plans || !Object.keys(p.plans).length));
+  function fhpNextPlanId(plans) {
+    let i = 1;
+    while (("plan-" + i) in Object.prototype || Object.prototype.hasOwnProperty.call(plans, "plan-" + i)) i++;
+    return "plan-" + i;
+  }
+  function fhpEnsurePlans(pr) {
+    if (pr.plans && typeof pr.plans === "object" && Object.keys(pr.plans).length) return pr.plans;
+    pr.plans = {};
+    if (pr.v) {
+      const done = FHE.validateAll(pr.v).length === 0;
+      pr.plans["plan-1"] = {
+        name: "Retirement Plan 1",
+        v: Object.assign({}, pr.v),
+        t: pr.t || Date.now(),
+        rep: pr.rep ? 1 : 0,
+        step: done ? "review" : "family",
+        status: done ? "completed" : "draft",
+        created: pr.created || pr.t || Date.now()
+      };
+      pr.activePlan = "plan-1";
+    }
+    return pr.plans;
+  }
+  function fhpClientPlans(pr) {
+    if (!pr || typeof pr !== "object") return [];
+    if (pr.plans && typeof pr.plans === "object") {
+      const keys = Object.keys(pr.plans);
+      if (keys.length) {
+        const ap = pr.activePlan && Object.prototype.hasOwnProperty.call(pr.plans, pr.activePlan) ? pr.activePlan : keys[0];
+        return keys.map((pid, idx) => {
+          const pl = pr.plans[pid];
+          return {
+            id: pid,
+            name: (pl && pl.name) || ("Retirement Plan " + (idx + 1)),
+            v: pl && pl.v ? pl.v : null,
+            t: (pl && pl.t) || 0,
+            rep: pl && pl.rep ? 1 : 0,
+            step: (pl && pl.step) || "family",
+            status: pl && pl.status === "completed" ? "completed" : "draft",
+            created: (pl && pl.created) || 0,
+            active: pid === ap
+          };
+        });
+      }
+    }
+    if (pr.v) {
+      const done = FHE.validateAll(pr.v).length === 0;
+      return [{ id: "plan-1", name: "Retirement Plan 1", v: pr.v, t: pr.t || 0, rep: pr.rep ? 1 : 0, step: done ? "review" : "family", status: done ? "completed" : "draft", created: pr.created || pr.t || 0, active: true }];
+    }
+    return [];
+  }
+  function fhpActivePlanMeta(pr) {
+    const list = fhpClientPlans(pr);
+    return list.find(x => x.active) || list[0] || null;
+  }
   function fhpEnsure() {
     if (typeof S === "undefined" || !S) return null;
     let P = S.fhp;
     if (!P || typeof P !== "object" || !P.profiles || !Object.keys(P.profiles).length) {
       const nm = fhpDefaultName(), id = fhpSlug(nm);
-      const cur = S.fh && S.fh.v ? { v: Object.assign({}, S.fh.v), t: S.fh.t || 0, rep: S.fh.rep ? 1 : 0 } : { v: null, t: 0, rep: 0 };
+      const cur = S.fh && S.fh.v ? { v: Object.assign({}, S.fh.v), t: S.fh.t || 0, rep: S.fh.rep ? 1 : 0 } : { v: null, t: 0, rep: 0, auto: 1 };
       P = S.fhp = { active: id, profiles: { [id]: Object.assign({ name: nm, created: Date.now() }, cur) } };
     }
     if (!Object.prototype.hasOwnProperty.call(P.profiles, P.active)) P.active = Object.keys(P.profiles)[0];
     return P;
   }
-  function fhpStore() {                           // the saved plan (S.fh) goes into the active profile
+  function fhpStore(opts) {                           // the saved plan (S.fh) goes into the active profile & multi-plan store
     const P = fhpEnsure();
-    if (P && S.fh) P.profiles[P.active] = Object.assign({}, P.profiles[P.active], { v: Object.assign({}, S.fh.v), t: S.fh.t, rep: S.fh.rep });
+    if (!P || !S.fh) return;
+    const cid = (opts && opts.clientId && P.profiles[opts.clientId]) ? opts.clientId : P.active;
+    const pr = P.profiles[cid];
+    if (!pr) return;
+    delete pr.auto;
+    const t = (opts && opts.t) || S.fh.t || Date.now();
+    const rep = S.fh.rep ? 1 : 0;
+    const useMulti = !!(opts && (opts.isNewPlan || opts.status === "draft" || opts.planName || (pr.plans && Object.keys(pr.plans).length) || FH.planId));
+    if (useMulti) {
+      const plans = fhpEnsurePlans(pr);
+      let pid = (opts && opts.isNewPlan)
+        ? ((FH.planId && plans[FH.planId]) ? FH.planId : fhpNextPlanId(plans))
+        : ((FH.planId && plans[FH.planId]) ? FH.planId : (pr.activePlan && plans[pr.activePlan] ? pr.activePlan : fhpNextPlanId(plans)));
+      const prev = plans[pid];
+      const count = Object.keys(plans).length;
+      const defaultName = prev && prev.name ? prev.name : ("Retirement Plan " + (count + (prev ? 0 : 1)));
+      const pName = String((opts && opts.planName) || defaultName).replace(/\s+/g, " ").trim().slice(0, 40) || defaultName;
+      plans[pid] = {
+        name: pName,
+        v: Object.assign({}, S.fh.v),
+        t,
+        rep,
+        step: (opts && opts.step) || FH.step || "family",
+        status: (opts && opts.status === "draft") ? "draft" : "completed",
+        created: (prev && prev.created) || t
+      };
+      pr.activePlan = pid;
+      FH.planId = pid;
+      P.active = cid;
+    }
+    pr.v = Object.assign({}, S.fh.v);
+    pr.t = t;
+    pr.rep = rep;
   }
   const fhpList = () => { const P = fhpEnsure(); return P ? Object.keys(P.profiles).map(id => Object.assign({ id, active: id === P.active }, P.profiles[id])) : []; };
+  const fhpRealClients = () => fhpList().filter(p => !fhpAutoPlaceholder(p));
   /* Handed to the Policies module (VRPolicy.plannerClients / policiesFor), like window.gppClientList for the Goal Planner. Calling it also creates
      the first retirement profile when the planner has not been opened yet, so Policies can share payouts with it and the planner counts them. */
   window.fhpClientList = () => fhpList().map(p => ({ id: p.id, name: p.name }));
   const fhpUniqueId = (name, P) => { let base = fhpSlug(name), id = base, i = 2; while (id in Object.prototype || Object.prototype.hasOwnProperty.call(P.profiles, id)) id = base.slice(0, 20) + "-" + i++; return id; };
-  const fhpTaken = (name, P, exceptId) => Object.keys(P.profiles).some(id => id !== exceptId && P.profiles[id].name.toLowerCase() === name.toLowerCase());
+  const fhpTaken = (name, P, exceptId) => Object.keys(P.profiles).some(id => id !== exceptId && !fhpAutoPlaceholder(P.profiles[id]) && P.profiles[id].name.toLowerCase() === name.toLowerCase());
 
   let fhpDrawerOpen = false, fhpCloseTimer = 0, fhpCmpSel = [], fhpCmpMode = false, fhpDetOpen = {}, fhpQuery = "", fhpReturnFocusId = "fhp-sel";
   let fhpInMutation = false, fhpInlineVer = 0, fhpOpenKebab = null, fhpRepositionRaf = 0;
 
-  function fhpSwitch(id, toPlan) {
+  function fhpResetWizardBuffers() {
+    FH.v = null; FH.step = "family"; FH.house = "expenses"; FH.plan = "ready";
+    FH.incEdit = 0; FH.incNew = 0; FH.incUndo = null; FH.lumpEdit = 0; FH.lumpNew = 0; FH.lumpUndo = null;
+    FH.sel = { college: 1, weddings: 1 }; FH.sig = ""; FH.mode = "wizard"; FH.doneAt = 0; FH.lumpRange = "";
+    FH.dirty = false; FH.freshPlan = false; FH.pendingNewPlan = null;
+  }
+  function fhpSelectPlan(clientId, planId, toPlan) {
     const P = fhpEnsure();
-    if (!P || !Object.prototype.hasOwnProperty.call(P.profiles, id)) return false;
-    P.active = id;
-    const q = P.profiles[id];
-    S.fh = q.v ? { v: Object.assign({}, q.v), t: q.t || 0, rep: q.rep ? 1 : 0 } : null;
+    if (!P || !Object.prototype.hasOwnProperty.call(P.profiles, clientId)) return false;
+    const pr = P.profiles[clientId];
+    const plans = fhpEnsurePlans(pr);
+    if (!plans[planId]) return false;
+    P.active = clientId;
+    pr.activePlan = planId;
+    const pl = plans[planId];
+    pr.v = pl.v ? Object.assign({}, pl.v) : null;
+    pr.t = pl.t || 0;
+    pr.rep = pl.rep ? 1 : 0;
+    delete pr.auto;
+    S.fh = pr.v ? { v: Object.assign({}, pr.v), t: pr.t, rep: pr.rep } : null;
     if (typeof save === "function") save();
-    FH.v = null; FH.step = "family"; FH.house = "expenses"; FH.plan = "ready"; FH.incEdit = 0; FH.incNew = 0; FH.incUndo = null; FH.lumpEdit = 0; FH.lumpNew = 0; FH.lumpUndo = null; FH.sel = { college: 1, weddings: 1 }; FH.sig = ""; FH.mode = "wizard"; FH.doneAt = 0; FH.lumpRange = "";
+    fhpResetWizardBuffers();
+    FH.planId = planId;
+    FH.step = pl.step || "family";
     memo = { key: "", r: null }; simAge = null; RPT.tab = null;
     hpReset();
     syncFromState();
+    FH.step = pl.step || "family";
     if (toPlan) RP.tab = "status";
     fhpInlineVer++;
     if (typeof render === "function") render();
     return true;
   }
-  function fhpAdd(name) {
+  function fhpSwitch(id, toPlan) {
+    const P = fhpEnsure();
+    if (!P || !Object.prototype.hasOwnProperty.call(P.profiles, id)) return false;
+    P.active = id;
+    const q = P.profiles[id];
+    const actMeta = fhpActivePlanMeta(q);
+    if (actMeta && actMeta.v) {
+      q.v = Object.assign({}, actMeta.v);
+      q.t = actMeta.t || q.t || 0;
+      q.rep = actMeta.rep ? 1 : 0;
+    }
+    S.fh = q.v ? { v: Object.assign({}, q.v), t: q.t || 0, rep: q.rep ? 1 : 0 } : null;
+    if (typeof save === "function") save();
+    fhpResetWizardBuffers();
+    FH.planId = actMeta ? actMeta.id : (q.activePlan || null);
+    memo = { key: "", r: null }; simAge = null; RPT.tab = null;
+    hpReset();
+    syncFromState();
+    if (actMeta && actMeta.step && actMeta.status === "draft") FH.step = actMeta.step;
+    if (toPlan) RP.tab = "status";
+    fhpInlineVer++;
+    if (typeof render === "function") render();
+    return true;
+  }
+  function fhpCreateClientOnly(name) {
     const P = fhpEnsure(), nm = fhpName(name);
-    if (!P) return "Could not add the person.";
-    if (!nm) return "Enter a name.";
-    if (Object.keys(P.profiles).length >= FHP_MAX) return `You can keep up to ${FHP_MAX} people.`;
-    if (fhpTaken(nm, P)) return "A person with this name already exists.";
+    if (!P) return { err: "Could not add the client." };
+    if (!nm) return { err: "Enter a client name." };
+    const realKeys = Object.keys(P.profiles).filter(k => !fhpAutoPlaceholder(P.profiles[k]));
+    if (realKeys.length >= FHP_MAX) return { err: `You can keep up to ${FHP_MAX} clients.` };
+    if (fhpTaken(nm, P)) return { err: "A client with this name already exists." };
+    const allKeys = Object.keys(P.profiles);
+    if (allKeys.length === 1 && fhpAutoPlaceholder(P.profiles[allKeys[0]])) delete P.profiles[allKeys[0]];
     const id = fhpUniqueId(nm, P);
-    P.profiles[id] = { name: nm, v: null, t: 0, rep: 0, created: Date.now() };   // no saved plan yet: the "Start Your Retirement Plan" page opens, and its steps start from the default values
-    fhpSwitch(id, true);
+    P.profiles[id] = { name: nm, v: null, t: 0, rep: 0, created: Date.now() };
+    P.active = id;
+    S.fh = null;
+    if (typeof save === "function") save();
+    fhpInlineVer++;
+    return { err: "", id, name: nm };
+  }
+  function fhpAdd(name) {
+    const r = fhpCreateClientOnly(name);
+    if (r.err) return r.err;
+    fhpSwitch(r.id, true);
     return "";
   }
   function fhpRename(id, name) {
@@ -2273,6 +2593,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (!nm) return "Enter a name.";
     if (fhpTaken(nm, P, id)) return "A person with this name already exists.";
     P.profiles[id].name = nm;
+    delete P.profiles[id].auto;
     fhpInlineVer++;
     if (typeof save === "function") save(); if (typeof render === "function") render();
     return "";
@@ -2283,7 +2604,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const src = P.profiles[id]; let nm = fhpName(src.name + " (copy)"), i = 2;
     while (fhpTaken(nm, P)) nm = fhpName(src.name).slice(0, 24) + " (copy " + i++ + ")";
     const nid = fhpUniqueId(nm, P);
-    P.profiles[nid] = { name: nm, v: src.v ? Object.assign({}, src.v) : null, t: src.t || 0, rep: src.rep ? 1 : 0, hold: src.hold ? JSON.parse(JSON.stringify(src.hold)) : undefined, created: Date.now() };
+    const rec = { name: nm, v: src.v ? Object.assign({}, src.v) : null, t: src.t || 0, rep: src.rep ? 1 : 0, hold: src.hold ? JSON.parse(JSON.stringify(src.hold)) : undefined, created: Date.now() };
+    if (src.plans) { rec.plans = JSON.parse(JSON.stringify(src.plans)); rec.activePlan = src.activePlan; }
+    P.profiles[nid] = rec;
     fhpInlineVer++;
     if (typeof save === "function") save();
     fhpInMutation = true;
@@ -2338,7 +2661,11 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       const a = FHE.defaultAllocation(Number(v.corpus), Number(v.children)) || {};
       for (const k of Object.keys(a)) if (!(k in sm.o)) v[k] = String(a[k]);
       if (FHE.validateAll(v).length) continue;                    // never store an incomplete sample
-      P.profiles[fhpUniqueId(sm.name, P)] = { name: sm.name, v, t: Date.now(), rep: 0, created: Date.now() };
+      const allKeys = Object.keys(P.profiles);
+      if (allKeys.length === 1 && fhpAutoPlaceholder(P.profiles[allKeys[0]])) delete P.profiles[allKeys[0]];
+      const sid = fhpUniqueId(sm.name, P);
+      P.profiles[sid] = { name: sm.name, v, t: Date.now(), rep: 0, created: Date.now() };
+      if (!P.profiles[P.active]) P.active = sid;
       added++;
     }
     if (!added) return 0;
@@ -2355,9 +2682,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const el = document.getElementById("fhp"); if (!el) return;
     if (typeof UI !== "undefined" && (UI.tab === "Dashboard" || (UI.tab === "Holdings" && UI.hv == null && (!document.querySelector || document.querySelector("#m .hp-head"))) || (UI.tab === "Reports" && (!UI.rv || UI.rv === "year") && document.querySelector && document.querySelector("#m .ap-head"))) && typeof window.gppDashClient === "function") { el.hidden = true; el.innerHTML = ""; return; }
     if (typeof GP !== "undefined" && typeof UI !== "undefined" && GP.includes(UI.tab) && typeof window.gppBarHTML === "function") { el.hidden = false; el.innerHTML = window.gppBarHTML(true); return; }
-    if (typeof UI !== "undefined" && UI.tab === "Retirement planner" && RP.tab !== "report") {
+    if (typeof UI !== "undefined" && UI.tab === "Retirement planner" && (RP.tab === "start" || RP.tab !== "report")) {
       fhpEnsure();
-      if (String((fhpList().find(p => p.active) || { name: "" }).name || "").trim()) { el.hidden = true; el.innerHTML = ""; return; }
+      if (RP.tab === "start" || String((fhpList().find(p => p.active) || { name: "" }).name || "").trim()) { el.hidden = true; el.innerHTML = ""; return; }
     }
     const on = typeof UI !== "undefined" && (UI.tab === "Retirement planner" || UI.tab === "RP Reports");
     const P = on ? fhpEnsure() : null;
@@ -2386,7 +2713,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function hpApply(total) {                       // same steps as typing a new value into the Current Corpus box
     setField("corpus", Math.round(total));
     const a = $("corpus-amt"); if (a) a.textContent = amtText(FH.v.corpus);
-    if (FH.mode === "done") FH.mode = "wizard";
+    dirty();
     updateLive();
     if (FH.defAlloc) applyDefaultAllocation();
   }
@@ -2497,7 +2824,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (!p || !p.v) return null;
     const pol = polSig !== undefined ? polSig : fhpPolicySig();
     const lang = typeof S !== "undefined" && S && S.lang ? S.lang : "";
-    const sig = p.id + "|" + lang + "|" + pol + "|" + JSON.stringify(p.v);
+    const sig = p.id + "|" + (p.activePlan || "") + "|" + lang + "|" + pol + "|" + JSON.stringify(p.v);
     const hit = FHP_METRICS_CACHE.get(p.id);
     if (hit && hit.sig === sig) {
       FHP_METRICS_CACHE.delete(p.id);
@@ -3127,7 +3454,12 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const nm = String(name || "").trim(); if (!nm) return "";
     const ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
     const sub = (bits || []).filter(Boolean), eb = "Retirement plan prepared for";
-    return `<header class="rp-ban" aria-label="${eb} ${esc(nm)}"><div class="dz-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div class="fhp-ht"><span class="fhp-eb">${eb}</span><div class="dz-nr"><h2 class="fhp-nm sm">${esc(nm)}</h2>${sub.length ? `<span class="fhp-sub">${sub.join(" \u00b7 ")}</span>` : ""}</div></div></div><div class="rp-ban-client">${fhpBarHTML(true)}</div></header>`;
+    const P = fhpEnsure(), activePr = P && P.profiles[P.active];
+    const plans = activePr ? fhpClientPlans(activePr) : [], actPlan = activePr ? fhpActivePlanMeta(activePr) : null;
+    const planCtrl = plans.length > 1
+      ? `<label class="rp-plan-bar"><span class="fhp-l">Plan</span><select id="rp-plan-sel" aria-label="Active retirement plan">${plans.map(pl => `<option value="${esc(pl.id)}"${pl.active ? " selected" : ""}>${esc(pl.name)}${pl.status === "draft" ? " (Draft)" : ""}</option>`).join("")}</select></label>`
+      : (actPlan && plans.length === 1 ? `<span class="rp-plan-pill">${esc(actPlan.name)}${actPlan.status === "draft" ? " \u00b7 Draft" : ""}</span>` : "");
+    return `<header class="rp-ban" aria-label="${eb} ${esc(nm)}"><div class="dz-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div class="fhp-ht"><span class="fhp-eb">${eb}</span><div class="dz-nr"><h2 class="fhp-nm sm">${esc(nm)}</h2>${sub.length ? `<span class="fhp-sub">${sub.join(" \u00b7 ")}</span>` : ""}</div></div></div><div class="rp-ban-client">${planCtrl}${fhpBarHTML(true)}</div></header>`;
   }
   function clientHero(name, v) {
     const bits = [];
@@ -3138,7 +3470,239 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }
     return rpBannerHTML(name, bits);
   }
+
+  /* ---------- Start Your Retirement Plan guided flow (RP.tab === "start") ---------- */
+  const rpStart = { clientId: null, newMode: false, err: "", planErr: "", q: "" };
+  window.fhpStartPrepare = function () {
+    rpStart.clientId = null;
+    rpStart.newMode = false;
+    rpStart.err = "";
+    rpStart.planErr = "";
+    rpStart.q = "";
+  };
+  function rpStartPlanCardHTML(clientId, pl) {
+    const isDraft = pl.status === "draft" || !pl.v || FHE.validateAll(pl.v).length > 0;
+    const M0 = typeof cr === "function" ? cr : FHE.currency, M = x => String(M0(x)).replace("\u20b9 ", "\u20b9");
+    const stepText = pl.step ? stepLabel(pl.step) : "Basic Details";
+    const meta = [];
+    if (pl.v && !FHE.isBlank(pl.v.age)) meta.push(`Age ${esc(pl.v.age)}` + (!FHE.isBlank(pl.v.retire) ? ` \u2192 ${esc(pl.v.retire)}` : ""));
+    if (pl.v && !FHE.isBlank(pl.v.corpus)) meta.push(`Corpus ${esc(M(Number(pl.v.corpus) || 0))}`);
+    if (pl.t) meta.push(`Updated ${esc(fhpFmtDate(pl.t))}`);
+    return `<article class="rp-start-pcard${pl.active ? " is-active" : ""}">` +
+      `<div class="rp-start-phd"><div><b>${esc(pl.name)}</b>` +
+      `<span class="rp-start-badge ${isDraft ? "is-draft" : "is-done"}">${isDraft ? `Draft \u00b7 ${esc(stepText)}` : "Completed"}</span></div>` +
+      `${meta.length ? `<p class="rp-start-pmeta">${meta.join(" \u00b7 ")}</p>` : ""}</div>` +
+      `<div class="rp-start-pact">` +
+      `<button type="button" class="p" data-rp-start-continue="${esc(pl.id)}" data-rp-start-cid="${esc(clientId)}">Continue Existing Plan</button>` +
+      `${!isDraft ? `<button type="button" data-rp-start-dash="${esc(pl.id)}" data-rp-start-cid="${esc(clientId)}">View Dashboard</button>` : ""}` +
+      `</div></article>`;
+  }
+  function rpStartPageHTML() {
+    const P = fhpEnsure(), real = fhpRealClients();
+    if (rpStart.clientId && (!P || !P.profiles[rpStart.clientId])) rpStart.clientId = null;
+
+    if (rpStart.clientId) {
+      const pr = P.profiles[rpStart.clientId], nm = fhpDisplayName(pr.name), plans = fhpClientPlans(pr);
+      const ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
+      if (!plans.length) {
+        return `<div class="fh-page rp-start-page"><section class="card rp-start-card">` +
+          `<div class="rp-start-head"><button type="button" class="rp-start-back" data-rp-start="back">\u2190 Back to clients</button>` +
+          `<div class="rp-start-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div><span class="fhp-eb">Selected client</span><h2>${esc(nm)}</h2></div></div></div>` +
+          `<p class="rp-start-lede">No retirement plan exists for ${esc(nm)} yet. Start the guided retirement planning wizard to build their plan.</p>` +
+          `<div class="rp-start-actions"><button type="button" class="p" data-rp-start-begin="${esc(rpStart.clientId)}">Start Retirement Planning Wizard</button></div></section>${rp2Nav("start")}</div>`;
+      }
+      const nextNum = plans.length + 1;
+      return `<div class="fh-page rp-start-page">` +
+        `<div class="rp-start-topcard"><button type="button" class="rp-start-back" data-rp-start="back">\u2190 Choose another client</button>` +
+        `<div class="rp-start-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div><span class="fhp-eb">Client selected \u00b7 ${plans.length} existing plan${plans.length === 1 ? "" : "s"}</span><h2>${esc(nm)}</h2></div></div></div>` +
+        `<div class="rp-start-split">` +
+        `<section class="card rp-start-card" aria-labelledby="rp-st-cont"><p class="dz-ey">Option 1</p><h3 id="rp-st-cont">Continue Existing Plan</h3>` +
+        `<p class="rp-start-lede">Resume a saved or in-progress retirement plan with all saved information loaded.</p>` +
+        `<div class="rp-start-plist">${plans.map(pl => rpStartPlanCardHTML(rpStart.clientId, pl)).join("")}</div></section>` +
+        `<section class="card rp-start-card" aria-labelledby="rp-st-newp"><p class="dz-ey">Option 2</p><h3 id="rp-st-newp">Create Another Plan</h3>` +
+        `<p class="rp-start-lede">Start a separate retirement plan for ${esc(nm)} without overwriting or changing existing plans.</p>` +
+        `<form id="rp-start-pform" data-cid="${esc(rpStart.clientId)}" novalidate>` +
+        `<label for="rp-start-pname">Plan Name</label>` +
+        `<input id="rp-start-pname" maxlength="40" autocomplete="off" placeholder="e.g. Retirement Plan ${nextNum}" value="Retirement Plan ${nextNum}">` +
+        `<div class="fh-err" id="rp-start-perr" role="alert"${rpStart.planErr ? "" : " hidden"}>${esc(rpStart.planErr)}</div>` +
+        `<button type="submit" class="p" id="rp-start-create-plan">Create Another Plan</button></form></section>` +
+        `</div>${rp2Nav("start")}</div>`;
+    }
+
+    if (!real.length) {
+      return `<div class="fh-page rp-start-page"><section class="card rp-start-card rp-start-empty" aria-labelledby="rp-st-h">` +
+        `<p class="dz-ey">Start Your Retirement Plan \u00b7 Step 1</p>` +
+        `<h2 id="rp-st-h">Create your first client</h2>` +
+        `<p class="rp-start-lede">No clients exist yet. Create a client profile to begin the guided retirement planning wizard.</p>` +
+        `<form id="rp-start-newform" novalidate>` +
+        `<label for="rp-start-cname">Client Name</label>` +
+        `<input id="rp-start-cname" maxlength="30" autocomplete="off" placeholder="e.g. Rahul Sharma">` +
+        `<div class="fh-err" id="rp-start-cerr" role="alert"${rpStart.err ? "" : " hidden"}>${esc(rpStart.err)}</div>` +
+        `<button type="submit" class="p" id="rp-start-create-btn">Create Client &amp; Start Plan</button></form></section>${rp2Nav("start")}</div>`;
+    }
+
+    const ql = rpStart.q.trim().toLowerCase();
+    const M0 = typeof cr === "function" ? cr : FHE.currency, M = x => String(M0(x)).replace("\u20b9 ", "\u20b9");
+    let shownCount = 0;
+    const cards = real.map(c => {
+      const nm = fhpDisplayName(c.name), plans = fhpClientPlans(c), act = plans.find(p => p.active) || plans[0] || null;
+      const ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
+      const hit = !ql || nm.toLowerCase().includes(ql) || c.name.toLowerCase().includes(ql);
+      if (hit) shownCount++;
+      const sub = !plans.length
+        ? "No retirement plan yet"
+        : `${plans.length} plan${plans.length === 1 ? "" : "s"}` +
+          (act && act.v && !FHE.isBlank(act.v.age) ? ` \u00b7 Age ${esc(act.v.age)}` + (!FHE.isBlank(act.v.retire) ? `\u2192${esc(act.v.retire)}` : "") : "") +
+          (act && act.v && !FHE.isBlank(act.v.corpus) ? ` \u00b7 ${esc(M(Number(act.v.corpus) || 0))}` : "");
+      return `<article class="rp-start-client${c.active ? " is-active" : ""}" data-rp-start-name="${esc((nm + " " + c.name).toLowerCase())}"${hit ? "" : " hidden"}>` +
+        `<div class="rp-start-cwho"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div><b>${esc(nm)}${c.active ? ' <span class="rp-start-cur">Active</span>' : ""}</b><small>${sub}</small></div></div>` +
+        `<button type="button" class="p" data-rp-start-client="${esc(c.id)}">Select Client</button></article>`;
+    }).join("");
+
+    return `<div class="fh-page rp-start-page">` +
+      `<section class="card rp-start-card" aria-labelledby="rp-st-list">` +
+      `<div class="rp-start-hdr"><div><p class="dz-ey">Start Your Retirement Plan</p><h2 id="rp-st-list">Select a Client</h2>` +
+      `<p class="rp-start-lede">Choose an existing client to continue a plan or create a new one.</p></div>` +
+      `<button type="button" data-rp-start="toggle-new" aria-expanded="${rpStart.newMode}">${rpStart.newMode ? "Cancel" : "+ Add New Client"}</button></div>` +
+      `${rpStart.newMode ? `<form id="rp-start-newform" class="rp-start-inline" novalidate><label for="rp-start-cname">New Client Name</label><div class="rp-start-row"><input id="rp-start-cname" maxlength="30" autocomplete="off" placeholder="e.g. Ananya Rao"><button type="submit" class="p" id="rp-start-create-btn">Create &amp; Start</button></div><div class="fh-err" id="rp-start-cerr" role="alert"${rpStart.err ? "" : " hidden"}>${esc(rpStart.err)}</div></form>` : ""}` +
+      `${real.length > 4 ? `<div class="rp-start-search"><input type="search" id="rp-start-q" data-rp-start-q placeholder="Search clients\u2026" aria-label="Search clients" value="${esc(rpStart.q)}"></div>` : ""}` +
+      `<div class="rp-start-grid">${cards}</div>` +
+      `<p class="rp-start-lede" data-rp-start-none${shownCount ? " hidden" : ""}>No clients match your search.</p>` +
+      `</section>${rp2Nav("start")}</div>`;
+  }
+
+  document.addEventListener("change", e => {
+    if (e.target && e.target.id === "rp-plan-sel") {
+      const P = fhpEnsure();
+      if (P) fhpSelectPlan(P.active, e.target.value, true);
+    }
+  });
+  document.addEventListener("input", e => {
+    if (e.target && e.target.matches && e.target.matches("[data-rp-start-q]")) {
+      rpStart.q = e.target.value;
+      const ql = rpStart.q.trim().toLowerCase();
+      const scope = (e.target.closest && e.target.closest(".rp-start-page")) || document;
+      let shown = 0;
+      if (scope && scope.querySelectorAll) {
+        scope.querySelectorAll(".rp-start-client").forEach(card => {
+          const nm = String(card.getAttribute("data-rp-start-name") || "");
+          const hit = !ql || nm.includes(ql);
+          if (card.hidden !== !hit) card.hidden = !hit;
+          if (hit) shown++;
+        });
+        const noneEl = scope.querySelector("[data-rp-start-none]");
+        if (noneEl) noneEl.hidden = shown > 0;
+      }
+    }
+  });
+  document.addEventListener("submit", e => {
+    const nf = e.target && e.target.id === "rp-start-newform" ? e.target : null;
+    if (nf) {
+      e.preventDefault();
+      const inp = document.getElementById("rp-start-cname");
+      const r = fhpCreateClientOnly(inp ? inp.value : "");
+      if (r.err) {
+        rpStart.err = r.err;
+        const errEl = document.getElementById("rp-start-cerr");
+        if (errEl) { errEl.textContent = r.err; errEl.hidden = false; }
+        return;
+      }
+      rpStart.err = ""; rpStart.newMode = false; rpStart.clientId = null;
+      fhpResetWizardBuffers();
+      FH.planId = null;
+      FH.pendingNewPlan = { clientId: r.id, name: "Retirement Plan 1" };
+      if (typeof render === "function") render();
+      fhOpen("status", { freshPlan: true });
+      return;
+    }
+    const pf = e.target && e.target.id === "rp-start-pform" ? e.target : null;
+    if (pf) {
+      e.preventDefault();
+      const cid = pf.dataset.cid, P = fhpEnsure(), pr = P && P.profiles[cid];
+      if (!pr) return;
+      const inp = document.getElementById("rp-start-pname"), plans = fhpClientPlans(pr);
+      const rawName = String(inp ? inp.value : "").replace(/\s+/g, " ").trim().slice(0, 40) || ("Retirement Plan " + (plans.length + 1));
+      if (plans.some(pl => pl.name.toLowerCase() === rawName.toLowerCase())) {
+        rpStart.planErr = "A plan with this name already exists for this client.";
+        const pe = document.getElementById("rp-start-perr");
+        if (pe) { pe.textContent = rpStart.planErr; pe.hidden = false; }
+        return;
+      }
+      rpStart.planErr = "";
+      P.active = cid;
+      fhpResetWizardBuffers();
+      FH.planId = null;
+      FH.pendingNewPlan = { clientId: cid, name: rawName };
+      fhOpen("status", { freshPlan: true });
+    }
+  });
+  document.addEventListener("click", e => {
+    const sc = e.target.closest && e.target.closest("[data-rp-start-client]");
+    if (sc) {
+      const cid = sc.dataset.rpStartClient, P = fhpEnsure(), pr = P && P.profiles[cid];
+      if (!pr) return;
+      const plans = fhpClientPlans(pr);
+      rpStart.err = ""; rpStart.planErr = "";
+      if (!plans.length) {
+        P.active = cid; S.fh = null;
+        if (typeof save === "function") save();
+        fhpResetWizardBuffers();
+        FH.planId = null;
+        FH.pendingNewPlan = { clientId: cid, name: "Retirement Plan 1" };
+        fhOpen("status", { freshPlan: true });
+      } else {
+        rpStart.clientId = cid;
+        if (typeof render === "function") render();
+      }
+      return;
+    }
+    const bg = e.target.closest && e.target.closest("[data-rp-start-begin]");
+    if (bg) {
+      const cid = bg.dataset.rpStartBegin, P = fhpEnsure();
+      if (!P || !P.profiles[cid]) return;
+      P.active = cid; S.fh = null;
+      if (typeof save === "function") save();
+      fhpResetWizardBuffers();
+      FH.planId = null;
+      FH.pendingNewPlan = { clientId: cid, name: "Retirement Plan 1" };
+      fhOpen("status", { freshPlan: true });
+      return;
+    }
+    const ct = e.target.closest && e.target.closest("[data-rp-start-continue]");
+    if (ct) {
+      const pid = ct.dataset.rpStartContinue, cid = ct.dataset.rpStartCid, P = fhpEnsure(), pr = P && P.profiles[cid];
+      if (!pr) return;
+      const plans = fhpEnsurePlans(pr), pl = plans[pid];
+      if (!pl) return;
+      P.active = cid; pr.activePlan = pid;
+      pr.v = pl.v ? Object.assign({}, pl.v) : null; pr.t = pl.t || 0; pr.rep = pl.rep ? 1 : 0;
+      S.fh = pr.v ? { v: Object.assign({}, pr.v), t: pr.t, rep: pr.rep } : null;
+      if (typeof save === "function") save();
+      fhpResetWizardBuffers();
+      FH.planId = pid;
+      FH.pendingNewPlan = null;
+      fhOpen("status", { step: pl.step || "family" });
+      return;
+    }
+    const ds = e.target.closest && e.target.closest("[data-rp-start-dash]");
+    if (ds) {
+      fhpSelectPlan(ds.dataset.rpStartCid, ds.dataset.rpStartDash, true);
+      if (typeof window !== "undefined" && typeof window.scrollTo === "function") window.scrollTo(0, 0);
+      return;
+    }
+    const act = e.target.closest && e.target.closest("[data-rp-start]");
+    if (act) {
+      if (act.dataset.rpStart === "back") { rpStart.clientId = null; rpStart.planErr = ""; }
+      else if (act.dataset.rpStart === "toggle-new") { rpStart.newMode = !rpStart.newMode; rpStart.err = ""; }
+      if (typeof render === "function") render();
+    }
+  });
+
   window.fhPage = function () {
+    if (RP.tab === "start") {
+      ensureSxCss();
+      return rpStartPageHTML();
+    }
     const sv = savedState(), ok = !!(sv && FHE.validateAll(sv.v).length === 0);
     const cur = (fhpList().find(p => p.active) || { name: "" }).name;
     if (RP.tab === "report") {
@@ -3166,10 +3730,21 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (b) fhOpen(b.dataset.fhOpen);
   });
 
-  function fhOpen(sec) {
+  function fhOpen(sec, opts) {
     const dg = document.getElementById("dg");
     if (!dg || dg.open) return;
-    syncFromState();
+    if (opts && opts.freshPlan) {
+      initValues();
+      FH.mode = "wizard";
+      FH.step = "family";
+      FH.dirty = false;
+      FH.freshPlan = true;
+      FH.sig = "";
+      memo = { key: "", r: null };
+    } else {
+      syncFromState();
+      if (opts && opts.step) { FH.step = opts.step; FH.mode = "wizard"; }
+    }
     FH.sec = sec === "summary" ? "summary" : sec === "milestones" ? "milestones" : "status";
     dg.className = "";
     dg.innerHTML = markup();
@@ -3183,15 +3758,19 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     dg.addEventListener("close", () => {
       dg.classList.remove("fh"); dg.removeAttribute("aria-labelledby");
       document.documentElement.classList.remove("fh-on");
-      try {
-        if (typeof UI !== "undefined" && (UI.tab === "Retirement planner" || UI.tab === "RP Reports") && typeof render === "function") {
-          if (UI.tab === "RP Reports") UI.tab = "Retirement planner";
-          RPT.tab = FH.smTab; render();
-        }
-      } catch (e) { /* page refresh is cosmetic */ }
+      if (!FH.skipCloseRender) {
+        persistDraft(FH.step);
+        try {
+          if (typeof UI !== "undefined" && (UI.tab === "Retirement planner" || UI.tab === "RP Reports") && typeof render === "function") {
+            if (UI.tab === "RP Reports") UI.tab = "Retirement planner";
+            RPT.tab = FH.smTab; render();
+          }
+        } catch (e) { /* page refresh is cosmetic */ }
+      }
+      FH.skipCloseRender = false;
     }, { once: true });
     dg.showModal();
-    const first = FH.sec === "summary" ? $("s-summary") : FH.sec === "milestones" ? $("s-milestones") : root.querySelector(".fh-panel:not([hidden]) input:not([type=hidden]), .fh-panel:not([hidden]) select");
+    const first = FH.sec === "summary" ? $("s-summary") : FH.sec === "milestones" ? $("s-milestones") : (root.querySelector(".fh-panel:not([hidden]) input:not([type=hidden]), .fh-panel:not([hidden]) select") || $("p-" + FH.step));
     if (first) first.focus({ preventScroll: true });
   }
   window.fhOpen = fhOpen;

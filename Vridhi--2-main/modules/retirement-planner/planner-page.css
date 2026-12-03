@@ -378,8 +378,101 @@ html body .rp-ban .rp-ban-client .fhp-l{display:block;font-size:12px;font-weight
 html body .rp-ban .rp-ban-client .client-picker{position:relative;flex:none;min-width:0}
 html body .rp-ban .rp-ban-client .client-trigger,html body .rp-ban .rp-ban-client .fhp-client-trigger{width:200px;max-width:100%;height:38px;min-height:38px}
 @media (max-width:720px){
-  html body .rp-ban .rp-ban-client{flex:1 1 100%;margin-left:0}
+  html body .rp-ban .rp-ban-client{flex:1 1 100%;margin-left:0;flex-wrap:wrap}
   html body .rp-ban .rp-ban-client .client-picker{flex:1}
   html body .rp-ban .rp-ban-client .client-trigger,html body .rp-ban .rp-ban-client .fhp-client-trigger{flex:1 1 auto;width:100%;min-width:0;max-width:none}
   html body .fhp.fhp-m .fhp-client-trigger{grid-area:sel;width:100%;min-width:0;max-width:none;height:44px;min-height:44px}
 }
+
+/* Dashboard active plan switcher & plan pill */
+html body .rp-ban .rp-plan-bar{display:flex;align-items:center;gap:8px;min-width:0}
+html body .rp-ban .rp-plan-bar select{height:38px;min-height:38px;padding:0 12px;border:1px solid color-mix(in srgb,var(--rpc) 50%,var(--bd));border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:13px;font-weight:700;max-width:210px;cursor:pointer}
+html body .rp-ban .rp-plan-pill{display:inline-flex;align-items:center;padding:5px 10px;border-radius:99px;background:color-mix(in srgb,var(--rpc) 14%,var(--card));border:1px solid color-mix(in srgb,var(--rpc) 45%,var(--bd));color:var(--rpt,var(--rpc));font-size:12px;font-weight:700;white-space:nowrap}
+@media (max-width:720px){
+  html body .rp-ban .rp-plan-bar{flex:1 1 100%}
+  html body .rp-ban .rp-plan-bar select{flex:1 1 auto;max-width:none;height:44px;min-height:44px}
+}
+
+/* Start Your Retirement Plan guided page (RP.tab === "start") */
+html body .rp-start-page{max-width:920px;margin:0 auto;padding:4px 0 calc(84px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:14px}
+html body .rp-start-card{padding:18px;border:1px solid var(--bd);border-radius:var(--rtr,14px);background:var(--card);display:flex;flex-direction:column;gap:14px}
+html body .rp-start-empty{max-width:540px;margin:12px auto 0;width:100%;box-sizing:border-box}
+html body .rp-start-card h2,html body .rp-start-card h3{margin:0;color:var(--tx)}
+html body .rp-start-hdr{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+html body .rp-start-hdr button{min-height:40px;padding:0 14px;font-weight:700;border-radius:var(--rb,8px)}
+html body .rp-start-lede{margin:4px 0 0;font-size:14px;line-height:1.5;color:var(--mu)}
+html body .rp-start-inline,html body .rp-start-empty form,html body #rp-start-pform{display:flex;flex-direction:column;gap:8px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--rpc) 35%,var(--bd));border-radius:var(--rtr,12px);background:color-mix(in srgb,var(--rpc) 6%,var(--card))}
+html body .rp-start-inline label,html body .rp-start-empty label,html body #rp-start-pform label{font-size:13px;font-weight:700;color:var(--tx)}
+html body .rp-start-inline input,html body .rp-start-empty input,html body #rp-start-pform input{min-height:42px;padding:0 12px;border:1px solid var(--bd);border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:14px;box-sizing:border-box;width:100%}
+html body .rp-start-row{display:flex;gap:10px;align-items:center}
+html body .rp-start-row input{flex:1 1 auto;min-width:0}
+html body .rp-start-row button,html body .rp-start-empty button[type=submit],html body #rp-start-pform button[type=submit]{min-height:42px;padding:0 18px;font-weight:700;white-space:nowrap}
+html body .rp-start-search input{width:100%;max-width:340px;min-height:40px;padding:0 12px;border:1px solid var(--bd);border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:14px;box-sizing:border-box}
+html body .rp-start-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:10px}
+html body .rp-start-client{display:flex;flex-direction:column;justify-content:space-between;gap:12px;padding:12px 14px;border:1px solid var(--bd);border-radius:var(--rtr,12px);background:var(--card);transition:border-color .15s}
+html body .rp-start-client[hidden]{display:none}
+html body .rp-start-client:hover{border-color:var(--rpc)}
+html body .rp-start-client.is-active{border-color:var(--rpc);background:color-mix(in srgb,var(--rpc) 8%,var(--card))}
+html body .rp-start-cwho{display:flex;align-items:center;gap:10px;min-width:0}
+html body .rp-start-cwho>div{display:flex;flex-direction:column;gap:2px;min-width:0}
+html body .rp-start-cwho b{font-size:15px;color:var(--tx);display:flex;align-items:center;gap:6px;flex-wrap:wrap}
+html body .rp-start-cwho small{font-size:12px;color:var(--mu);line-height:1.35}
+html body .rp-start-cur{display:inline-flex;align-items:center;padding:2px 8px;border-radius:99px;font-size:11px;font-weight:700;background:color-mix(in srgb,var(--rpc) 16%,var(--card));color:var(--rpt,var(--rpc))}
+html body .rp-start-client button{min-height:40px;width:100%;font-weight:700}
+html body .rp-start-head{display:flex;flex-direction:column;align-items:flex-start;gap:10px}
+html body .rp-start-topcard{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:12px 16px;border:1px solid var(--bd);border-radius:var(--rtr,14px);background:color-mix(in srgb,var(--rpc) 10%,var(--card))}
+html body .rp-start-back{min-height:38px;padding:0 12px;border:1px solid var(--bd);border-radius:var(--rb,8px);background:var(--card);color:var(--tx);font-size:13px;font-weight:700;cursor:pointer}
+html body .rp-start-who{display:flex;align-items:center;gap:10px}
+html body .rp-start-who h2{margin:0;font-size:18px;color:var(--tx)}
+html body .rp-start-split{display:grid;grid-template-columns:1.2fr 1fr;gap:14px;align-items:start}
+html body .rp-start-plist{display:flex;flex-direction:column;gap:10px}
+html body .rp-start-pcard{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid var(--bd);border-radius:var(--rtr,12px);background:color-mix(in srgb,var(--mu) 4%,var(--card))}
+html body .rp-start-pcard.is-active{border-color:var(--rpc);background:color-mix(in srgb,var(--rpc) 8%,var(--card))}
+html body .rp-start-phd{display:flex;flex-direction:column;gap:4px}
+html body .rp-start-phd>div{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+html body .rp-start-phd b{font-size:15px;color:var(--tx)}
+html body .rp-start-badge{display:inline-flex;align-items:center;padding:2px 9px;border-radius:99px;font-size:11px;font-weight:700}
+html body .rp-start-badge.is-draft{background:color-mix(in srgb,var(--sxa,#f59e0b) 18%,var(--card));color:var(--sxa,#b45309)}
+html body .rp-start-badge.is-done{background:color-mix(in srgb,var(--sxg,#10b981) 18%,var(--card));color:var(--sxg,#047857)}
+html body .rp-start-pmeta{margin:0;font-size:12px;color:var(--mu)}
+html body .rp-start-pact{display:flex;gap:8px;flex-wrap:wrap}
+html body .rp-start-pact button{min-height:40px;padding:0 14px;font-weight:700}
+html body .rp-start-actions{display:flex;gap:10px;flex-wrap:wrap}
+html body .rp-start-actions button{min-height:44px;padding:0 18px;font-weight:700}
+
+/* Wizard Review step & Draft/Save feedback */
+html body dialog.hf.fh .fh-rev{display:flex;flex-direction:column;gap:12px}
+html body dialog.hf.fh .fh-rev-alert{padding:12px 14px;border:1px solid color-mix(in srgb,var(--sl-bad,#f43f5e) 50%,var(--bd));border-left:4px solid var(--sl-bad,#f43f5e);border-radius:10px;background:color-mix(in srgb,var(--sl-bad,#f43f5e) 9%,var(--card));font-size:13px}
+html body dialog.hf.fh .fh-rev-alert ul{margin:8px 0 0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+html body dialog.hf.fh .fh-rev-alert li{display:flex;justify-content:space-between;align-items:center;gap:10px}
+html body dialog.hf.fh .fh-rev-fix{min-height:30px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--tx);font-size:12px;font-weight:700;cursor:pointer;flex:none}
+html body dialog.hf.fh .fh-rev-ok{display:flex;flex-direction:column;gap:10px;padding:12px 14px;border:1px solid color-mix(in srgb,var(--rpc) 50%,var(--bd));border-radius:12px;background:color-mix(in srgb,var(--rpc) 10%,var(--card))}
+html body dialog.hf.fh .fh-rev-ok>div:first-child{display:flex;flex-direction:column;gap:2px}
+html body dialog.hf.fh .fh-rev-ok small{font-size:12px;color:var(--mu)}
+html body dialog.hf.fh .fh-rev-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+html body dialog.hf.fh .fh-rev-kpis>div{display:flex;flex-direction:column;gap:2px;padding:8px 10px;border:1px solid var(--bd);border-radius:8px;background:var(--card);min-width:0}
+html body dialog.hf.fh .fh-rev-kpis b{font-size:14px;font-weight:800;color:var(--tx);white-space:nowrap}
+html body dialog.hf.fh .fh-rev-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:10px}
+html body dialog.hf.fh .fh-rev-sec{padding:12px;border:1px solid var(--bd);border-radius:10px;background:var(--card);display:flex;flex-direction:column;gap:8px}
+html body dialog.hf.fh .fh-rev-sh{display:flex;justify-content:space-between;align-items:center;gap:8px;border-bottom:1px solid var(--bd);padding-bottom:6px}
+html body dialog.hf.fh .fh-rev-sh h4{margin:0;font-size:14px;font-weight:800;color:var(--tx)}
+html body dialog.hf.fh .fh-rev-ed{min-height:30px;padding:0 10px;border:1px solid var(--bd);border-radius:6px;background:var(--card);color:var(--rpc);font-size:12px;font-weight:700;cursor:pointer}
+html body dialog.hf.fh .fh-rev-dl{margin:0;display:flex;flex-direction:column;gap:5px}
+html body dialog.hf.fh .fh-rev-dl>div{display:flex;justify-content:space-between;align-items:baseline;gap:10px;font-size:13px}
+html body dialog.hf.fh .fh-rev-dl dt{color:var(--mu);font-weight:500}
+html body dialog.hf.fh .fh-rev-dl dd{margin:0;font-weight:700;color:var(--tx);text-align:right}
+html body dialog.hf.fh .fh-save-err{margin:8px 0 0;padding:10px 12px;border:1px solid var(--sl-bad,#f43f5e);border-radius:8px;background:color-mix(in srgb,var(--sl-bad,#f43f5e) 12%,var(--card));color:var(--tx);font-size:13px;font-weight:600}
+html body dialog.hf.fh .fh-save-err[hidden]{display:none}
+html body dialog.hf.fh .fh-draft-btn{border:1px solid var(--bd);background:var(--card);color:var(--tx);font-weight:700}
+
+@media (max-width:760px){
+  html body .rp-start-split{grid-template-columns:1fr}
+  html body dialog.hf.fh .fh-rev-kpis{grid-template-columns:1fr 1fr}
+}
+@media (max-width:600px){
+  html body .rp-start-card{padding:14px}
+  html body .rp-start-row{flex-direction:column;align-items:stretch}
+  html body .rp-start-client button,html body .rp-start-pact button,html body .rp-start-actions button{min-height:44px}
+  html body .rp-start-pact{flex-direction:column}
+}
+

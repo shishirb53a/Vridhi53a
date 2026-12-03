@@ -390,7 +390,8 @@ function makeHarness() {
     signedOut: 0,
     saved: 0,
     themed: 0,
-    copied: []
+    copied: [],
+    startPrepared: 0
   };
 
   body.querySelector('#so').onclick = () => { calls.signedOut++; };
@@ -412,6 +413,7 @@ function makeHarness() {
     },
     VRMODULES: [{ tab: 'Policies' }, { tab: 'Stress Test' }],
     RPUI: { tab: 'status', rv: 'clients' },
+    fhpStartPrepare: () => { calls.startPrepared++; },
     VRPolicyUI: {
       _state: { page: 'list', rep: 'payout' },
       open: (p, rep) => {
@@ -1073,6 +1075,43 @@ test('Settings sub-pages remove top/category tab bars while keeping sidebar and 
   assert.strictEqual(h.ctx.UI.tab, 'Users');
   h.win.VRNavSidebar.refresh();
   assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:Users');
+});
+
+test('Retirement Planner keeps Start Your Retirement Plan as a permanent single left-menu entry across desktop sidebar, mobile drawer, and RBAC', () => {
+  const h = makeHarness();
+  const retireGroup = h.win.VRMobileDrawer.getGroups().find(g => g.id === 'retire');
+  assert.ok(retireGroup, 'Retirement Planner group exists');
+  const startItems = retireGroup.items.filter(it => it.id === 'rp:start');
+  assert.strictEqual(startItems.length, 1, 'Exactly one rp:start entry exists (no duplicates)');
+  assert.strictEqual(startItems[0].label, 'Start Your Retirement Plan');
+  assert.strictEqual(retireGroup.items[0].id, 'rp:start', 'Start Your Retirement Plan is the primary entry in Retirement Planner group');
+
+  h.win.innerWidth = 1280;
+  h.win.VRNavSidebar.refresh();
+  const side = h.doc.getElementById('vr-side');
+  side.querySelector('[data-side-acc="retire"]').click();
+  const sideStart = side.querySelector('[data-side-nav="rp:start"]');
+  assert.ok(sideStart, 'Desktop sidebar renders Start Your Retirement Plan item');
+  sideStart.click();
+
+  assert.strictEqual(h.ctx.UI.tab, 'Retirement planner');
+  assert.strictEqual(h.win.RPUI.tab, 'start');
+  assert.ok(h.calls.startPrepared >= 1, 'Navigating to rp:start invokes fhpStartPrepare()');
+  h.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'rp:start');
+  assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes('Retirement Planner') &&
+    h.doc.getElementById('vr-side-bc').textContent.includes('Start Your Retirement Plan'),
+    'Desktop breadcrumb reflects Start Your Retirement Plan');
+
+  h.ctx.UI.tab = 'Dashboard';
+  h.win.RPUI.tab = 'status';
+  h.win.VRMobileDrawer.open();
+  const mobStart = h.doc.querySelector('#vr-drawer [data-vr-nav="rp:start"]');
+  assert.ok(mobStart, 'Mobile drawer renders Start Your Retirement Plan item');
+  mobStart.click();
+  assert.strictEqual(h.win.RPUI.tab, 'start');
+  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'rp:start');
+  assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile drawer closes on selecting rp:start');
 });
 
 console.log(`All ${passed} navigation tests passed.`);

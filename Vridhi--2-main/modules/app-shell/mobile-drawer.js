@@ -147,6 +147,9 @@
         }
         return { id: "rp:clients", group: "retire", title: "Retirement Planner \u00B7 Clients", crumbs: ["Retirement Planner", "Clients"] };
       }
+      if (rp.tab === "start") {
+        return { id: "rp:start", group: "retire", title: "Retirement Planner \u00B7 Start Your Retirement Plan", crumbs: ["Retirement Planner", "Start Your Retirement Plan"] };
+      }
       return { id: "rp:status", group: "retire", title: "Retirement Planner \u00B7 Planner", crumbs: ["Retirement Planner", "Planner"] };
     }
     if (tab === "Stress Test") {
@@ -215,6 +218,7 @@
         label: "Retirement Planner",
         icon: ICONS.retire,
         items: [
+          { id: "rp:start", label: "Start Your Retirement Plan" },
           { id: "rp:status", label: "Planner" },
           { id: "rp:clients", label: "Clients" },
           { id: "rp:yy", label: "Year by year" }
@@ -579,8 +583,15 @@
       }
       if (kind === "rp") {
         if (window.RPUI) {
-          if (val === "status") { window.RPUI.tab = "status"; }
-          else { window.RPUI.tab = "report"; window.RPUI.rv = val; }
+          if (val === "start") {
+            window.RPUI.tab = "start";
+            if (typeof window.fhpStartPrepare === "function") window.fhpStartPrepare();
+          } else if (val === "status") {
+            window.RPUI.tab = "status";
+          } else {
+            window.RPUI.tab = "report";
+            window.RPUI.rv = val;
+          }
         }
         var navRp = document.querySelector('#nav [data-t="Retirement planner"]');
         if (navRp) { navRp.click(); return; }
