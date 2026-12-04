@@ -1,4 +1,4 @@
-const CACHE_NAME = 'vriddhi-shell-v1';
+const CACHE_NAME = 'vriddhi-shell-v2';
 const SHELL_ASSETS = [
   './',
   './index.html',
@@ -33,6 +33,18 @@ self.addEventListener('activate', (event) => {
   );
 });
 
+function networkFirst(req, fallbackUrl) {
+  return fetch(req)
+    .then((res) => {
+      if (res && res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
+      }
+      return res;
+    })
+    .catch(() => caches.match(req).then((cached) => cached || (fallbackUrl ? caches.match(fallbackUrl) : undefined)));
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
@@ -43,23 +55,19 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
-  // Keep config.js network-first so project settings updates take effect immediately.
-  if (req.mode === 'navigate' || url.pathname.endsWith('/index.html') || url.pathname.endsWith('/config.js')) {
-    event.respondWith(
-      fetch(req)
-        .then((res) => {
-          if (res && res.ok) {
-            const copy = res.clone();
-            caches.open(CACHE_NAME).then((cache) => cache.put(req, copy)).catch(() => undefined);
-          }
-          return res;
-        })
-        .catch(() => caches.match(req).then((cached) => cached || caches.match('./index.html')))
-    );
+  // Network-first for HTML documents, config.js, CSS, and JS so updates never render split-brain CSS/JS skew.
+  if (
+    req.mode === 'navigate' ||
+    url.pathname.endsWith('/index.html') ||
+    url.pathname.endsWith('/config.js') ||
+    url.pathname.endsWith('.css') ||
+    url.pathname.endsWith('.js')
+  ) {
+    event.respondWith(networkFirst(req, req.mode === 'navigate' ? './index.html' : null));
     return;
   }
 
-  // Stale-while-revalidate for local static CSS/JS/icon assets.
+  // Stale-while-revalidate for static binary/media assets (icons, manifests, fonts).
   event.respondWith(
     caches.match(req).then((cached) => {
       const network = fetch(req).then((res) => {

@@ -32,9 +32,22 @@ assert.ok(
   appearanceProCss.includes(':is(.gpp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row > td'),
   'appearance-pro.css preserves mobile card layout for inline Retirement Planner Clients table'
 );
+const swSource = fs.readFileSync(path.join(root, 'sw.js'), 'utf8');
+const gppJsSource = fs.readFileSync(path.join(root, 'modules', 'goal-planner-clients', 'goal-planner-clients.js'), 'utf8');
 assert.ok(
   baseCss.includes('#fhp:not(:has(.gpp-client-trigger))'),
   'base.css still restricts mobile header client exposure exclusively to Goal Planner'
+);
+assert.ok(
+  swSource.includes("const CACHE_NAME = 'vriddhi-shell-v2'") &&
+  swSource.includes("url.pathname.endsWith('.css')") &&
+  swSource.includes("url.pathname.endsWith('.js')") &&
+  swSource.includes('networkFirst('),
+  'sw.js uses network-first with cache fallback for local CSS/JS to prevent stale-asset split-brain rendering'
+);
+assert.ok(
+  gppJsSource.includes('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"'),
+  'goal-planner-clients.js header SVG declares intrinsic width, height, fill, and stroke attributes'
 );
 
 // 2. Runtime behavior in isolated VM
@@ -473,7 +486,9 @@ function dispatch(listeners, type, evt) {
   assert.ok(
     inlineHtml.includes('class="fh-page rp2-pagew rp-clients-page"') &&
     inlineHtml.includes('<header class="gpp-head">') &&
-    inlineHtml.includes('<svg width="24" height="24" viewBox="0 0 24 24"') &&
+    inlineHtml.includes('<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"') &&
+    inlineHtml.includes('id="fhp-sel-page"') &&
+    !inlineHtml.includes('id="fhp-sel"') &&
     inlineHtml.includes('class="gpp-main-card"') &&
     inlineHtml.includes('class="fhp-inline-clients" data-fhp-inline') &&
     inlineHtml.includes('placeholder="Search clients..."') &&
@@ -485,7 +500,7 @@ function dispatch(listeners, type, evt) {
     !inlineHtml.includes('data-fhp-close') &&
     !inlineHtml.includes('class="rp2-nav"') &&
     !inlineHtml.includes('fhp-inline-footer'),
-    'Inline Reports -> Clients renders scoped header card, constrained SVG, toolbar, select-all, and main table without redundant toggles or footer clutter'
+    'Inline Reports -> Clients renders scoped header card, self-contained SVG, unique trigger ID, toolbar, select-all, and main table without redundant toggles or footer clutter'
   );
   context.fhpBar();
   assert.strictEqual(env.headerBarEl.hidden, true, 'Inline Clients hides duplicate #fhp header bar');

@@ -25,7 +25,7 @@
       window.location.hostname === '127.0.0.1';
     if (!okProtocol) return;
     window.addEventListener('load', function () {
-      navigator.serviceWorker.register('./sw.js').catch(function () {});
+      navigator.serviceWorker.register('./sw.js', { updateViaCache: 'none' }).catch(function () {});
     });
   }
 
