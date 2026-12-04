@@ -158,15 +158,20 @@ window.gppDrawerHTML=function(){
 function nameDialog(mode,id){const P=ensure(),cur=mode==='ren'&&P.profiles[id]?P.profiles[id].name:'';dg.className='';
   dg.innerHTML='<h2>'+(mode==='ren'?translate('Rename'):translate('Add client'))+'</h2><form id="gpp-f" novalidate data-mode="'+mode+'" data-id="'+esc(id||'')+'"><p class="fh-note">'+(mode==='ren'?translate('Change the name shown in the client list.'):translate('Opens a new plan for this client with no holdings yet.'))+'</p><label for="gpp-n">'+translate('Name')+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="'+esc(cur)+'"><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+translate('Cancel')+'</button><button type="submit" class="p">'+(mode==='ren'?translate('Save'):translate('Create'))+'</button></div></form>';
   dg.showModal();const i=document.getElementById('gpp-n');if(i){i.focus();i.select()}}
-let gppAddReturnFocus=null;
+let gppAddReturnFocus=null,openHoldingAfterDg=false;
 if(dg&&typeof dg.addEventListener==='function'){
   dg.addEventListener('close',()=>{
+    if(openHoldingAfterDg){
+      openHoldingAfterDg=false;
+      if(typeof window.form==='function')window.form();
+      return;
+    }
     if(!gppAddReturnFocus)return;
     const id=gppAddReturnFocus;gppAddReturnFocus=null;
     const trigger=document.getElementById(id);if(trigger)trigger.focus();
   });
 }
-document.addEventListener('submit',e=>{const f=e.target&&e.target.id==='gpp-f'?e.target:null;if(!f)return;e.preventDefault();const name=document.getElementById('gpp-n').value,isAdd=f.dataset.mode==='add',err=isAdd?add(name):ren(f.dataset.id,name);if(err){document.getElementById('gpp-e').textContent=err;return}dg.close();toast(isAdd?nm(name)+' added':'Renamed');if(isAdd&&typeof window.form==='function'){setTimeout(()=>{window.form();},120)}});
+document.addEventListener('submit',e=>{const f=e.target&&e.target.id==='gpp-f'?e.target:null;if(!f)return;e.preventDefault();const name=document.getElementById('gpp-n').value,isAdd=f.dataset.mode==='add',err=isAdd?add(name):ren(f.dataset.id,name);if(err){document.getElementById('gpp-e').textContent=err;return}if(isAdd)openHoldingAfterDg=true;dg.close();toast(isAdd?nm(name)+' added':'Renamed')});
 document.addEventListener('keydown',e=>{
   const overlay=document.getElementById('gpp-drawer-overlay');if(!overlay||overlay.hidden)return;
   const dialog=document.getElementById('gpp-drawer');if(!dialog)return;
