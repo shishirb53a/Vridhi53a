@@ -11,10 +11,12 @@ const source = fs.readFileSync(path.join(root, 'modules', 'goal-planner-clients'
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const appCore = fs.readFileSync(path.join(root, 'modules', 'app-core', 'app.js'), 'utf8');
 const keysPosition = appCore.indexOf('const GPP_KEYS=');
-const retirementUI = html.indexOf('<script src="modules/retirement-planner/ui.js?v=159"></script>');
-const moduleSourceTag = '<script src="modules/goal-planner-clients/goal-planner-clients.js?v=144"></script>';
+const retirementUITag = html.match(/<script src="modules\/retirement-planner\/ui\.js\?v=\d+"><\/script>/);
+const retirementUI = retirementUITag ? html.indexOf(retirementUITag[0]) : -1;
+const moduleSourceTag = '<script src="modules/goal-planner-clients/goal-planner-clients.js?v=145"></script>';
 const moduleTag = html.indexOf(moduleSourceTag);
-const appCoreTag = html.indexOf('<script src="modules/app-core/app.js?v=173"></script>');
+const appCoreTagMatch = html.match(/<script src="modules\/app-core\/app\.js\?v=\d+"><\/script>/);
+const appCoreTag = appCoreTagMatch ? html.indexOf(appCoreTagMatch[0]) : -1;
 assert.ok(keysPosition >= 0 && appCoreTag >= 0 && retirementUI > appCoreTag && moduleTag > retirementUI, 'Profile module loads after its state keys and planner dependencies');
 assert.strictEqual(html.indexOf(moduleSourceTag, moduleTag + moduleSourceTag.length), -1, 'Profile module is included only once');
 assert.ok(!html.includes('Goal Planner clients (build 84):'), 'Profile manager logic is no longer inline');
@@ -59,8 +61,8 @@ const body = {
   appended: [],
   appendChild(element) { this.appended.push(element); elements[element.id] = element; }
 };
-const closeButton = { focus() { context.document.activeElement = this; } };
-const drawerDialog = { focus() {}, querySelectorAll() { return [closeButton]; } };
+const searchInput = { focus() { context.document.activeElement = this; } };
+const drawerDialog = { focus() {}, querySelectorAll() { return []; }, querySelector(selector) { return selector === '[data-gpp-search]' ? searchInput : null; } };
 const dialog = {
   innerHTML: '', className: '', open: false, listeners: {},
   addEventListener(name, callback) { this.listeners[name] = callback; },
@@ -94,7 +96,7 @@ const context = {
     getElementById(id) { return elements[id] || null; },
     createElement(tagName) { return { tagName, id: '', innerHTML: '' }; },
     body,
-    querySelector(selector) { return selector === '.gpp-close' ? closeButton : null; },
+    querySelector() { return null; },
     querySelectorAll() { return []; },
     activeElement: null
   },
@@ -128,6 +130,15 @@ assert.ok(headerMarkup.includes('data-gpp-drawer-trigger') &&
   drawerMarkup.includes('role="dialog"') &&
   drawerMarkup.includes('Asha') && drawerMarkup.includes('Bina'),
 'Accessible client drawer is mounted outside the filtered header');
+assert.ok(drawerMarkup.includes('class="gpp-page-head"') &&
+  drawerMarkup.includes('Wealth Management & Goal Plans') &&
+  drawerMarkup.includes('Start Your Goal Plan') &&
+  drawerMarkup.includes('data-gpp-active-select') &&
+  drawerMarkup.includes('data-gpp-sel-all') &&
+  !drawerMarkup.includes('id="gpp-sel"') &&
+  !drawerMarkup.includes('data-gpp-close') &&
+  !drawerMarkup.includes('gpp-drawer-footer'),
+'Clients page uses the new header/table shell without an in-drawer close button or footer');
 assert.ok(drawerMarkup.includes('role="progressbar"') &&
   drawerMarkup.includes('data-gpp="switch:asha"') &&
   drawerMarkup.includes('aria-describedby="gpp-delete-reason-asha"') &&
@@ -143,7 +154,7 @@ listeners.click({
 });
 assert.strictEqual(elements['gpp-drawer-overlay'].hidden, false, 'Header client chip opens the drawer');
 assert.strictEqual(elements['gpp-sel'].attributes['aria-expanded'], 'true', 'Header chip reflects drawer state');
-assert.strictEqual(context.document.activeElement, closeButton, 'Opening moves focus into the drawer');
+assert.strictEqual(context.document.activeElement, searchInput, 'Opening focuses the search field instead of a removed close button');
 listeners.keydown({ key: 'Escape', target: { closest() { return null; } }, preventDefault() {} });
 assert.strictEqual(elements['gpp-drawer-overlay'].hidden, true, 'Escape closes the drawer');
 assert.strictEqual(elements['gpp-sel'].focused, true, 'Closing returns focus to the header client chip');
