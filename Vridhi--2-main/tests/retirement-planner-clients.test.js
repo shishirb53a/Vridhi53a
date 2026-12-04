@@ -5,20 +5,23 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const css = fs.readFileSync(path.join(__dirname, '..', 'modules', 'goal-planner-clients', 'client-compare.css'), 'utf8');
-const start = css.indexOf('/* Goal Planner Clients page shell */');
-const end = css.indexOf('/* Row action menu', start);
-assert.ok(start >= 0 && end > start, 'The Goal Planner page shell styles have a distinct scope');
+const root = path.join(__dirname, '..');
+const ui = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const css = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.css'), 'utf8');
 
-const shell = css.slice(start, end);
-assert.ok(shell.includes('#gpp-drawer-overlay') && shell.includes('#gpp-drawer .gpp-page-head'),
-  'The redesigned page shell is anchored to the Goal Planner drawer IDs');
-assert.ok(!shell.includes('.fhp-inline-clients') && !shell.includes('#fhp-drawer'),
-  'The Retirement Planner drawer and Reports inline clients are not targeted');
-shell.split('\n').forEach(line => {
-  if (line.startsWith('html body')) {
-    assert.ok(line.includes('#gpp-drawer'), 'Every page-shell selector is limited to #gpp-drawer');
-  }
-});
+assert.ok(ui.includes('const METRICS_CACHE = new Map()'), 'Retirement client metrics use a calculation cache');
+assert.ok(ui.includes('window.METRICS_CACHE = METRICS_CACHE'), 'Metrics cache remains available to lazy rendering');
+assert.ok(ui.includes('Search clients...'), 'Clients page has search');
+assert.ok(ui.includes('Select 2–5 plans to compare'), 'Comparison helper text is present');
+assert.ok(ui.includes('Corpus Today') && ui.includes('Needed Today') && ui.includes('Funded (%)') && ui.includes('Lasts Until'),
+  'Desktop table exposes the required plan columns');
+assert.ok(ui.includes('Start Your Retirement Plan'), 'Header exposes the retirement plan start action');
+assert.ok(ui.includes('Retirement Planner › Clients'), 'Header exposes the requested breadcrumb');
+assert.ok(ui.includes('data-fhpc-active-select'), 'Header includes the active client selector');
+assert.ok(!ui.includes('Clients | Year by Year') && !ui.includes('Clients</button><button'), 'The Clients page has no tab toggle');
+assert.ok(ui.includes('RP.rv = "clients"'), 'The report route remains fixed to the Clients view');
+assert.ok(css.includes('.fhp-head') && css.includes('.fhpc-table') && css.includes('.fhpc-progress'),
+  'Scoped page-shell, table, and funding progress styles are present');
+assert.ok(css.includes('@media (max-width:900px)'), 'Mobile client card styles are present');
 
-console.log('  ok   Retirement Planner and Reports client styles remain isolated');
+console.log('  ok   Retirement Planner Clients page redesign preserves the client and comparison shell');

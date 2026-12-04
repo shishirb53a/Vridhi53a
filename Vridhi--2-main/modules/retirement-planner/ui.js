@@ -2529,25 +2529,169 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }
   });
 
+  document.addEventListener("input", e => {
+    if (!e.target || !e.target.matches || !e.target.matches("[data-fhpc-search]")) return;
+    fhpcQuery = String(e.target.value || "").trim().toLowerCase();
+    if (typeof render === "function") render();
+  });
+  document.addEventListener("change", e => {
+    const target = e.target;
+    if (target && target.matches && target.matches("[data-fhpc-active-select]")) {
+      if (fhpSwitch(target.value, false)) window.scrollTo(0, 0);
+      return;
+    }
+    if (!target || !target.matches) return;
+    if (target.matches("[data-fhpc-sel]")) {
+      const id = target.dataset.fhpcSel;
+      if (target.checked) {
+        if (fhpcSel.length < 5 && fhpcSel.indexOf(id) < 0) fhpcSel.push(id);
+      } else fhpcSel = fhpcSel.filter(x => x !== id);
+      if (typeof render === "function") render();
+      return;
+    }
+    if (target.matches("[data-fhpc-sel-all]")) {
+      const checked = target.checked;
+      const rows = Array.from(document.querySelectorAll("[data-fhpc-card]"));
+      fhpcSel = checked ? rows.map(row => row.dataset.fhpcCard).filter((id, i, ids) => ids.indexOf(id) === i).slice(0, 5) : [];
+      if (typeof render === "function") render();
+    }
+  });
+  document.addEventListener("click", e => {
+    const button = e.target.closest && e.target.closest("[data-fhpc]");
+    if (!button) return;
+    const action = button.dataset.fhpc;
+    if (action.indexOf("details:") === 0) {
+      const id = action.split(":")[1];
+      fhpcDet[id] = !fhpcDet[id];
+    } else if (action === "compare") {
+      if (fhpcSel.length >= 2 && fhpcSel.length <= 5) fhpcMode = true;
+    } else if (action === "clear") {
+      fhpcSel = [];
+    } else if (action === "back") {
+      fhpcMode = false;
+    }
+    if (typeof render === "function") render();
+  });
+
   /* Reports > Clients: one card per saved person */
+  const METRICS_CACHE = new Map();
+  window.METRICS_CACHE = METRICS_CACHE;
+  let fhpcSel = [], fhpcMode = false, fhpcQuery = "", fhpcDet = {};
+  function fhpMetrics(p) {
+    if (!p.v) return { complete: false, r: null };
+    let key;
+    let policyKey = "";
+    try { policyKey = JSON.stringify(FHE.policyStreams ? FHE.policyStreams() : []); } catch (e) { policyKey = ""; }
+    try { key = JSON.stringify(p.v) + "|" + policyKey; } catch (e) { key = String(p.id) + "|" + policyKey; }
+    if (!METRICS_CACHE.has(key)) {
+      let r = null;
+      if (FHE.validateAll(p.v).length === 0) r = FHE.calculate(p.v);
+      METRICS_CACHE.set(key, r);
+    }
+    return { complete: !!METRICS_CACHE.get(key), r: METRICS_CACHE.get(key) };
+  }
+  function fhpClearInvalidSelections() {
+    const ids = fhpList().map(p => p.id);
+    fhpcSel = fhpcSel.filter(id => ids.indexOf(id) > -1);
+  }
+  function fhpBestId(rows) {
+    let best = null, pct = -Infinity;
+    rows.forEach(row => {
+      if (!row.complete) return;
+      const value = row.r.needed > 0 ? row.r.available / row.r.needed : 0;
+      if (value > pct + 1e-9) { pct = value; best = row.p.id; }
+    });
+    return best;
+  }
+  function fhpProgress(pct) {
+    const value = Math.max(0, Math.min(100, pct));
+    return '<div class="fhpc-progress" role="progressbar" aria-label="Funded" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(value) + '"><span style="width:' + value + '%"></span></div>';
+  }
+  function fhpCompare(rows) {
+    const selected = fhpcSel.map(id => rows.find(row => row.p.id === id)).filter(Boolean);
+    if (selected.length < 2) return "";
+    const best = fhpBestId(selected);
+    const head = selected.map(row => '<th scope="col"' + (row.p.id === best ? ' class="is-best"' : '') + '><span class="fhpc-cmp-name">' + esc(row.p.name) + '</span>' + (row.p.id === best ? '<span class="fhpc-best">\u2605 Best</span>' : '') + '</th>').join("");
+    const defs = [
+      ["Corpus Today", row => row.complete ? row.corpus : "\u2014"],
+      ["Needed Today", row => row.complete ? row.needed : "\u2014"],
+      ["Funded", row => row.pct == null ? "\u2014" : (Math.round(row.pct * 10) / 10).toString().replace(/\.0$/, "") + "%"],
+      ["Lasts Until", row => row.lasts],
+      ["Status", row => row.complete ? (row.gap ? "On track" : "Incomplete") : "Incomplete"]
+    ];
+    const body = defs.map(def => '<tr><th scope="row">' + esc(def[0]) + '</th>' + selected.map(row => '<td>' + esc(def[1](row)) + (def[0] === "Funded" && row.pct != null ? fhpProgress(row.pct) : '') + '</td>').join("") + '</tr>').join("");
+    return '<div class="fhpc-page fhpc-compare-page"><header class="fhp-head"><div class="fhp-page-title"><span class="fhp-page-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5H4v14h4M16 5h4v14h-4M9 12h6m-3-3 3 3-3 3"></path></svg></span><div class="fhp-page-copy"><h1>Compare plans</h1><p>Retirement Planner › Clients</p></div></div></header>' +
+      '<main class="fhpc-main-card"><section class="fhpc-compare" aria-label="Plan comparison"><div class="fhpc-cmp-bar"><button type="button" class="fhpc-act" data-fhpc="back">\u2190 Back to clients</button><h2>' + selected.length + ' plans</h2></div>' +
+      '<div class="fhpc-table-wrap"><table class="fhpc-cmp-table"><thead><tr><th scope="col" class="fhpc-cmp-corner">Metric</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></section></main></div>';
+  }
   function fhpCards() {
     const M0 = typeof cr === "function" ? cr : FHE.currency, M = x => String(M0(x)).replace("\u20b9 ", "\u20b9");
     const list = fhpList(), only = list.length < 2;
-    const cards = list.map(p => {
-      let body = `<p class="fhp-nil">No saved plan yet. Switch to the plan and finish the steps.</p>`, chip = `<span class="fhp-chip">Incomplete</span>`;
-      if (p.v && FHE.validateAll(p.v).length === 0) {
-        const r = FHE.calculate(p.v), es = FHE.earningSummary(p.v);
-        if (r.ok) {
-          const gap = r.surplus >= 0, pct = r.needed > 0 ? Math.round(r.available / r.needed * 100) : null;
-          chip = `<span class="fhp-chip ${gap ? "fhp-ok" : "fhp-bad"}">${gap ? "On track" : "Shortfall"}</span>`;
-          const st = (l, v, c) => `<div><small>${l}</small><b class="${c || ""}">${v}</b></div>`;
-          body = `<div class="fhp-g">${st("Age \u2192 retire \u2192 plan ends", `${p.v.age} \u2192 ${p.v.retire || "\u2014"} \u2192 ${p.v.until}`)}${st("Corpus today", M(r.available))}${st("Required today", M(r.needed))}${st(gap ? "Surplus" : "Shortfall", M(Math.abs(r.surplus)), gap ? "fhp-pos" : "fhp-neg")}${st("Funded", pct === null ? "\u2014" : pct + "%")}${st("Lasts until", r.runout ? "Age " + (r.runout - 1) : "Age " + p.v.until + "+")}</div>${es.on ? `<p class="fhp-ph">Earning ${es.years} yrs (${M(es.earn)}/yr) \u2192 retirement ${es.retiredYears} yrs</p>` : `<p class="fhp-ph">Earning phase off</p>`}`;
-        } else chip = `<span class="fhp-chip fhp-bad">Check inputs</span>`;
-      }
-      const upd = p.t ? new Date(p.t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "\u2014";
-      return `<article class="fhp-card${p.active ? " fhp-cur" : ""}" aria-label="${esc(p.name)}"><header><h3>${esc(p.name)}</h3>${p.active ? `<span class="fhp-chip fhp-act">Active</span>` : ""}${chip}</header>${body}<p class="fhp-up">Updated ${upd}</p><div class="fhp-acts"><button type="button" class="p" data-fhp="switch:${esc(p.id)}">Switch to Plan</button><button type="button" data-fhp="dup:${esc(p.id)}">Duplicate</button><button type="button" data-fhp="ren:${esc(p.id)}">Rename</button><button type="button" class="d" data-fhp="del:${esc(p.id)}"${only ? " disabled title=\"Keep at least one person\"" : ""}>Delete</button></div></article>`;
+    fhpClearInvalidSelections();
+    const rows = list.map(p => {
+      const m = fhpMetrics(p), r = m.r;
+      const complete = m.complete && !!r && r.ok;
+      const incomplete = !p.v || !complete;
+      const gap = complete ? r.surplus >= 0 : false;
+      const pct = complete && r.needed > 0 ? r.available / r.needed * 100 : null;
+      const corpus = complete ? M(r.available) : "\u2014";
+      const needed = complete ? M(r.needed) : "\u2014";
+      const lasts = complete ? (r.runout ? "Age " + (r.runout - 1) + "+" : "Age " + p.v.until + "+") : "\u2014";
+      return { p, r, complete, incomplete, gap, pct, corpus, needed, lasts };
+    });
+    const best = fhpBestId(rows);
+    if (fhpcMode && fhpcSel.length < 2) fhpcMode = false;
+    if (fhpcMode) return fhpCompare(rows);
+
+    const visibleRows = rows.filter(row => !fhpcQuery || row.p.name.toLowerCase().indexOf(fhpcQuery) > -1);
+    const maxed = fhpcSel.length >= 5;
+    const body = visibleRows.map(row => {
+      const p = row.p, sel = fhpcSel.indexOf(p.id) > -1, disabled = !sel && maxed;
+      const status = !p.v ? "Incomplete" : (row.complete ? (row.gap ? "On track" : "Incomplete") : "Incomplete");
+      const statusClass = row.complete && row.gap ? " is-ok" : " is-neutral";
+      const name = '<button type="button" class="fhpc-name-button" data-fhp="switch:' + esc(p.id) + '">' + esc(p.name) + '</button>' +
+        (p.active ? '<span class="fhpc-pill fhpc-active">ACTIVE</span>' : '') +
+        (p.id === best ? '<span class="fhpc-best">\u2605 Best</span>' : '');
+      const actions = '<div class="fhpc-actions">' +
+        '<button type="button" class="fhpc-act" data-fhpc="details:' + esc(p.id) + '" aria-expanded="' + (!!fhpcDet[p.id]) + '">Details</button>' +
+        '<button type="button" class="fhpc-act" data-fhp="ren:' + esc(p.id) + '">Rename</button>' +
+        '<button type="button" class="fhpc-act fhpc-delete" data-fhp="del:' + esc(p.id) + '"' + (p.active || only ? ' disabled title="' + esc(p.active ? "You can't delete the active plan" : "Keep at least one person") + '"' : '') + '>Delete</button>' +
+        '<details class="fhpc-kebab"><summary aria-label="Plan actions" title="Plan actions"><span aria-hidden="true">\u22ee</span></summary><div class="fhpc-menu" role="menu">' +
+        '<button type="button" role="menuitem" data-fhp="switch:' + esc(p.id) + '">Open plan</button>' +
+        '<button type="button" role="menuitem" data-fhp="dup:' + esc(p.id) + '">Duplicate</button></div></details></div>';
+      const detail = fhpcDet[p.id] ? '<tr class="fhpc-detail-row" data-fhpc-detail="' + esc(p.id) + '"><td colspan="8">' +
+        '<div class="fhpc-detail-grid">' +
+        '<div><small>Retirement age</small><b>' + esc(row.complete ? String(p.v.retire || "\u2014") : "\u2014") + '</b></div>' +
+        '<div><small>Planning age</small><b>' + esc(row.complete ? String(p.v.until || "\u2014") : "\u2014") + '</b></div>' +
+        '<div><small>Surplus / (gap)</small><b>' + esc(row.complete ? M(Math.abs(row.r.surplus)) : "\u2014") + '</b></div>' +
+        '<div><small>Updated</small><b>' + esc(p.t ? new Date(p.t).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" }) : "\u2014") + '</b></div>' +
+        '</div></td></tr>' : '';
+      return '<tr class="fhpc-row' + (p.active ? ' is-active' : '') + (sel ? ' is-selected' : '') + '" data-fhpc-card="' + esc(p.id) + '" data-fhpc-card-name="' + esc(p.name.toLowerCase()) + '">' +
+        '<td class="fhpc-c-sel" data-label=""><input type="checkbox" class="fhpc-chk" data-fhpc-sel="' + esc(p.id) + '" aria-label="Select ' + esc(p.name) + '"' + (sel ? ' checked' : '') + (disabled ? ' disabled title="You can compare up to 5 plans"' : '') + '></td>' +
+        '<td class="fhpc-c-name" data-label="Plan Name">' + name + '</td>' +
+        '<td data-label="Status"><span class="fhpc-status' + statusClass + '">' + esc(status) + '</span></td>' +
+        '<td class="num" data-label="Corpus Today">' + esc(row.corpus) + '</td>' +
+        '<td class="num" data-label="Needed Today">' + esc(row.needed) + '</td>' +
+        '<td class="fhpc-c-prog" data-label="Funded (%)"><div class="fhpc-prog-wrap"><span class="fhpc-pct">' + esc(row.pct == null ? "\u2014" : (Math.round(row.pct * 10) / 10).toString().replace(/\.0$/, "") + "%") + '</span>' + (row.pct == null ? '' : fhpProgress(row.pct)) + '</div></td>' +
+        '<td data-label="Lasts Until">' + esc(row.lasts) + '</td>' +
+        '<td class="fhpc-c-act" data-label="">' + actions + '</td></tr>' + detail;
     }).join("");
-    return `<div class="fhp-grid">${cards}<button type="button" class="fhp-new" data-fhp="add"><span aria-hidden="true">+</span>Add Person<small>Starts a new retirement plan</small></button></div><p class="fhp-sm"><button type="button" data-fhp="samples">Load 5 sample clients</button><span>Shishir, Deepak, Dharam, Meera and Arjun, each with a complete plan, for testing. Names already in the list are skipped.</span></p>`;
+    const active = list.find(p => p.active) || list[0];
+    const icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
+    const options = list.map(p => '<option value="' + esc(p.id) + '"' + (p.active ? ' selected' : '') + '>' + esc(p.name) + '</option>').join("");
+    const head = '<header class="fhp-head"><div class="fhp-page-title"><span class="fhp-page-icon">' + icon + '</span><div class="fhp-page-copy"><h1>Clients <button type="button" class="fhp-info" title="About retirement plan clients" aria-label="About retirement plan clients">i</button></h1><p>Retirement Planner › Clients</p></div></div>' +
+      '<button type="button" class="fhp-start" data-fhp="add"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg><span>+ Start Your Retirement Plan</span></button>' +
+      '<label class="fhp-active-client"><span>CLIENT</span><select data-fhpc-active-select aria-label="Active client">' + options + '</select></label></header>';
+    const toolbar = '<div class="fhpc-toolbar"><label class="fhpc-search"><span class="fhpc-sr">Search clients</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg><input type="search" data-fhpc-search placeholder="Search clients..." aria-label="Search clients" value="' + esc(fhpcQuery) + '"></label>' +
+      '<label class="fhpc-mobile-select-all"><input type="checkbox" data-fhpc-sel-all aria-label="Select up to five visible plans"><span>Select all visible</span></label>' +
+      '<div class="fhpc-tb-right"><span class="fhpc-sel-hint" aria-live="polite">' + esc(fhpcSel.length < 2 ? 'Select 2–5 plans to compare' : fhpcSel.length + ' selected') + '</span>' +
+      '<button type="button" class="fhpc-clear" data-fhpc="clear"' + (fhpcSel.length ? '' : ' hidden') + '>Clear</button>' +
+      '<button type="button" class="fhpc-compare" data-fhpc="compare"' + (fhpcSel.length >= 2 && fhpcSel.length <= 5 ? '' : ' disabled') + '>Compare' + (fhpcSel.length ? ' (' + fhpcSel.length + ')' : '') + '</button></div></div>';
+    return '<div class="fhpc-page">' + head + '<main class="fhpc-main-card"><div class="fhpc-content">' + toolbar +
+      '<div class="fhpc-table-wrap"><table class="fhpc-table"><caption class="fhpc-sr">Retirement plans</caption><thead><tr>' +
+      '<th class="fhpc-c-sel"><input type="checkbox" class="fhpc-chk" data-fhpc-sel-all aria-label="Select up to five visible plans"></th>' +
+      '<th>Plan Name</th><th>Status</th><th class="num">Corpus Today</th><th class="num">Needed Today</th><th>Funded (%)</th><th>Lasts Until</th><th>Actions</th></tr></thead><tbody>' + body + '</tbody></table></div>' +
+      (visibleRows.length ? '' : '<p class="fhpc-none">No clients match your search.</p>') + '</div></main></div>';
   }
 
   /* A welcoming header for the client: initials badge, "prepared for", the name in large type and a one-line summary of the plan. Shared by both planners. */
@@ -2578,12 +2722,8 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const sv = savedState(), ok = !!(sv && FHE.validateAll(sv.v).length === 0);
     const cur = (fhpList().find(p => p.active) || { name: "" }).name;
     if (RP.tab === "report") {
-      const view = RP.rv === "yy" ? "yy" : "clients";
-      const sub = `<div class="seg" role="group" aria-label="Report type"><button type="button" data-rp="rv:clients" aria-pressed="${view === "clients"}">Clients</button><button type="button" data-rp="rv:yy" aria-pressed="${view === "yy"}">Year by Year</button></div>`;
-      const none = `<div class="card em">No saved retirement plan yet. Open <b>Edit Inputs</b> below, answer the steps and press <b>Finish</b>.</div>`;
-      const mb = `<div class="fhp fhp-m">${fhpBarHTML(false)}</div>`;
-      if (view === "clients") return `<div class="fh-page rp2-pagew">${mb}<div class="rph"><div>${window.rptHead("Clients", "Every saved retirement plan. Switch to a plan to see its summary, goals and cash flow.")}</div><div class="rpr">${sub}</div></div>${fhpCards()}${rp2Nav("report")}</div>`;
-      return `<div class="fh-page rp2-pagew">${mb}<div class="rph"><div>${window.rptHead("Year By Year Status", cur + " \u00b7 retirement plan, year by year: money out, money coming in, and the money left at the end of each year.")}</div><div class="rpr">${sub}</div></div>${ok ? `<div class="hz-sec">${window.hzReport()}</div>` : none}${rp2Nav("report")}</div>`;
+      RP.rv = "clients";
+      return `<div class="fh-page rp2-pagew">${fhpCards()}</div>`;
     }
     const none = rp2Welcome();
     ensureSxCss();
