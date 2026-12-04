@@ -110,6 +110,7 @@ function makeHarness() {
       this._innerHTML = '';
       this._listeners = {};
       this.style = {};
+      this.dataset = {};
       this.classList = {
         add: (...cls) => {
           const cur = new Set(this.className.split(/\s+/).filter(Boolean));
@@ -137,10 +138,18 @@ function makeHarness() {
       if (k === 'id') this.id = s;
       if (k === 'class') this.className = s;
       if (k === 'hidden') this.hidden = true;
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        this.dataset[camel] = s;
+      }
     }
     removeAttribute(k) {
       delete this.attrs[k];
       if (k === 'hidden') this.hidden = false;
+      if (k.startsWith('data-')) {
+        const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
+        delete this.dataset[camel];
+      }
     }
     getAttribute(k) {
       if (k === 'id' && this.id) return this.id;
@@ -1073,6 +1082,235 @@ test('Settings sub-pages remove top/category tab bars while keeping sidebar and 
   assert.strictEqual(h.ctx.UI.tab, 'Users');
   h.win.VRNavSidebar.refresh();
   assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:Users');
+});
+
+test('Goal Planner Client (gp:Client) keeps desktop sidebar and mobile menu reachable, resets activeGpClientNav on close, and avoids redundant render()', () => {
+  // 1. Menu hierarchy places gp:Client in Goal Planner right before Reports
+  const h = makeHarness();
+  const goalGroup = h.win.VRMobileDrawer.getGroups().find(g => g.id === 'goal');
+  assert.ok(goalGroup, 'Goal Planner group exists');
+  const gpIds = goalGroup.items.map(i => i.id);
+  assert.strictEqual(gpIds[0], 'gp:Dashboard');
+  assert.strictEqual(gpIds[1], 'gp:Holdings');
+  assert.strictEqual(gpIds[2], 'gp:Client');
+  assert.strictEqual(gpIds[3], 'rv:year');
+
+  // 2. Desktop CSS scopes .gpp-overlay and .gpp-drawer-wide to right of #vr-side (256px) and below z-index 95
+  const mqDesktop = sideCss.slice(sideCss.indexOf('@media (min-width: 961px)'));
+  assert.ok(mqDesktop.includes('z-index: 95;'), 'Desktop sidebar sits at z-index: 95');
+  assert.ok(
+    mqDesktop.includes('html.vr-side-on:not(#vrx) body .gpp-overlay') &&
+    mqDesktop.includes('html.vr-side-on:not(#vrx) body .gpp-drawer.gpp-drawer-wide') &&
+    mqDesktop.includes('left: 256px;') &&
+    mqDesktop.includes('width: calc(100% - 256px);') &&
+    mqDesktop.includes('z-index: 90;'),
+    'Desktop Clients overlay offsets by 256px and stacks below #vr-side (95) and above .rp2-nav (70)'
+  );
+  assert.ok(mqDesktop.includes('html.vr-side-on:not(#vrx) body #toast') && mqDesktop.includes('z-index: 2100;'),
+    'Desktop #toast remains above overlays');
+
+  // 3. Mobile/Tablet CSS keeps header.hd (z-index: 90) and #vr-mob-menu-btn visible above Clients overlay (z-index: 85), below #vr-drawer (2000)
+  const mq960 = css.slice(css.indexOf('@media (max-width: 960px)'), css.indexOf('@media (max-width: 600px)'));
+  const mq600 = css.slice(css.indexOf('@media (max-width: 600px)'));
+  assert.ok(
+    mq960.includes('html:not(#vrx) body .gpp-overlay') &&
+    mq960.includes('html:not(#vrx) body .gpp-drawer.gpp-drawer-wide') &&
+    mq960.includes('top: calc(56px + env(safe-area-inset-top, 0px));') &&
+    mq960.includes('height: calc(100dvh - 56px - env(safe-area-inset-top, 0px));') &&
+    mq960.includes('z-index: 85;'),
+    'Tablet/mobile (<=960px) Clients overlay clears 56px header.hd and stacks at z-index: 85'
+  );
+  assert.ok(
+    mq600.includes('html:not(#vrx) body .gpp-overlay') &&
+    mq600.includes('top: calc(52px + env(safe-area-inset-top, 0px));') &&
+    mq600.includes('height: calc(100dvh - 52px - env(safe-area-inset-top, 0px));'),
+    'Phone (<=600px) Clients overlay clears 52px header.hd'
+  );
+  assert.ok(css.includes('html:not(#vrx) body #toast') && css.includes('z-index: 2100;'),
+    'Mobile #toast remains above overlays and drawers');
+
+  // 4. Behavioral integration with goal-planner-clients.js
+  const gppJs = fs.readFileSync(path.join(ROOT, 'modules', 'goal-planner-clients', 'goal-planner-clients.js'), 'utf8');
+  let gppClosedCalls = 0;
+  let fhpClosedCalls = 0;
+  const gppOverlay = { hidden: true, classList: { toggle() {}, remove() {} }, matches: s => s === '[data-gpp-overlay]' };
+  const fhpOverlay = { hidden: false, classList: { toggle() {}, remove() {} }, matches: s => s === '[data-fhp-overlay]' };
+  const gppTrig = {
+    id: 'gpp-sel',
+    attrs: {},
+    focused: false,
+    focus() { this.focused = true; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    getAttribute(k) { return this.attrs[k] || null; }
+  };
+
+  // Mount #gpp-sel inside Dashboard harness
+  const h2 = makeHarness();
+  h2.win.innerWidth = 1280;
+  const origGetById = h2.doc.getElementById;
+  h2.doc.getElementById = (id) => {
+    if (id === 'gpp-sel') return gppTrig;
+    if (id === 'gpp-drawer-overlay') return gppOverlay;
+    if (id === 'fhp-drawer-overlay') return fhpOverlay;
+    return origGetById(id);
+  };
+
+  let gppOpenCalls = 0;
+  h2.win.gppOpenDrawer = () => {
+    gppOpenCalls++;
+    gppOverlay.hidden = false;
+    h2.win.VRMobileDrawer.setGpClientActive(true);
+  };
+  h2.win.gppCloseDrawer = (ret, imm) => {
+    gppClosedCalls++;
+    gppOverlay.hidden = true;
+    h2.win.VRMobileDrawer.setGpClientActive(false);
+  };
+  h2.win.fhpCloseDrawer = () => {
+    fhpClosedCalls++;
+    fhpOverlay.hidden = true;
+  };
+
+  h2.win.VRNavSidebar.refresh();
+  const side = h2.doc.getElementById('vr-side');
+  const rendersBeforeClient = h2.calls.rendered.length;
+
+  // Click gp:Client from desktop sidebar while already on Dashboard with #gpp-sel mounted
+  side.querySelector('[data-side-nav="gp:Client"]').click();
+  assert.strictEqual(h2.calls.rendered.length, rendersBeforeClient, 'Navigating to gp:Client on Dashboard avoids redundant render()');
+  assert.strictEqual(gppOpenCalls, 1, 'gp:Client opens Goal Planner Clients drawer');
+  assert.strictEqual(gppOverlay.hidden, false, '#gpp-drawer-overlay becomes visible');
+  assert.strictEqual(fhpClosedCalls, 1, 'Opening gp:Client closes any stale #fhp-drawer-overlay');
+  assert.strictEqual(fhpOverlay.hidden, true);
+  assert.strictEqual(h2.win.VRMobileDrawer.getRoute().id, 'gp:Client');
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Client',
+    'Desktop sidebar highlights Client while overlay is open');
+  assert.ok(h2.doc.getElementById('vr-side-bc').textContent.includes('Client'),
+    'Desktop breadcrumb reflects Goal Planner › Client');
+
+  // Closing overlay via setGpClientActive(false) / gppCloseDrawer returns active highlight & breadcrumb to Dashboard without render()
+  h2.win.gppCloseDrawer(true);
+  assert.strictEqual(h2.calls.rendered.length, rendersBeforeClient, 'Closing Clients overlay does not trigger extra render()');
+  assert.strictEqual(h2.win.VRMobileDrawer.getRoute().id, 'gp:Dashboard');
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard',
+    'Closing Clients overlay resets activeGpClientNav back to Dashboard');
+  assert.ok(h2.doc.getElementById('vr-side-bc').textContent.includes('Dashboard'),
+    'Breadcrumb returns to Goal Planner › Dashboard');
+
+  // Reopen via gp:Client, then navigate via left menu to Holdings -> overlay closes immediately
+  fhpOverlay.hidden = false;
+  side.querySelector('[data-side-nav="gp:Client"]').click();
+  assert.strictEqual(gppOverlay.hidden, false);
+  const closedBeforeNav = gppClosedCalls;
+  const fhpClosedBeforeNav = fhpClosedCalls;
+  side.querySelector('[data-side-nav="gp:Holdings"]').click();
+  assert.strictEqual(gppOverlay.hidden, true, 'Navigating via left menu closes #gpp-drawer-overlay immediately');
+  assert.strictEqual(fhpOverlay.hidden, true, 'Navigating via left menu closes #fhp-drawer-overlay immediately');
+  assert.ok(gppClosedCalls > closedBeforeNav && fhpClosedCalls > fhpClosedBeforeNav,
+    'Left-menu navigation invokes gppCloseDrawer and fhpCloseDrawer');
+  assert.strictEqual(h2.ctx.UI.tab, 'Holdings');
+  h2.win.VRNavSidebar.refresh();
+  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Holdings');
+
+  // 5. Real VM execution of goal-planner-clients.js + mobile-drawer.js + nav-sidebar.js
+  const h3 = makeHarness();
+  h3.win.innerWidth = 1280;
+  let calcCalls3 = 0;
+  h3.ctx.GPP_KEYS = ['members', 'start', 'end', 'ret', 'retP', 'hor', 'goal', 'link', 'grat', 'assets', 'policies'];
+  h3.ctx.ROLES = ['Self', 'Spouse', 'Child', 'Parent', 'Other'];
+  h3.ctx.DEF = () => ({ start: 2026, end: 2049, ret: 58, retP: 58, hor: 6, goal: 50000000, members: [{ age: 40 }], assets: [] });
+  h3.ctx.MB = (id, name, role, age) => ({ id, name, role, age });
+  h3.ctx.esc = s => String(s == null ? '' : s);
+  h3.ctx.dg = h3.doc.getElementById('dg');
+  h3.ctx.confirmBox = () => {};
+  h3.win.matchMedia = h3.ctx.matchMedia = () => ({ matches: false });
+  h3.ctx.S = {
+    theme: 'light',
+    start: 2026, end: 2049, ret: 58, retP: 58, hor: 6, goal: 50000000, link: false,
+    grat: { basic: 0, svc: 0, rem: 0, cap: 0 }, policies: [],
+    members: [{ id: 1, name: 'Aarav', role: 'Self', age: 40 }],
+    assets: [{ id: 1, name: 'MF', cat: 'Equity', value: 1000000, add: 0, ret: 0.1, type: 'fund' }]
+  };
+  h3.ctx.S.gpp = {
+    active: 'aarav',
+    profiles: {
+      aarav: { name: 'Aarav', d: JSON.parse(JSON.stringify(h3.ctx.S)), created: 1 },
+      bina: {
+        name: 'Bina',
+        d: {
+          members: [{ id: 1, name: 'Bina', role: 'Self', age: 38 }],
+          start: 2026, end: 2049, ret: 58, retP: 58, hor: 6, goal: 60000000, link: false,
+          grat: { basic: 0, svc: 0, rem: 0, cap: 0 }, policies: [],
+          assets: [{ id: 2, name: 'Index', cat: 'Equity', value: 2000000, add: 0, ret: 0.1, type: 'fund' }]
+        },
+        created: 2
+      }
+    }
+  };
+  h3.ctx.calc = (p) => { calcCalls3++; return { rows: [{ tot: p.assets[0].value, v: p.assets.map(a => a.value) }] }; };
+  h3.ctx.ctx = () => { calcCalls3++; return { r0: { tot: h3.ctx.S.assets[0].value }, rr: { tot: 25000000, year: 2044 }, G: h3.ctx.S.goal, yr: 18, tm: 120 }; };
+  h3.ctx.clearTimeout = () => {};
+  h3.ctx.Object = Object;
+  h3.ctx.parseInt = parseInt;
+  h3.ctx.parseFloat = parseFloat;
+  h3.ctx.isFinite = isFinite;
+  vm.runInContext(gppJs, h3.ctx);
+
+  // Mount #gpp-sel on Dashboard via gppDashClient() cleanly (lazy portal, 0 calcCalls)
+  const dashMount = h3.doc.createElement('div');
+  dashMount.id = 'dsh';
+  dashMount.innerHTML = h3.win.gppDashClient();
+  h3.doc.getElementById('m').appendChild(dashMount);
+  assert.strictEqual(calcCalls3, 0, 'Lazy gppDashClient() triggers zero calc() calls');
+
+  h3.win.VRNavSidebar.refresh();
+  const side3 = h3.doc.getElementById('vr-side');
+  const renders0 = h3.calls.rendered.length;
+
+  // Click Client in desktop sidebar
+  side3.querySelector('[data-side-nav="gp:Client"]').click();
+  const gppOvReal = h3.doc.getElementById('gpp-drawer-overlay');
+  assert.ok(gppOvReal && gppOvReal.hidden === false, 'Real gp:Client opens #gpp-drawer-overlay');
+  assert.strictEqual(h3.calls.rendered.length, renders0, 'Real gp:Client on Dashboard avoids redundant render()');
+  assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Client');
+
+  // Close via × button
+  h3.doc.querySelector('[data-gpp-close]').click();
+  assert.strictEqual(gppOvReal.hidden, true, 'Close button hides #gpp-drawer-overlay');
+  assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard',
+    'Close button resets activeGpClientNav back to Dashboard');
+
+  // Reopen via gp:Client, close via backdrop click
+  side3.querySelector('[data-side-nav="gp:Client"]').click();
+  assert.strictEqual(gppOvReal.hidden, false);
+  gppOvReal.click();
+  assert.strictEqual(gppOvReal.hidden, true, 'Backdrop click hides #gpp-drawer-overlay');
+  assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard');
+
+  // Reopen via gp:Client, close via Escape key
+  side3.querySelector('[data-side-nav="gp:Client"]').click();
+  assert.strictEqual(gppOvReal.hidden, false);
+  h3.dispatchKey('Escape');
+  assert.strictEqual(gppOvReal.hidden, true, 'Escape hides #gpp-drawer-overlay');
+  assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard');
+
+  // Reopen via gp:Client, switch client via switchAndClose
+  side3.querySelector('[data-side-nav="gp:Client"]').click();
+  assert.strictEqual(gppOvReal.hidden, false);
+  h3.doc.querySelector('[data-gpp="switch:bina"]').click();
+  assert.strictEqual(gppOvReal.hidden, true, 'switchAndClose hides #gpp-drawer-overlay');
+  assert.strictEqual(h3.ctx.S.gpp.active, 'bina', 'Client switches to bina');
+  h3.win.VRNavSidebar.refresh();
+  assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard',
+    'switchAndClose resets activeGpClientNav back to Dashboard');
+
+  // Reopen via gp:Client, navigate via left menu to Holdings -> overlay closes immediately
+  side3.querySelector('[data-side-nav="gp:Client"]').click();
+  const gppOvRebuilt = h3.doc.getElementById('gpp-drawer-overlay');
+  assert.strictEqual(gppOvRebuilt.hidden, false);
+  side3.querySelector('[data-side-nav="gp:Holdings"]').click();
+  assert.strictEqual(gppOvRebuilt.hidden, true, 'Navigating to Holdings closes #gpp-drawer-overlay immediately');
+  assert.strictEqual(h3.ctx.UI.tab, 'Holdings');
 });
 
 console.log(`All ${passed} navigation tests passed.`);

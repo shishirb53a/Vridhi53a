@@ -43,6 +43,7 @@
   var activePolPage = "list";
   var activePolRep = "payout";
   var activeSetTab = "plan";
+  var activeGpClientNav = false;
   var hasHistoryEntry = false;
   var ignoringPop = 0;
   var savedScrollY = 0;
@@ -112,6 +113,12 @@
       activeSetTab = window.VRSettings.getTab() || "plan";
     }
 
+    if (tab === "Dashboard" || tab === "Holdings" || tab === "Reports") {
+      var gppOv = document.getElementById("gpp-drawer-overlay");
+      if (activeGpClientNav && (!gppOv || !gppOv.hidden)) {
+        return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
+      }
+    }
     if (tab === "Dashboard") {
       return { id: "gp:Dashboard", group: "goal", title: "Goal Planner \u00B7 Dashboard", crumbs: ["Goal Planner", "Dashboard"] };
     }
@@ -193,6 +200,7 @@
         items: [
           { id: "gp:Dashboard", label: "Dashboard" },
           { id: "gp:Holdings", label: "Holdings" },
+          { id: "gp:Client", label: "Client" },
           { id: "rv:year", label: "Annual projection", subhead: "Reports" },
           { id: "rv:month", label: "Monthly projection" },
           { id: "rv:int", label: "Interest & income" },
@@ -528,12 +536,104 @@
     }
   }
 
+  function closeClientOverlays(keepKind) {
+    if (keepKind !== "gpp") {
+      activeGpClientNav = false;
+      try {
+        if (typeof window.gppCloseDrawer === "function") {
+          window.gppCloseDrawer(false, true);
+        } else {
+          var gppOv = document.getElementById("gpp-drawer-overlay");
+          if (gppOv && !gppOv.hidden) {
+            gppOv.hidden = true;
+            if (gppOv.classList) gppOv.classList.remove("gpp-closing");
+          }
+          var gppSel = document.getElementById("gpp-sel");
+          if (gppSel && gppSel.setAttribute) gppSel.setAttribute("aria-expanded", "false");
+        }
+      } catch (e) {}
+    }
+    if (keepKind !== "fhp") {
+      try {
+        if (typeof window.fhpCloseDrawer === "function") {
+          window.fhpCloseDrawer(false, true);
+        } else {
+          var fhpOv = document.getElementById("fhp-drawer-overlay");
+          if (fhpOv && !fhpOv.hidden) {
+            fhpOv.hidden = true;
+            if (fhpOv.classList) fhpOv.classList.remove("gpp-closing");
+          }
+          document.querySelectorAll("[data-fhp-drawer-trigger]").forEach(function (t) {
+            if (t && t.setAttribute) t.setAttribute("aria-expanded", "false");
+          });
+        }
+      } catch (e) {}
+    }
+  }
+
+  function openGpClientDrawer() {
+    if (typeof window.gppOpenDrawer === "function") {
+      window.gppOpenDrawer();
+      return;
+    }
+    var ov = document.getElementById("gpp-drawer-overlay");
+    if (ov && !ov.hidden) return;
+    var trig = document.getElementById("gpp-sel") || document.querySelector("[data-gpp-drawer-trigger]");
+    if (trig && typeof trig.click === "function") {
+      trig.click();
+      return;
+    }
+    if (ov) {
+      ov.hidden = false;
+      if (ov.classList && ov.classList.remove) ov.classList.remove("gpp-closing");
+      if (trig && trig.setAttribute) trig.setAttribute("aria-expanded", "true");
+    }
+  }
+
+  function setGpClientActive(isOpen) {
+    var next = !!isOpen;
+    if (activeGpClientNav === next) return;
+    activeGpClientNav = next;
+    syncHeaderChrome();
+    if (drawerOpen) renderDrawerBody();
+    if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") {
+      window.VRNavSidebar.refresh();
+    }
+  }
+
   function navigateTo(targetId) {
     var parts = String(targetId || "").split(":");
     var kind = parts[0], val = parts[1];
     closeDrawer(false);
+    if (!(kind === "gp" && val === "Client")) closeClientOverlays();
     try {
       if (kind === "gp") {
+        if (val === "Client") {
+          closeClientOverlays("gpp");
+          var onDash = typeof UI !== "undefined" && UI && UI.tab === "Dashboard";
+          var hasTrig = !!(document.getElementById("gpp-sel") || document.querySelector("[data-gpp-drawer-trigger]"));
+          if (!(onDash && hasTrig)) {
+            var dashBtn = document.querySelector('#m [data-gptab="Dashboard"]');
+            if (dashBtn) {
+              dashBtn.click();
+            } else if (typeof UI !== "undefined" && typeof render === "function") {
+              UI.tab = "Dashboard";
+              render();
+              if (window.scrollTo) window.scrollTo(0, 0);
+            }
+          }
+          activeGpClientNav = true;
+          openGpClientDrawer();
+          syncHeaderChrome();
+          if (drawerOpen) renderDrawerBody();
+          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
+          return;
+        }
+        if (val === "Dashboard" && typeof UI !== "undefined" && UI && UI.tab === "Dashboard" && (document.getElementById("dsh") || document.getElementById("gpp-sel"))) {
+          syncHeaderChrome();
+          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
+          return;
+        }
         if (val === "Holdings" && typeof UI !== "undefined") UI.hv = null;
         var gpBtn = document.querySelector('#m [data-gptab="' + val + '"]');
         if (gpBtn) { gpBtn.click(); return; }
@@ -895,6 +995,7 @@
       return;
     }
     if (tgt.closest("#vr-drawer-signout")) {
+      closeClientOverlays();
       closeDrawer(false);
       var so = document.getElementById("so");
       if (so) so.click();
@@ -1022,7 +1123,8 @@
     getGroups: buildGroups,
     getRoute: currentRoute,
     navigate: navigateTo,
-    showSupport: showSupportModal
+    showSupport: showSupportModal,
+    setGpClientActive: setGpClientActive
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObservers);

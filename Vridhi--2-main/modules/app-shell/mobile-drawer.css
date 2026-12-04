@@ -748,6 +748,27 @@
   html:not(#vrx) body main#m.vr-rmax {
     top: calc(56px + env(safe-area-inset-top, 0px)) !important;
   }
+
+  /* Keep sticky mobile header and #vr-mob-menu-btn reachable above Clients overlay, below #vr-drawer (2000) */
+  html:not(#vrx) body .gpp-overlay,
+  html:not(#vrx) body .gpp-drawer.gpp-drawer-wide {
+    top: calc(56px + env(safe-area-inset-top, 0px));
+    right: 0;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: calc(100% - 56px - env(safe-area-inset-top, 0px));
+    height: calc(100dvh - 56px - env(safe-area-inset-top, 0px));
+    z-index: 85;
+  }
+
+  html:not(#vrx) body .gpp-drawer.gpp-drawer-wide .gpp-drawer-header {
+    padding-top: 14px;
+  }
+
+  html:not(#vrx) body #toast {
+    z-index: 2100;
+  }
 }
 
 /* Mobile Phone Tier (<= 600px: 85-90% viewport drawer width, compact 52px header) */
@@ -780,6 +801,13 @@
 
   html:not(#vrx) body main#m.vr-rmax {
     top: calc(52px + env(safe-area-inset-top, 0px)) !important;
+  }
+
+  html:not(#vrx) body .gpp-overlay,
+  html:not(#vrx) body .gpp-drawer.gpp-drawer-wide {
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    height: calc(100% - 52px - env(safe-area-inset-top, 0px));
+    height: calc(100dvh - 52px - env(safe-area-inset-top, 0px));
   }
 }
 
