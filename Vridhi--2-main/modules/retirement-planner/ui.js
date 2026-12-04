@@ -2887,6 +2887,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function fhpNameDialog(mode, id) {
     const P = fhpEnsure(), cur = mode === "ren" && P.profiles[id] ? P.profiles[id].name : "";
     dg.className = "";
+    dg.__fhOpenId = 0;
     dg.innerHTML = `<h2>${mode === "ren" ? "Rename person" : "Add person"}</h2><form id="fhp-f" novalidate data-mode="${mode}" data-id="${esc(id || "")}"><p class="fh-note">${mode === "ren" ? "Change the name shown in the client list." : "Opens the Create Your Retirement Planner pop-up for this person so you can set up their plan."}</p><label for="fhp-n">Name</label><input id="fhp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="${esc(cur)}"><div class="fh-err" id="fhp-e" role="alert"></div><div class="tb"><button type="button" id="fhp-x">Cancel</button><button type="submit" class="p">${mode === "ren" ? "Save" : "Create"}</button></div></form>`;
     dg.showModal();
     const i = document.getElementById("fhp-n"); if (i) { i.focus(); i.select(); }
@@ -3185,11 +3186,14 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (b) fhOpen(b.dataset.fhOpen);
   });
 
+  let fhOpenSeq = 0;
   function fhOpen(sec) {
     const dg = document.getElementById("dg");
     if (!dg || dg.open) return;
     syncFromState();
     FH.sec = sec === "summary" ? "summary" : sec === "milestones" ? "milestones" : "status";
+    const openId = ++fhOpenSeq;
+    dg.__fhOpenId = openId;
     dg.className = "";
     dg.innerHTML = markup();
     if (dg.classList) dg.classList.add("hf", "fh");
@@ -3204,7 +3208,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     refresh();
     applyView();
     document.documentElement.classList.add("fh-on");
-    dg.addEventListener("close", () => {
+    const onClose = () => {
+      if (dg.open || dg.__fhOpenId !== openId) return;
+      if (dg.removeEventListener) dg.removeEventListener("close", onClose);
       if (dg.classList) dg.classList.remove("fh");
       if (dg.removeAttribute) dg.removeAttribute("aria-labelledby");
       document.documentElement.classList.remove("fh-on");
@@ -3214,7 +3220,8 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
           RPT.tab = FH.smTab; render();
         }
       } catch (e) { /* page refresh is cosmetic */ }
-    }, { once: true });
+    };
+    dg.addEventListener("close", onClose);
     dg.showModal();
     const first = FH.sec === "summary" ? $("s-summary") : FH.sec === "milestones" ? $("s-milestones") : (root.querySelector(".fh-panel:not([hidden]) input:not([type=hidden]), .fh-panel:not([hidden]) select") || $("p-" + FH.step));
     if (first && typeof first.focus === "function") first.focus({ preventScroll: true });

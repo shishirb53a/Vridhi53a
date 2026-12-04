@@ -137,6 +137,10 @@ function makeElement(tagName, ownerDoc) {
     addEventListener(type, cb) {
       (this._listeners[type] = this._listeners[type] || []).push(cb);
     },
+    removeEventListener(type, cb) {
+      if (!this._listeners[type]) return;
+      this._listeners[type] = this._listeners[type].filter(fn => fn !== cb);
+    },
     dispatchEvent(evt) {
       const type = typeof evt === 'string' ? evt : evt.type;
       const e = typeof evt === 'string' ? { type, target: this } : Object.assign({ target: this }, evt);
@@ -320,6 +324,7 @@ function createHarness(initialState, options = {}) {
   doc.documentElement.appendChild(doc.head);
   doc.documentElement.appendChild(doc.body);
 
+  const pendingCloseTasks = [];
   const dg = makeElement('dialog', doc);
   dg.id = 'dg';
   dg.showModal = function () {
@@ -330,9 +335,12 @@ function createHarness(initialState, options = {}) {
     if (!this.open) return;
     this.open = false;
     delete this.attrs.open;
-    const cbs = (this._listeners.close || []).slice();
-    // Respect { once: true } style: fhOpen binds one close listener per open.
-    for (const cb of cbs) cb({ type: 'close', target: this });
+    const fire = () => {
+      const cbs = (this._listeners.close || []).slice();
+      for (const cb of cbs) cb({ type: 'close', target: this });
+    };
+    if (options.asyncDialogClose) pendingCloseTasks.push(fire);
+    else fire();
   };
   const origDgAdd = dg.addEventListener.bind(dg);
   dg.addEventListener = function (type, cb, opts) {
@@ -427,6 +435,9 @@ function createHarness(initialState, options = {}) {
   return {
     ctx, doc, dg, mainEl, fhpEl, storage, toasts,
     get counts() { return { savedCount, renderCount }; },
+    flushDialogCloseTasks() {
+      while (pendingCloseTasks.length) pendingCloseTasks.shift()();
+    },
     simulateCleanFhpReload
   };
 }
@@ -667,4 +678,57 @@ function buildValidPlan(FHE, overrides) {
   assert.strictEqual(env.ctx.S.fhp.profiles.rohan.v, null, 'Rohan starts with null plan');
 })();
 
-console.log('  ok   Add Person -> Create opens Create Your Retirement Planner pop-up without pre-populated dashboard defaults (cancel, reload, finish, existing client, and mobile verified)');
+// ============================================================================
+// Suite 5: Async browser <dialog>.close() regression test (stale close event
+//          from Add Person dialog must NOT strip .fh or fh-on from wizard)
+// ============================================================================
+(function testAsyncDialogCloseDoesNotStripWizardClasses() {
+  const env = createHarness({
+    fh: null,
+    fhp: { active: 'shishir', profiles: { shishir: { name: 'Shishir', v: null, t: 0, rep: 0, created: 1 } } },
+    assets: [],
+    members: [{ id: 1, name: 'Shishir', role: 'Self', age: 48 }],
+    policies: []
+  }, { asyncDialogClose: true });
+
+  env.ctx.RPUI.tab = 'report';
+  env.ctx.RPUI.rv = 'clients';
+  env.ctx.render();
+
+  env.mainEl.querySelector('[data-fhp="add"]').click();
+  assert.strictEqual(env.dg.open, true, 'Add person dialog opens');
+
+  env.dg.querySelector('#fhp-n').value = 'Shishir Test';
+  const form = env.dg.querySelector('#fhp-f');
+  const rendersBeforeSubmit = env.counts.renderCount;
+  form.dispatchEvent({ type: 'submit', target: form });
+
+  // Wizard is now synchronously open while the earlier dg.close() task is still queued.
+  assert.strictEqual(env.dg.open, true, 'Wizard dialog opens immediately after Create');
+  assert.ok(env.dg.classList.contains('hf') && env.dg.classList.contains('fh'), 'Wizard dialog has hf and fh classes before async close flush');
+  assert.ok(env.doc.documentElement.classList.contains('fh-on'), 'Document has fh-on before async close flush');
+
+  const rendersRightAfterSubmit = env.counts.renderCount;
+  assert.ok(rendersRightAfterSubmit >= rendersBeforeSubmit, 'fhpSwitch rendered once during person creation');
+
+  // Flush the queued asynchronous close event from fhpNameDialog's dg.close().
+  env.flushDialogCloseTasks();
+
+  assert.strictEqual(env.dg.open, true, 'Wizard dialog stays open after stale async close task fires');
+  assert.ok(env.dg.classList.contains('hf') && env.dg.classList.contains('fh'), 'Wizard dialog retains hf and fh classes after stale async close task fires');
+  assert.strictEqual(env.dg.getAttribute('aria-labelledby'), 'fh-title', 'Wizard aria-labelledby remains intact after stale async close task');
+  assert.ok(env.doc.documentElement.classList.contains('fh-on'), 'Document retains fh-on after stale async close task');
+  assert.strictEqual(env.counts.renderCount, rendersRightAfterSubmit, 'Stale async close event does NOT trigger an extra background render()');
+
+  // Closing the wizard normally afterwards MUST clean up .fh, aria-labelledby, and fh-on.
+  env.dg.querySelector('#fh-hx').click();
+  assert.strictEqual(env.dg.open, false, 'Wizard dialog closes on X button');
+  env.flushDialogCloseTasks();
+
+  assert.ok(!env.dg.classList.contains('fh'), 'Wizard close cleanup removes .fh when wizard genuinely closes');
+  assert.strictEqual(env.dg.getAttribute('aria-labelledby'), null, 'Wizard close cleanup removes aria-labelledby');
+  assert.ok(!env.doc.documentElement.classList.contains('fh-on'), 'Wizard close cleanup removes html.fh-on');
+  assert.strictEqual(env.counts.renderCount, rendersRightAfterSubmit + 1, 'Wizard close cleanup runs render() once on actual close');
+})();
+
+console.log('  ok   Add Person -> Create opens Create Your Retirement Planner pop-up without pre-populated dashboard defaults (cancel, reload, finish, existing client, mobile, and async close verified)');
