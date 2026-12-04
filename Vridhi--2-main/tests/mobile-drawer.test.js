@@ -390,9 +390,7 @@ function makeHarness() {
     signedOut: 0,
     saved: 0,
     themed: 0,
-    copied: [],
-    startPrepared: 0,
-    gpStartPrepared: 0
+    copied: []
   };
 
   body.querySelector('#so').onclick = () => { calls.signedOut++; };
@@ -414,8 +412,6 @@ function makeHarness() {
     },
     VRMODULES: [{ tab: 'Policies' }, { tab: 'Stress Test' }],
     RPUI: { tab: 'status', rv: 'clients' },
-    fhpStartPrepare: () => { calls.startPrepared++; },
-    gppStartPrepare: () => { calls.gpStartPrepared++; },
     VRPolicyUI: {
       _state: { page: 'list', rep: 'payout' },
       open: (p, rep) => {
@@ -1077,171 +1073,6 @@ test('Settings sub-pages remove top/category tab bars while keeping sidebar and 
   assert.strictEqual(h.ctx.UI.tab, 'Users');
   h.win.VRNavSidebar.refresh();
   assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'set:Users');
-});
-
-test('Retirement Planner keeps Start Your Retirement Plan as a permanent single left-menu entry across desktop sidebar, mobile drawer, and RBAC', () => {
-  const h = makeHarness();
-  const retireGroup = h.win.VRMobileDrawer.getGroups().find(g => g.id === 'retire');
-  assert.ok(retireGroup, 'Retirement Planner group exists');
-  const startItems = retireGroup.items.filter(it => it.id === 'rp:start');
-  assert.strictEqual(startItems.length, 1, 'Exactly one rp:start entry exists (no duplicates)');
-  assert.strictEqual(startItems[0].label, 'Start Your Retirement Plan');
-  assert.strictEqual(retireGroup.items[0].id, 'rp:start', 'Start Your Retirement Plan is the primary entry in Retirement Planner group');
-
-  h.win.innerWidth = 1280;
-  h.win.VRNavSidebar.refresh();
-  const side = h.doc.getElementById('vr-side');
-  side.querySelector('[data-side-acc="retire"]').click();
-  const sideStart = side.querySelector('[data-side-nav="rp:start"]');
-  assert.ok(sideStart, 'Desktop sidebar renders Start Your Retirement Plan item');
-  sideStart.click();
-
-  assert.strictEqual(h.ctx.UI.tab, 'Retirement planner');
-  assert.strictEqual(h.win.RPUI.tab, 'start');
-  assert.ok(h.calls.startPrepared >= 1, 'Navigating to rp:start invokes fhpStartPrepare()');
-  h.win.VRNavSidebar.refresh();
-  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'rp:start');
-  assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes('Retirement Planner') &&
-    h.doc.getElementById('vr-side-bc').textContent.includes('Start Your Retirement Plan'),
-    'Desktop breadcrumb reflects Start Your Retirement Plan');
-
-  h.ctx.UI.tab = 'Dashboard';
-  h.win.RPUI.tab = 'status';
-  h.win.VRMobileDrawer.open();
-  const mobStart = h.doc.querySelector('#vr-drawer [data-vr-nav="rp:start"]');
-  assert.ok(mobStart, 'Mobile drawer renders Start Your Retirement Plan item');
-  mobStart.click();
-  assert.strictEqual(h.win.RPUI.tab, 'start');
-  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'rp:start');
-  assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile drawer closes on selecting rp:start');
-});
-
-test('Goal Planner keeps Start Your Goal Plan as a permanent single left-menu entry across desktop sidebar, mobile drawer, and RBAC', () => {
-  const h = makeHarness();
-  const goalGroup = h.win.VRMobileDrawer.getGroups().find(g => g.id === 'goal');
-  assert.ok(goalGroup, 'Goal Planner group exists');
-  const startItems = goalGroup.items.filter(it => it.id === 'gp:start');
-  assert.strictEqual(startItems.length, 1, 'Exactly one gp:start entry exists (no duplicates)');
-  assert.strictEqual(startItems[0].label, 'Start Your Goal Plan');
-  assert.strictEqual(goalGroup.items[0].id, 'gp:start', 'Start Your Goal Plan is the primary entry in Goal Planner group');
-
-  h.win.innerWidth = 1280;
-  h.win.VRNavSidebar.refresh();
-  const side = h.doc.getElementById('vr-side');
-  side.querySelector('[data-side-acc="goal"]').click();
-  const sideStart = side.querySelector('[data-side-nav="gp:start"]');
-  assert.ok(sideStart, 'Desktop sidebar renders Start Your Goal Plan item');
-  sideStart.click();
-
-  assert.strictEqual(h.ctx.UI.tab, 'GoalStart');
-  assert.ok(h.calls.gpStartPrepared >= 1, 'Navigating to gp:start invokes gppStartPrepare()');
-  h.win.VRNavSidebar.refresh();
-  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:start');
-  assert.ok(h.doc.getElementById('vr-side-bc').textContent.includes('Goal Planner') &&
-    h.doc.getElementById('vr-side-bc').textContent.includes('Start Your Goal Plan'),
-    'Desktop breadcrumb reflects Start Your Goal Plan');
-
-  h.ctx.UI.tab = 'Dashboard';
-  h.win.VRMobileDrawer.open();
-  const mobStart = h.doc.querySelector('#vr-drawer [data-vr-nav="gp:start"]');
-  assert.ok(mobStart, 'Mobile drawer renders Start Your Goal Plan item');
-  mobStart.click();
-  assert.strictEqual(h.ctx.UI.tab, 'GoalStart');
-  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'gp:start');
-  assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile drawer closes on selecting gp:start');
-
-  // Verify RBAC removes Goal Planner group cleanly when denied
-  h.perms.sections['Goal Planner'] = false;
-  assert.ok(!h.win.VRMobileDrawer.getGroups().some(g => g.id === 'goal'), 'Goal Planner group hidden when access is denied');
-});
-
-test('Goal Planner Client overlay stays scoped beside desktop sidebar and below mobile header without redundant renders', () => {
-  const compareCss = fs.readFileSync(path.join(ROOT, 'modules', 'goal-planner-clients', 'client-compare.css'), 'utf8');
-
-  // 1. Desktop CSS scopes .gpp-overlay & .gpp-drawer.gpp-drawer-wide to right of 256px sidebar and below #vr-side (z-index: 95)
-  assert.ok(
-    sideCss.includes('html.vr-side-on:not(#vrx) body .gpp-overlay {\n    left: 256px !important;\n    width: calc(100% - 256px) !important;\n    z-index: 90 !important;\n  }') &&
-    sideCss.includes('html.vr-side-on:not(#vrx) body .gpp-drawer.gpp-drawer-wide {\n    left: 256px !important;\n    width: calc(100% - 256px) !important;\n  }'),
-    'Desktop >=961px CSS offsets .gpp-overlay and .gpp-drawer-wide past 256px sidebar and layers below #vr-side'
-  );
-
-  // 2. Mobile CSS clears sticky header.hd (56px / 52px) so #vr-mob-menu-btn remains visible and clickable
-  assert.ok(
-    css.includes('html:not(#vrx) body:not(:has(#lg.on)) .gpp-overlay {\n    top: calc(56px + env(safe-area-inset-top, 0px)) !important;\n    height: calc(100dvh - 56px - env(safe-area-inset-top, 0px)) !important;\n    z-index: 85 !important;\n  }') &&
-    css.includes('top: calc(52px + env(safe-area-inset-top, 0px)) !important;'),
-    'Mobile CSS clears sticky header.hd and layers .gpp-overlay below header.hd (90) and #vr-drawer (2000)'
-  );
-  assert.ok(compareCss.includes('html body:has(.gpp-overlay:not([hidden])) #toast{z-index:1100}'),
-    'Toasts layer above visible .gpp-overlay');
-
-  // 3. Behavioral test: opening gp:Client, re-clicking gp:Client, closing via X, and navigating via left menu
-  const h = makeHarness();
-  h.win.innerWidth = 1280;
-  h.win.VRNavSidebar.refresh();
-  const side = h.doc.getElementById('vr-side');
-
-  const overlay = h.doc.createElement('div');
-  overlay.id = 'gpp-drawer-overlay';
-  overlay.hidden = true;
-  h.doc.body.appendChild(overlay);
-
-  const gppTrigger = h.doc.createElement('button');
-  gppTrigger.id = 'gpp-sel';
-  let triggerClicks = 0;
-  gppTrigger.onclick = () => { triggerClicks++; overlay.hidden = !overlay.hidden; };
-  h.doc.body.appendChild(gppTrigger);
-
-  let gppCloseCalls = 0;
-  let fhpCloseCalls = 0;
-  h.win.gppCloseDrawer = () => { gppCloseCalls++; overlay.hidden = true; };
-  h.win.fhpCloseDrawer = () => { fhpCloseCalls++; };
-
-  const rendersBefore = h.calls.rendered.length;
-  side.querySelector('[data-side-nav="gp:Client"]').click();
-  assert.strictEqual(h.calls.rendered.length, rendersBefore, 'Opening gp:Client when already on Dashboard with #gpp-sel skips redundant render()');
-  assert.strictEqual(triggerClicks, 1, 'Clicking gp:Client opens Clients overlay');
-  assert.strictEqual(overlay.hidden, false, 'Clients overlay is visible');
-  assert.strictEqual(side.hidden, false, 'Desktop left sidebar remains visible while Clients overlay is open');
-  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Client');
-
-  // Re-clicking active Client item must not toggle the overlay closed
-  side.querySelector('[data-side-nav="gp:Client"]').click();
-  assert.strictEqual(triggerClicks, 1, 'Re-clicking gp:Client while already open does not toggle overlay closed');
-  assert.strictEqual(overlay.hidden, false);
-
-  // Closing overlay via X/backdrop/Escape resets activeGpClientNav back to Dashboard
-  overlay.hidden = true;
-  h.win.VRMobileDrawer.onClientDrawerClose();
-  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'gp:Dashboard', 'Closing Clients overlay returns route to gp:Dashboard');
-  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard');
-
-  // Open gp:Client again, then navigate to gp:Dashboard from left sidebar -> closes overlay with zero redundant render
-  side.querySelector('[data-side-nav="gp:Client"]').click();
-  assert.strictEqual(overlay.hidden, false);
-  const rendersBeforeDash = h.calls.rendered.length;
-  side.querySelector('[data-side-nav="gp:Dashboard"]').click();
-  assert.strictEqual(gppCloseCalls, 1, 'Navigating from gp:Client to gp:Dashboard closes Clients overlay');
-  assert.strictEqual(overlay.hidden, true);
-  assert.strictEqual(h.calls.rendered.length, rendersBeforeDash, 'Returning from gp:Client to gp:Dashboard avoids redundant render()');
-  assert.strictEqual(side.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard');
-
-  // Open gp:Client again, then navigate to gp:Holdings -> closes overlay and opens Holdings
-  side.querySelector('[data-side-nav="gp:Client"]').click();
-  assert.strictEqual(overlay.hidden, false);
-  side.querySelector('[data-side-nav="gp:Holdings"]').click();
-  assert.strictEqual(gppCloseCalls, 2, 'Navigating from gp:Client to another module closes Clients overlay');
-  assert.strictEqual(overlay.hidden, true);
-  assert.strictEqual(h.ctx.UI.tab, 'Holdings');
-  assert.ok(fhpCloseCalls >= 1, 'Navigating also guards Retirement Planner drawer close');
-
-  // Mobile drawer -> gp:Client
-  h.win.innerWidth = 375;
-  h.ctx.UI.tab = 'Dashboard';
-  h.win.VRMobileDrawer.open();
-  h.doc.querySelector('#vr-drawer [data-vr-nav="gp:Client"]').click();
-  assert.strictEqual(overlay.hidden, false, 'Mobile drawer gp:Client opens Clients overlay');
-  assert.ok(!h.doc.documentElement.classList.contains('vr-drawer-open'), 'Mobile slide-out drawer closes after selecting gp:Client');
-  assert.strictEqual(h.win.VRMobileDrawer.getRoute().id, 'gp:Client');
 });
 
 console.log(`All ${passed} navigation tests passed.`);

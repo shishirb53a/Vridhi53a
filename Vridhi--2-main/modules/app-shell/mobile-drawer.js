@@ -43,7 +43,6 @@
   var activePolPage = "list";
   var activePolRep = "payout";
   var activeSetTab = "plan";
-  var activeGpClientNav = false;
   var hasHistoryEntry = false;
   var ignoringPop = 0;
   var savedScrollY = 0;
@@ -92,7 +91,6 @@
     var ui = null;
     try { if (typeof UI !== "undefined" && UI) ui = UI; } catch (e) {}
     var tab = ui ? ui.tab : "Dashboard";
-    if (tab !== "Dashboard") activeGpClientNav = false;
     var rv = ui && ui.rv ? ui.rv : "year";
     var rp = window.RPUI || { tab: "status", rv: "clients" };
 
@@ -114,13 +112,6 @@
       activeSetTab = window.VRSettings.getTab() || "plan";
     }
 
-    if (tab === "GoalStart") {
-      activeGpClientNav = false;
-      return { id: "gp:start", group: "goal", title: "Goal Planner \u00B7 Start Your Goal Plan", crumbs: ["Goal Planner", "Start Your Goal Plan"] };
-    }
-    if (tab === "Dashboard" && activeGpClientNav) {
-      return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
-    }
     if (tab === "Dashboard") {
       return { id: "gp:Dashboard", group: "goal", title: "Goal Planner \u00B7 Dashboard", crumbs: ["Goal Planner", "Dashboard"] };
     }
@@ -150,9 +141,6 @@
           return { id: "rp:yy", group: "retire", title: "Retirement Planner \u00B7 Year by year", crumbs: ["Retirement Planner", "Year by year"] };
         }
         return { id: "rp:clients", group: "retire", title: "Retirement Planner \u00B7 Clients", crumbs: ["Retirement Planner", "Clients"] };
-      }
-      if (rp.tab === "start") {
-        return { id: "rp:start", group: "retire", title: "Retirement Planner \u00B7 Start Your Retirement Plan", crumbs: ["Retirement Planner", "Start Your Retirement Plan"] };
       }
       return { id: "rp:status", group: "retire", title: "Retirement Planner \u00B7 Planner", crumbs: ["Retirement Planner", "Planner"] };
     }
@@ -203,10 +191,8 @@
         label: "Goal Planner",
         icon: ICONS.dashboard,
         items: [
-          { id: "gp:start", label: "Start Your Goal Plan" },
           { id: "gp:Dashboard", label: "Dashboard" },
           { id: "gp:Holdings", label: "Holdings" },
-          { id: "gp:Client", label: "Client" },
           { id: "rv:year", label: "Annual projection", subhead: "Reports" },
           { id: "rv:month", label: "Monthly projection" },
           { id: "rv:int", label: "Interest & income" },
@@ -223,7 +209,6 @@
         label: "Retirement Planner",
         icon: ICONS.retire,
         items: [
-          { id: "rp:start", label: "Start Your Retirement Plan" },
           { id: "rp:status", label: "Planner" },
           { id: "rp:clients", label: "Clients" },
           { id: "rp:yy", label: "Year by year" }
@@ -546,49 +531,9 @@
   function navigateTo(targetId) {
     var parts = String(targetId || "").split(":");
     var kind = parts[0], val = parts[1];
-    var isGpClient = (kind === "gp" && val === "Client");
-    var wasGpClientNav = activeGpClientNav;
     closeDrawer(false);
-    if (!isGpClient) {
-      activeGpClientNav = false;
-      if (typeof window.gppCloseDrawer === "function") window.gppCloseDrawer(false, true);
-      if (typeof window.fhpCloseDrawer === "function") window.fhpCloseDrawer(false, true);
-    }
     try {
       if (kind === "gp") {
-        if (val === "start") {
-          activeGpClientNav = false;
-          if (typeof window.gppStartPrepare === "function") window.gppStartPrepare();
-          if (typeof UI !== "undefined" && typeof render === "function") {
-            UI.tab = "GoalStart";
-            render();
-            if (window.scrollTo) window.scrollTo(0, 0);
-            return;
-          }
-        }
-        if (val === "Client") {
-          activeGpClientNav = true;
-          if (typeof window.fhpCloseDrawer === "function") window.fhpCloseDrawer(false, true);
-          var clientTrigger = document.getElementById("gpp-sel");
-          if (typeof UI !== "undefined" && (UI.tab !== "Dashboard" || !clientTrigger) && typeof render === "function") {
-            UI.tab = "Dashboard";
-            render();
-            clientTrigger = document.getElementById("gpp-sel");
-          }
-          var clientOverlay = document.getElementById("gpp-drawer-overlay");
-          if (clientTrigger && (!clientOverlay || clientOverlay.hidden)) clientTrigger.click();
-          syncHeaderChrome();
-          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
-          if (window.scrollTo) window.scrollTo(0, 0);
-          return;
-        }
-        activeGpClientNav = false;
-        if (val === "Dashboard" && wasGpClientNav && typeof UI !== "undefined" && UI.tab === "Dashboard") {
-          syncHeaderChrome();
-          if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
-          if (window.scrollTo) window.scrollTo(0, 0);
-          return;
-        }
         if (val === "Holdings" && typeof UI !== "undefined") UI.hv = null;
         var gpBtn = document.querySelector('#m [data-gptab="' + val + '"]');
         if (gpBtn) { gpBtn.click(); return; }
@@ -616,10 +561,7 @@
       }
       if (kind === "rp") {
         if (window.RPUI) {
-          if (val === "start") {
-            window.RPUI.tab = "start";
-            if (typeof window.fhpStartPrepare === "function") window.fhpStartPrepare();
-          } else if (val === "status") {
+          if (val === "status") {
             window.RPUI.tab = "status";
           } else {
             window.RPUI.tab = "report";
@@ -1080,13 +1022,7 @@
     getGroups: buildGroups,
     getRoute: currentRoute,
     navigate: navigateTo,
-    showSupport: showSupportModal,
-    onClientDrawerClose: function () {
-      if (!activeGpClientNav) return;
-      activeGpClientNav = false;
-      syncHeaderChrome();
-      if (window.VRNavSidebar && typeof window.VRNavSidebar.refresh === "function") window.VRNavSidebar.refresh();
-    }
+    showSupport: showSupportModal
   };
 
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", initObservers);
