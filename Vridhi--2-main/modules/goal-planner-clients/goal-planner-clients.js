@@ -114,10 +114,10 @@ function tableHTML(rows,best){
       +'<td data-label="'+esc(translate('Status'))+'">'+st+'</td>'
       +'<td class="num" data-label="'+esc(translate('Current Corpus'))+'">'+esc(money(r.today))+'</td>'
       +'<td class="num" data-label="'+esc(translate('Target Corpus'))+'">'+esc(money(r.goal))+'</td>'
-      +'<td class="gpp-c-prog" data-label="'+esc(translate('Progress'))+' (%)"><div class="gpp-prog-wrap"><span class="gpp-pct">'+esc(pc1(r.pct))+'</span>'+bar(r.pct,r.ok)+'</div></td>'
+      +'<td class="gpp-c-prog" data-label="'+esc(translate('Progress'))+' (%)"><div class="gpp-prog-wrap"><span class="gpp-pct'+(r.ok?' is-ok':'')+'">'+esc(pc1(r.pct))+'</span>'+bar(r.pct,r.ok)+'</div></td>'
       +'<td class="gpp-c-act" data-label="">'+actionsHTML(p)+'</td></tr>'
       +(open?'<tr class="gpp-detail-row" data-gpp-card-detail="'+esc(p.id)+'"><td colspan="7">'+detailHTML(r)+'</td></tr>':'')}).join('');
-  return'<div class="gpp-table-wrap"><table class="gpp-table" data-gpp-table><caption class="gpp-sr">'+esc(translate('Clients and plans'))+'</caption><thead><tr><th class="gpp-c-sel" scope="col"><span class="gpp-sr">'+esc(translate('Select'))+'</span></th><th scope="col">'+esc(translate('Plan Name'))+'</th><th scope="col">'+esc(translate('Status'))+'</th><th scope="col" class="num">'+esc(translate('Current Corpus'))+'</th><th scope="col" class="num">'+esc(translate('Target Corpus'))+'</th><th scope="col">'+esc(translate('Progress'))+' (%)</th><th scope="col">'+esc(translate('Actions'))+'</th></tr></thead><tbody>'+body+'</tbody></table></div>'}
+  return'<div class="gpp-table-wrap"><table class="gpp-table" data-gpp-table><caption class="gpp-sr">'+esc(translate('Clients and plans'))+'</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-gpp-sel-all aria-label="'+esc(translate('Select all visible plans'))+'"></th><th scope="col">'+esc(translate('Plan Name'))+'</th><th scope="col">'+esc(translate('Status'))+'</th><th scope="col" class="num">'+esc(translate('Current Corpus'))+'</th><th scope="col" class="num">'+esc(translate('Target Corpus'))+'</th><th scope="col">'+esc(translate('Progress'))+' (%)</th><th scope="col">'+esc(translate('Actions'))+'</th></tr></thead><tbody>'+body+'</tbody></table></div>'}
 /* comparison: [label, value text, numeric for best-of, direction (1 = higher is better, -1 = lower, 0 = no ranking)] */
 function cmpDefs(){return[
   ['Current Corpus',r=>money(r.today),r=>r.today,1],
@@ -145,14 +145,15 @@ function compareHTML(rows){
     +'<div class="gpp-table-wrap"><table class="gpp-cmp-table" data-gpp-cmp-table><thead><tr><th scope="col" class="gpp-cmp-corner">'+esc(translate('Metric'))+'</th>'+head+'</tr></thead><tbody>'+rowsH+'</tbody></table></div>'
     +'</section>'}
 function toolbarHTML(n,total){
-  const ready=n>=MINC,hint=n<MINC?translate('Select 2\u20135 plans to compare'):n>MAXC?'':n+' '+translate('selected');
-  return'<div class="gpp-toolbar"><label class="gpp-search"><span>'+esc(translate('Search clients'))+'</span><input type="search" data-gpp-search aria-label="'+esc(translate('Search clients'))+'" value="'+esc(cmpQuery)+'"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">'+esc(hint)+'</span>'+(n?'<button type="button" class="gpp-act" data-gpp="cmpclear">'+esc(translate('Clear'))+'</button>':'')+'<button type="button" class="gpp-compare-btn" data-gpp="compare"'+(ready?'':' disabled')+'>'+esc(translate('Compare'))+(n?' ('+n+')':'')+'</button></div></div>'}
+  const ready=n>=MINC,hint=n? n+' '+translate('selected'):translate('Select 2\u20135 plans to compare');
+  return'<div class="gpp-toolbar"><label class="gpp-search"><span class="gpp-sr">'+esc(translate('Search clients'))+'</span><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-gpp-search aria-label="'+esc(translate('Search clients'))+'" placeholder="'+esc(translate('Search clients...'))+'" value="'+esc(cmpQuery)+'"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">'+esc(hint)+'</span><button type="button" class="gpp-act" data-gpp="cmpclear"'+(n?'':' hidden')+'>'+esc(translate('Clear'))+'</button><button type="button" class="gpp-compare-btn" data-gpp="compare"'+(ready?'':' disabled')+'><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-gpp-compare-label>'+esc(translate('Compare'))+(n?' ('+n+')':'')+'</span></button></div></div>'}
 window.gppDrawerHTML=function(){
   const L=list(),polSig=currentPolSig(),rows=L.map(p=>rowData(p,polSig)),best=bestId(rows);pruneSel();
   if(!L.length)drawerOpen=true;
   const showCmp=cmpMode&&cmpSel.length>=MINC;if(!showCmp)cmpMode=false;
   const main=showCmp?compareHTML(rows):(L.length?toolbarHTML(cmpSel.length,L.length)+tableHTML(rows,best)+'<p class="gpp-none" data-gpp-none hidden>'+esc(translate('No clients match your search.'))+'</p>':'<p class="gpp-empty">'+esc(translate('Add your first client'))+'</p>');
-  return'<div class="gpp-overlay" id="gpp-drawer-overlay" data-gpp-overlay'+(drawerOpen?'':' hidden')+'><section class="gpp-drawer gpp-drawer-wide" id="gpp-drawer" role="dialog" aria-modal="true" aria-labelledby="gpp-drawer-title" tabindex="-1"><header class="gpp-drawer-header"><h2 id="gpp-drawer-title">'+esc(translate('Clients'))+'</h2><button type="button" class="gpp-close vr-ib vr-ib-close" data-gpp-close title="'+esc(translate('Close'))+'" aria-label="'+esc(translate('Close'))+'"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header><div class="gpp-client-list" data-gpp-client-list>'+main+'</div><footer class="gpp-drawer-footer"><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Add client'))+'</button></footer></section></div>'};
+  const active=L.find(p=>p.active),activeName=active?displayName(active.name):translate('Add your first client');
+  return'<div class="gpp-overlay" id="gpp-drawer-overlay" data-gpp-overlay'+(drawerOpen?'':' hidden')+'><section class="gpp-drawer gpp-drawer-wide" id="gpp-drawer" role="dialog" aria-modal="true" aria-labelledby="gpp-drawer-title" tabindex="-1"><header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><h2 id="gpp-drawer-title">'+esc(translate('Clients'))+'</h2><p>'+esc(translate('Wealth Management & Goal Plans'))+'</p></div></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(activeName)+'"><span class="client-trigger-value">'+esc(activeName)+'</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Start Your Goal Plan'))+'</button></div></header><div class="gpp-client-list" data-gpp-client-list><div class="gpp-main-card">'+main+'</div></div></section></div>'};
 
 function nameDialog(mode,id){const P=ensure(),cur=mode==='ren'&&P.profiles[id]?P.profiles[id].name:'';dg.className='';
   dg.innerHTML='<h2>'+(mode==='ren'?translate('Rename'):translate('Add client'))+'</h2><form id="gpp-f" novalidate data-mode="'+mode+'" data-id="'+esc(id||'')+'"><p class="fh-note">'+(mode==='ren'?translate('Change the name shown in the client list.'):translate('Opens a new plan for this client with no holdings yet.'))+'</p><label for="gpp-n">'+translate('Name')+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="'+esc(cur)+'"><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+translate('Cancel')+'</button><button type="submit" class="p">'+(mode==='ren'?translate('Save'):translate('Create'))+'</button></div></form>';
@@ -179,7 +180,7 @@ document.addEventListener('keydown',e=>{
 });
 function notifyNavState(open){if(typeof window!=='undefined'&&window.VRMobileDrawer&&typeof window.VRMobileDrawer.setGpClientActive==='function')window.VRMobileDrawer.setGpClientActive(!!open)}
 function closeDrawer(returnFocus,immediate){drawerOpen=false;const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;overlay.classList&&overlay.classList.toggle('gpp-closing',!immediate&&!reduced);if(immediate||reduced){overlay.hidden=true}else{clearTimeout(drawerCloseTimer);drawerCloseTimer=setTimeout(()=>{if(!drawerOpen){overlay.hidden=true;overlay.classList&&overlay.classList.remove('gpp-closing')}},180)}}const trigger=document.getElementById('gpp-sel');if(trigger){trigger.setAttribute('aria-expanded','false');if(returnFocus)trigger.focus()}notifyNavState(false)}
-function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;let portal=document.getElementById('gpp-drawer-portal');if(!portal)portal=ensurePortalLazy();else if(portal.__gppLazy)setPortalHTML(portal);applyFilter();const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');notifyNavState(true);const target=document.querySelector('[data-gpp-search]')||document.querySelector('.gpp-close');if(target)target.focus()}
+function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;let portal=document.getElementById('gpp-drawer-portal');if(!portal)portal=ensurePortalLazy();else if(portal.__gppLazy)setPortalHTML(portal);applyFilter();const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');notifyNavState(true);const dialog=document.getElementById('gpp-drawer'),target=document.querySelector('[data-gpp-search]')||(dialog&&dialog.querySelector('[data-gpp="add"]'))||dialog;if(target)target.focus()}
 window.gppOpenDrawer=openDrawer;window.gppCloseDrawer=closeDrawer;
 function switchAndClose(id){
   const P=ensure();
@@ -199,7 +200,6 @@ document.addEventListener('click',e=>{
   if(t.closest){const kb=t.closest('details.gpp-kebab');if(!kb||t.closest('.gpp-menu button'))gppCloseMenus(null)}
   const trigger=t.closest&&t.closest('[data-gpp-drawer-trigger]');if(trigger){if(drawerOpen)closeDrawer(false);else openDrawer();return}
   if(t.matches&&t.matches('[data-gpp-overlay]')){closeDrawer(true);return}
-  if(t.closest&&t.closest('[data-gpp-close]')){closeDrawer(true);return}
   const card=t.closest&&t.closest('[data-gpp-card]');
   if(card&&!(t.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
   if(t.id==='gpp-x'){dg.close();return}
@@ -219,12 +219,34 @@ document.addEventListener('click',e=>{
   else if(act==='del'){if(Object.keys(P.profiles).length<2){toast('Keep at least one person');return}
     confirmBox('Delete \u201c'+displayName(P.profiles[id].name)+'\u201d and their saved holdings? This cannot be undone.',()=>{const x=del(id);if(x)toast('Deleted '+displayName(x.snap.name),()=>restore(x))})}});
 function redrawDrawer(){const portal=document.getElementById('gpp-drawer-portal');if(!portal)return;const list0=portal.querySelector('[data-gpp-client-list]'),top=list0?list0.scrollTop:0;const html=window.gppDrawerHTML();portal.__gppHtml=html;portal.innerHTML=html;const l=portal.querySelector('[data-gpp-client-list]');if(l)l.scrollTop=top;applyFilter()}
-function applyFilter(){const q=cmpQuery.trim().toLowerCase();let shown=0;document.querySelectorAll('[data-gpp-card]').forEach(row=>{const hit=row.dataset.gppCardName.includes(q);row.hidden=!hit;if(hit)shown++;const d=document.querySelector('[data-gpp-card-detail="'+row.dataset.gppCard+'"]');if(d)d.hidden=!hit});const n=document.querySelector('[data-gpp-none]');if(n)n.hidden=shown>0||!q}
+function updateSelectionUI(){
+  const rows=Array.from(document.querySelectorAll('[data-gpp-card]')),visible=rows.filter(row=>!row.hidden),visibleSelected=visible.filter(row=>cmpSel.indexOf(row.dataset.gppCard)>-1).length;
+  document.querySelectorAll('[data-gpp-sel]').forEach(box=>{
+    const selected=cmpSel.indexOf(box.dataset.gppSel)>-1,disabled=!selected&&cmpSel.length>=MAXC;
+    box.checked=selected;box.disabled=disabled;
+    if(disabled)box.setAttribute('title',translate('You can compare up to 5 plans'));else box.removeAttribute('title');
+    const row=box.closest('[data-gpp-card]');if(row)row.classList.toggle('is-selected',selected);
+  });
+  document.querySelectorAll('[data-gpp-sel-all]').forEach(box=>{
+    box.checked=visible.length>0&&visibleSelected===visible.length;
+    box.indeterminate=visibleSelected>0&&visibleSelected<visible.length;
+  });
+  const hint=document.querySelector('.gpp-sel-hint');if(hint)hint.textContent=cmpSel.length?cmpSel.length+' '+translate('selected'):translate('Select 2\u20135 plans to compare');
+  const clear=document.querySelector('[data-gpp="cmpclear"]');if(clear)clear.hidden=cmpSel.length===0;
+  const compare=document.querySelector('[data-gpp="compare"]');if(compare)compare.disabled=cmpSel.length<MINC||cmpSel.length>MAXC;
+  const label=document.querySelector('[data-gpp-compare-label]');if(label)label.textContent=translate('Compare')+(cmpSel.length?' ('+cmpSel.length+')':'');
+}
+function applyFilter(){const q=cmpQuery.trim().toLowerCase();let shown=0;document.querySelectorAll('[data-gpp-card]').forEach(row=>{const hit=row.dataset.gppCardName.includes(q);row.hidden=!hit;if(hit)shown++;const d=document.querySelector('[data-gpp-card-detail="'+row.dataset.gppCard+'"]');if(d)d.hidden=!hit});const n=document.querySelector('[data-gpp-none]');if(n)n.hidden=shown>0||!q;updateSelectionUI()}
 document.addEventListener('change',e=>{
   const t=e.target;if(!t)return;
+  if(t.matches&&t.matches('[data-gpp-sel-all]')){
+    if(t.checked)cmpSel=Array.from(document.querySelectorAll('[data-gpp-card]')).filter(row=>!row.hidden).slice(0,MAXC).map(row=>row.dataset.gppCard);
+    else cmpSel=[];
+    updateSelectionUI();return;
+  }
   const c=t.matches&&t.matches('[data-gpp-sel]')?t:null;if(!c)return;const id=c.dataset.gppSel,at=cmpSel.indexOf(id);
-  if(c.checked){if(at<0){if(cmpSel.length>=MAXC){c.checked=false;toast(translate('You can compare up to 5 plans'));return}cmpSel.push(id)}}else if(at>-1)cmpSel.splice(at,1);
-  redrawDrawer();const again=document.querySelector('[data-gpp-sel="'+id+'"]');if(again)again.focus()});
+  if(c.checked){if(at<0){if(cmpSel.length>=MAXC){c.checked=false;toast(translate('You can compare up to 5 plans'));updateSelectionUI();return}cmpSel.push(id)}}else if(at>-1)cmpSel.splice(at,1);
+  updateSelectionUI();c.focus()});
 document.addEventListener('input',e=>{const t=e.target;if(t&&t.matches&&t.matches('[data-gpp-search]')){cmpQuery=t.value;applyFilter()}});
 /* Row action menu (⋮): the plans table scrolls sideways (overflow-x:auto), which also clips anything that hangs below the last row.
    The open menu is therefore positioned against the viewport (fixed) and flips upward when there is no room below. */

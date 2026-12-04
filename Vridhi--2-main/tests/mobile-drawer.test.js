@@ -105,6 +105,8 @@ function makeHarness() {
       this.attrs = {};
       this.hidden = false;
       this.disabled = false;
+      this.checked = false;
+      this.indeterminate = false;
       this.value = '';
       this._text = '';
       this._innerHTML = '';
@@ -138,6 +140,7 @@ function makeHarness() {
       if (k === 'id') this.id = s;
       if (k === 'class') this.className = s;
       if (k === 'hidden') this.hidden = true;
+      if (k === 'checked') this.checked = true;
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
         this.dataset[camel] = s;
@@ -146,6 +149,7 @@ function makeHarness() {
     removeAttribute(k) {
       delete this.attrs[k];
       if (k === 'hidden') this.hidden = false;
+      if (k === 'checked') this.checked = false;
       if (k.startsWith('data-')) {
         const camel = k.slice(5).replace(/-([a-z])/g, (_, c) => c.toUpperCase());
         delete this.dataset[camel];
@@ -302,6 +306,7 @@ function makeHarness() {
       const k = m[1], v = m[2] !== undefined ? m[2] : (m[3] !== undefined ? m[3] : (m[4] !== undefined ? m[4] : ''));
       if (k === 'disabled') el.disabled = true;
       else if (k === 'hidden') el.hidden = true;
+      else if (k === 'checked') el.checked = true;
       else el.setAttribute(k, v);
     }
   }
@@ -520,7 +525,8 @@ function makeHarness() {
     calls,
     perms,
     dispatchWin: (type) => dispatch(winListeners, { type }),
-    dispatchKey: (key) => dispatch(listeners, { type: 'keydown', key, preventDefault() {}, stopPropagation() {} })
+    dispatchKey: (key) => dispatch(listeners, { type: 'keydown', key, preventDefault() {}, stopPropagation() {} }),
+    dispatchDoc: (type, target) => dispatch(listeners, { type, target, preventDefault() {}, stopPropagation() {} })
   };
 }
 
@@ -1247,6 +1253,19 @@ test('Goal Planner Client (gp:Client) keeps desktop sidebar and mobile menu reac
       }
     }
   };
+  const gppCss = fs.readFileSync(path.join(ROOT, 'modules', 'goal-planner-clients', 'client-compare.css'), 'utf8');
+  assert.ok(gppCss.includes('html body #gpp-drawer .gpp-head') &&
+    gppCss.includes('html body #gpp-drawer .gpp-main-card') &&
+    gppCss.includes('background:var(--card)'),
+    'Goal Planner Clients uses the scoped elevated header and data card');
+  const samplePlan = JSON.parse(JSON.stringify(h3.ctx.S.gpp.profiles.aarav.d));
+  for (let i = 3; i <= 6; i++) {
+    h3.ctx.S.gpp.profiles['client-' + i] = {
+      name: 'Client ' + i,
+      d: JSON.parse(JSON.stringify(samplePlan)),
+      created: i
+    };
+  }
   h3.ctx.calc = (p) => { calcCalls3++; return { rows: [{ tot: p.assets[0].value, v: p.assets.map(a => a.value) }] }; };
   h3.ctx.ctx = () => { calcCalls3++; return { r0: { tot: h3.ctx.S.assets[0].value }, rr: { tot: 25000000, year: 2044 }, G: h3.ctx.S.goal, yr: 18, tm: 120 }; };
   h3.ctx.clearTimeout = () => {};
@@ -1274,11 +1293,54 @@ test('Goal Planner Client (gp:Client) keeps desktop sidebar and mobile menu reac
   assert.strictEqual(h3.calls.rendered.length, renders0, 'Real gp:Client on Dashboard avoids redundant render()');
   assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Client');
 
-  // Close via × button
-  h3.doc.querySelector('[data-gpp-close]').click();
-  assert.strictEqual(gppOvReal.hidden, true, 'Close button hides #gpp-drawer-overlay');
+  // Verify the redesigned header and keep selection updates in-place.
+  const portal3 = h3.doc.getElementById('gpp-drawer-portal');
+  assert.ok(portal3 && portal3.querySelector('#gpp-drawer-title'), 'Clients header card is mounted');
+  assert.ok(portal3.querySelector('.gpp-head-icon') && portal3.querySelector('.gpp-head-right .dz-client'),
+    'Header includes the users icon and active-client selector');
+  assert.ok(portal3.querySelector('[data-gpp="add"]') && portal3.querySelector('[data-gpp-search]'),
+    'Header action and searchable data card are present');
+  assert.strictEqual(portal3.querySelector('#gpp-sel'), null, 'Clients page does not duplicate #gpp-sel');
+  assert.strictEqual(portal3.querySelector('[data-gpp-close]'), null, 'Clients page has no close button');
+  assert.strictEqual(portal3.querySelector('.gpp-drawer-footer'), null, 'Clients page has no bottom footer');
+  assert.strictEqual(h3.doc.activeElement, portal3.querySelector('[data-gpp-search]'),
+    'Opening the Clients page focuses its search field');
+  const portalHtmlBeforeSelect = portal3.innerHTML;
+  const portalDiffBeforeSelect = portal3.__gppHtml;
+  const firstRow = portal3.querySelector('[data-gpp-card="aarav"]');
+  const selectBoxes = portal3.querySelectorAll('[data-gpp-sel]');
+  assert.strictEqual(selectBoxes.length, 6, 'All six test plans have row checkboxes');
+  selectBoxes[0].checked = true;
+  h3.dispatchDoc('change', selectBoxes[0]);
+  assert.strictEqual(portal3.innerHTML, portalHtmlBeforeSelect, 'Row selection does not rebuild portal.innerHTML');
+  assert.strictEqual(portal3.__gppHtml, portalDiffBeforeSelect, 'Row selection preserves the portal HTML diff cache');
+  assert.strictEqual(portal3.querySelector('[data-gpp-card="aarav"]'), firstRow, 'Row selection preserves existing row nodes');
+  assert.ok(firstRow.classList.contains('is-selected'), 'Selected row gets its in-place highlight');
+  assert.ok(portal3.querySelector('[data-gpp-sel-all]').indeterminate, 'Select-all shows indeterminate for a partial selection');
+  assert.strictEqual(portal3.querySelector('[data-gpp="compare"]').disabled, true, 'Compare stays disabled with one plan');
+  selectBoxes[1].checked = true;
+  h3.dispatchDoc('change', selectBoxes[1]);
+  assert.strictEqual(portal3.querySelector('[data-gpp="compare"]').disabled, false, 'Compare enables at two plans');
+  assert.ok(portal3.querySelector('[data-gpp-compare-label]').textContent.includes('2'), 'Compare count updates without rebuilding');
+
+  const selectAll = portal3.querySelector('[data-gpp-sel-all]');
+  selectAll.checked = true;
+  h3.dispatchDoc('change', selectAll);
+  assert.strictEqual(portal3.querySelectorAll('[data-gpp-sel]').filter(box => box.checked).length, 5,
+    'Select-all is capped at five visible plans');
+  assert.strictEqual(selectAll.checked, false, 'Select-all remains partial when more than five plans are visible');
+  assert.strictEqual(selectAll.indeterminate, true, 'Select-all is indeterminate when the five-plan cap leaves rows unselected');
+  selectAll.checked = false;
+  h3.dispatchDoc('change', selectAll);
+  assert.strictEqual(portal3.querySelectorAll('[data-gpp-sel]').filter(box => box.checked).length, 0,
+    'Unchecking select-all clears every plan selection');
+  assert.strictEqual(selectAll.indeterminate, false, 'Clearing all resets select-all state');
+
+  // Close through the always-visible desktop sidebar, not a removed close button.
+  side3.querySelector('[data-side-nav="gp:Dashboard"]').click();
+  assert.strictEqual(gppOvReal.hidden, true, 'Sidebar navigation closes #gpp-drawer-overlay');
   assert.strictEqual(side3.querySelector('.vr-side-item[aria-current="page"]').getAttribute('data-side-nav'), 'gp:Dashboard',
-    'Close button resets activeGpClientNav back to Dashboard');
+    'Sidebar close resets activeGpClientNav back to Dashboard');
 
   // Reopen via gp:Client, close via backdrop click
   side3.querySelector('[data-side-nav="gp:Client"]').click();

@@ -119,16 +119,66 @@ html body :is(.gpp-drawer,.fhp-inline-clients) :is(.gpp-client-select,.fhp-plan-
 html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-compare-btn:not(:disabled){background:var(--ac)!important;color:#fff!important;border-color:var(--ac)!important}
 html body :is(.gpp-drawer,.fhp-inline-clients) .gpp-compare-btn:disabled{background:transparent!important;color:var(--mu)!important}
 
-/* Clients opens as a complete page (not a side drawer) */
-html body .gpp-overlay{display:block;background:var(--bg)}
-html body .gpp-overlay[hidden]{display:none}
-html body .gpp-drawer.gpp-drawer-wide{position:fixed;inset:0;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;height:100%;height:100dvh;min-height:0;max-height:none;overflow:hidden;border:0;border-radius:0;box-shadow:none;animation:none;background:var(--bg)}
-html body .gpp-drawer.gpp-drawer-wide .gpp-drawer-header{padding:calc(16px + env(safe-area-inset-top,0px)) max(16px,calc((100% - 1200px)/2)) 16px;background:var(--card)}
-html body .gpp-drawer.gpp-drawer-wide .gpp-drawer-header h2{font-size:24px}
-html body .gpp-drawer.gpp-drawer-wide .gpp-client-list{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-x:hidden;padding:16px max(16px,calc((100% - 1200px)/2));max-height:none}
-html body .gpp-drawer.gpp-drawer-wide .gpp-drawer-footer{box-sizing:border-box;padding-left:max(16px,calc((100% - 1200px)/2));padding-right:max(16px,calc((100% - 1200px)/2))}
-html body .gpp-drawer.gpp-drawer-wide .gpp-add-client{max-width:320px;margin-left:auto}
-@media (max-width:639px){html body .gpp-drawer.gpp-drawer-wide{height:100%;height:100dvh;max-height:none;border-radius:0}html body .gpp-drawer.gpp-drawer-wide .gpp-client-list{max-height:none}}
+/* Goal Planner Clients page; deliberately scoped away from the Retirement Planner and Reports views. */
+html body #gpp-drawer-overlay{display:block;background:var(--bg)}
+html body #gpp-drawer-overlay[hidden]{display:none}
+html body #gpp-drawer.gpp-drawer-wide{position:fixed;display:flex;flex-direction:column;box-sizing:border-box;width:100%;max-width:none;height:100%;height:100dvh;min-height:0;max-height:none;overflow:hidden;border:0;border-radius:0;box-shadow:none;animation:none;background:var(--bg)}
+html body #gpp-drawer .gpp-head{display:flex;flex:0 0 auto;align-items:center;justify-content:space-between;gap:18px;width:calc(100% - 32px);max-width:1320px;box-sizing:border-box;margin:18px auto 16px;padding:16px 20px;border:1px solid var(--bd);border-radius:14px;background:var(--card);box-shadow:0 8px 26px color-mix(in srgb,var(--tx) 8%,transparent)}
+html body #gpp-drawer .gpp-head-left,html body #gpp-drawer .gpp-head-right{display:flex;align-items:center;gap:14px;min-width:0}
+html body #gpp-drawer .gpp-head-icon{display:grid;place-items:center;flex:none;width:46px;height:46px;border:1px solid color-mix(in srgb,var(--ac) 30%,var(--bd));border-radius:12px;background:color-mix(in srgb,var(--ac) 10%,var(--card));color:var(--ac)}
+html body #gpp-drawer .gpp-head-icon svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+html body #gpp-drawer .gpp-head-copy{min-width:0}
+html body #gpp-drawer .gpp-head-copy h2{margin:0;color:var(--tx);font-size:22px;font-weight:800;line-height:1.2}
+html body #gpp-drawer .gpp-head-copy p{margin:4px 0 0;color:var(--mu);font-size:13px}
+html body #gpp-drawer .gpp-head-right{justify-content:flex-end;gap:12px}
+html body #gpp-drawer .gpp-head-right .dz-client{display:flex;align-items:center;gap:8px;min-width:0;padding:5px 9px;border:1px solid var(--bd);border-radius:999px;background:color-mix(in srgb,var(--bg) 72%,var(--card))}
+html body #gpp-drawer .gpp-head-right .dz-client-l{color:var(--mu);font-size:10px;font-weight:800;letter-spacing:.08em}
+html body #gpp-drawer .gpp-head-right .client-trigger{display:inline-flex;align-items:center;gap:7px;min-width:0;min-height:32px;padding:0 2px;border:0;background:transparent;color:var(--tx);font:inherit;font-size:13px;font-weight:700;cursor:pointer}
+html body #gpp-drawer .gpp-head-right .client-trigger-value{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+html body #gpp-drawer .gpp-head-right .client-chevron{flex:none;width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.7}
+html body #gpp-drawer .gpp-head-right .gpp-add-client{width:auto;min-height:42px;max-width:none;margin:0;padding:0 16px;border:1px solid var(--ac);border-radius:9px;background:var(--ac);color:var(--ac2,#fff);font:inherit;font-size:13px;font-weight:700;white-space:nowrap;box-shadow:0 3px 8px color-mix(in srgb,var(--ac) 20%,transparent)}
+html body #gpp-drawer .gpp-head-right .gpp-add-client:hover{filter:brightness(1.06)}
+html body #gpp-drawer .gpp-head-right .gpp-add-client>span{font-size:18px}
+html body #gpp-drawer .gpp-client-list{flex:1 1 auto;min-height:0;width:100%;box-sizing:border-box;overflow-x:hidden;overflow-y:auto;padding:0 16px 24px;max-height:none}
+html body #gpp-drawer .gpp-main-card{width:100%;max-width:1320px;box-sizing:border-box;margin:0 auto;padding:16px;border:1px solid var(--bd);border-radius:14px;background:var(--card);box-shadow:0 6px 22px color-mix(in srgb,var(--tx) 6%,transparent)}
+html body #gpp-drawer .gpp-toolbar{align-items:center;margin-bottom:14px}
+html body #gpp-drawer .gpp-search{position:relative;display:flex;align-items:center;gap:10px;flex:1 1 280px;max-width:460px;min-height:42px;box-sizing:border-box;padding:0 12px;border:1px solid var(--bd);border-radius:10px;background:color-mix(in srgb,var(--bg) 72%,var(--card));color:var(--mu)}
+html body #gpp-drawer .gpp-search svg{flex:none;width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}
+html body #gpp-drawer .gpp-search input{width:100%;min-width:0;min-height:40px;padding:0;border:0;outline:0;background:transparent;color:var(--tx);font:inherit;font-size:14px}
+html body #gpp-drawer .gpp-search input::placeholder{color:var(--mu);opacity:1}
+html body #gpp-drawer .gpp-search:focus-within{border-color:var(--ac);box-shadow:0 0 0 3px color-mix(in srgb,var(--ac) 14%,transparent)}
+html body #gpp-drawer .gpp-tb-right{align-items:center}
+html body #gpp-drawer .gpp-compare-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:42px;border-radius:9px;color:var(--ac2,#fff)}
+html body #gpp-drawer .gpp-compare-btn svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+html body #gpp-drawer .gpp-compare-btn:disabled{color:var(--mu)}
+html body #gpp-drawer .gpp-table-wrap{border:0;border-radius:0;background:transparent}
+html body #gpp-drawer .gpp-table th{background:color-mix(in srgb,var(--bg) 70%,var(--card))}
+html body #gpp-drawer .gpp-status{min-height:25px;padding:2px 10px}
+html body #gpp-drawer .gpp-status:not(.is-ok):not(.is-bad){background:color-mix(in srgb,var(--mu) 9%,var(--card));color:var(--mu)}
+html body #gpp-drawer .gpp-pct{color:var(--mu)}
+html body #gpp-drawer .gpp-pct.is-ok{color:var(--cmp-ok)}
+html body #gpp-drawer .gpp-progress{height:7px;overflow:hidden;border-radius:99px;background:color-mix(in srgb,var(--mu) 16%,var(--card))}
+html body #gpp-drawer .gpp-progress span{display:block;height:100%;border-radius:inherit;background:var(--ac);transition:width .2s ease}
+html body #gpp-drawer .gpp-progress.is-ok span{background:var(--cmp-ok)}
+html body #gpp-drawer .gpp-row:hover td{background:color-mix(in srgb,var(--ac) 5%,var(--card))}
+html body #gpp-drawer .gpp-row.is-selected td{background:color-mix(in srgb,var(--ac) 10%,var(--card))}
+html body #gpp-drawer .gpp-acts{justify-content:flex-end}
+@media (max-width:900px){
+  html body #gpp-drawer .gpp-head{align-items:flex-start;flex-wrap:wrap;gap:12px;width:calc(100% - 24px);margin:12px auto;padding:14px}
+  html body #gpp-drawer .gpp-head-icon{width:40px;height:40px}
+  html body #gpp-drawer .gpp-head-copy h2{font-size:20px}
+  html body #gpp-drawer .gpp-head-right{width:100%;justify-content:space-between;gap:8px}
+  html body #gpp-drawer .gpp-toolbar .gpp-search{max-width:none;flex-basis:100%}
+  html body #gpp-drawer .gpp-client-list{padding:0 12px 18px}
+  html body #gpp-drawer .gpp-main-card{padding:12px}
+}
+@media (max-width:520px){
+  html body #gpp-drawer .gpp-head-right{align-items:stretch;flex-direction:column}
+  html body #gpp-drawer .gpp-head-right .dz-client{justify-content:space-between}
+  html body #gpp-drawer .gpp-head-right .gpp-add-client{width:100%}
+  html body #gpp-drawer .gpp-client-list{padding:0 8px 14px}
+  html body #gpp-drawer .gpp-main-card{padding:10px}
+}
 
 /* Row action menu: opened menus are fixed-position (set from JS) so the scrolling table wrapper can never clip them */
 html body .gpp-kebab[open]>.gpp-menu{position:fixed;z-index:60;max-width:calc(100vw - 16px)}
