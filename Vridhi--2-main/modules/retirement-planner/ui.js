@@ -2620,7 +2620,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       ["Status", row => row.complete ? (row.gap ? "On track" : "Incomplete") : "Incomplete"]
     ];
     const body = defs.map(def => '<tr><th scope="row">' + esc(def[0]) + '</th>' + selected.map(row => '<td>' + esc(def[1](row)) + (def[0] === "Funded" && row.pct != null ? fhpProgress(row.pct) : '') + '</td>').join("") + '</tr>').join("");
-    return '<div class="fhpc-page fhpc-compare-page"><header class="fhp-head"><div class="fhp-page-title"><span class="fhp-page-icon"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5H4v14h4M16 5h4v14h-4M9 12h6m-3-3 3 3-3 3"></path></svg></span><div class="fhp-page-copy"><h1>Compare plans</h1><p>Retirement Planner › Clients</p></div></div></header>' +
+    return '<div class="fhpc-page fhpc-compare-page"><header class="fhp-head"><div class="fhp-page-title"><span class="fhp-page-icon"><svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 5H4v14h4M16 5h4v14h-4M9 12h6m-3-3 3 3-3 3"></path></svg></span><div class="fhp-page-copy"><h1>Compare plans</h1><p>Retirement Planner › Clients</p></div></div></header>' +
       '<main class="fhpc-main-card"><section class="fhpc-compare" aria-label="Plan comparison"><div class="fhpc-cmp-bar"><button type="button" class="fhpc-act" data-fhpc="back">\u2190 Back to clients</button><h2>' + selected.length + ' plans</h2></div>' +
       '<div class="fhpc-table-wrap"><table class="fhpc-cmp-table"><thead><tr><th scope="col" class="fhpc-cmp-corner">Metric</th>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div></section></main></div>';
   }
