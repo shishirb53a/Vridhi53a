@@ -18,6 +18,8 @@ assert.ok(ui.includes('Corpus Today') && ui.includes('Needed Today') && ui.inclu
 assert.ok(ui.includes('Start Your Retirement Plan'), 'Header exposes the retirement plan start action');
 assert.ok(ui.includes('Retirement Planner › Clients'), 'Header exposes the requested breadcrumb');
 assert.ok(ui.includes('data-fhpc-active-select'), 'Header includes the active client selector');
+assert.ok(ui.includes('const icon = \'<svg width="24" height="24" viewBox="0 0 24 24"'),
+  'Clients profile icon has intrinsic dimensions independent of CSS loading');
 assert.ok(!ui.includes('Clients | Year by Year') && !ui.includes('Clients</button><button'), 'The Clients page has no tab toggle');
 assert.ok(ui.includes('RP.rv = "clients"'), 'The report route remains fixed to the Clients view');
 assert.ok(css.includes('.fhp-head') && css.includes('.fhpc-table') && css.includes('.fhpc-progress'),

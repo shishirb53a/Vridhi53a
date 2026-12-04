@@ -2677,7 +2677,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         '<td class="fhpc-c-act" data-label="">' + actions + '</td></tr>' + detail;
     }).join("");
     const active = list.find(p => p.active) || list[0];
-    const icon = '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
+    const icon = '<svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8Zm13 10v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg>';
     const options = list.map(p => '<option value="' + esc(p.id) + '"' + (p.active ? ' selected' : '') + '>' + esc(p.name) + '</option>').join("");
     const head = '<header class="fhp-head"><div class="fhp-page-title"><span class="fhp-page-icon">' + icon + '</span><div class="fhp-page-copy"><h1>Clients <button type="button" class="fhp-info" title="About retirement plan clients" aria-label="About retirement plan clients">i</button></h1><p>Retirement Planner › Clients</p></div></div>' +
       '<button type="button" class="fhp-start" data-fhp="add"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M12 5v14M5 12h14"></path></svg><span>+ Start Your Retirement Plan</span></button>' +
