@@ -5,6 +5,9 @@
 
 /* Full-viewport maximized container spacing */
 html body main#m.vr-rmax{padding:8px 14px 80px!important}
+html body main#m.vr-rmax .fh-page,
+html body main#m.vr-rmax .fh-page>.card,
+html body main#m.vr-rmax .fh-page>.hz-sec{width:100%;max-width:none!important;margin:0!important;padding:0!important}
 html body main#m.vr-rmax .card,
 html body main#m.vr-rmax .vp-card{padding:12px 14px!important}
 @media (max-width:720px){

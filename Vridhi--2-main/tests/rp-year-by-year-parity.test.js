@@ -44,6 +44,7 @@ assert.ok(/hz-fr/.test(css) && /\.hz-t td>\.rtg/.test(css), 'styles for the filt
 assert.ok(!/#[0-9a-fA-F]{3,8}\b/.test(css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/#0f172a59|#15803d|#b45309|#dc2626/g, '')), 'year-by-year.css uses design tokens for layout surfaces and borders');
 assert.ok(css.includes(':not([data-utcol="custom"])') && appProCss.includes('.hz-wrap'), 'yields to custom Table Colour and styles .hz-wrap in appearance-pro.css');
 assert.ok(css.includes('main#m:not(.vr-rmax)') && maxCss.includes('width:auto!important'), 'frozen columns unfreeze cleanly in maximized 1-page mode');
+assert.ok(maxCss.includes('main#m.vr-rmax .fh-page') && maxCss.includes('max-width:none!important'), 'maximized .fh-page fills full workspace width without left sidebar gap');
 assert.ok(pageCss.includes(':not(.vr-ib):not(.rpi):not(#hzcsv):not(#rp-max):not(#rp-pdf)'), 'mobile page-layout keeps .vr-ib header action icons square');
 assert.ok(fsCss.includes('#m .hz-report-card .hz-ctrl-bar') && fsCss.includes('#fzs'), 'financial-statement.css styles consolidated single-line .hz-ctrl-bar and reveals #fzs');
 assert.ok(maxJs.includes('hzHydratePart'), 'report-maximize.js hydrates missing table/card part on compact maximize/restore');
