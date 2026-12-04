@@ -1955,6 +1955,54 @@ ${status}${ptHTML(v)}${simHTML(v)}${insights}${ms}${alloc}${table}</div>`;
   const hzMoney = (x, zero) => x === 0 && zero ? "—" : x < 0 ? `(${FHE.currency(-x)})` : FHE.currency(x);
   const hzEarn = v => FHE.earningYears(v) > 0;
   const hzKids = v => Number(v.children) === 1 || Number(v.children) === 2 ? Number(v.children) : 0;
+  const hzC = x => { const a = Math.abs(x), n = a >= 1e7 ? (a / 1e7).toFixed(2) + " Cr" : a >= 1e5 ? (a / 1e5).toFixed(2) + " L" : null; return n ? (x < 0 ? "(₹" + n + ")" : "₹" + n) : hzMoney(x); };
+  function hzIsMaximized() {
+    const m = typeof document !== "undefined" && document.getElementById ? document.getElementById("m") : null;
+    return !!(m && m.classList && m.classList.contains("vr-rmax"));
+  }
+  function hzIsDesktopWide() {
+    return typeof window !== "undefined" && typeof window.innerWidth === "number" ? window.innerWidth > 1040 : true;
+  }
+  function hzIsCompactMinimized(isMax) {
+    return !isMax && typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 1040;
+  }
+  function hzStateSig(v) {
+    if (!v || typeof v !== "object") return "";
+    let polSig = "";
+    try {
+      const pols = FHE.policyStreams();
+      polSig = pols && pols.length ? JSON.stringify(pols) : "";
+    } catch (e) { polSig = ""; }
+    const keys = Object.keys(v).sort();
+    let vs = "";
+    for (let i = 0; i < keys.length; i++) vs += keys[i] + "=" + String(v[keys[i]]) + "|";
+    const cy = typeof FHE.currentYear === "function" ? FHE.currentYear() : "";
+    const colOrderSig = window.RCOLS && typeof RCOLS.sig === "function" ? RCOLS.sig() : "";
+    return vs + "#" + polSig + "#" + cy + "#" + colOrderSig;
+  }
+  function hzData(vIn) {
+    const sv = vIn ? { v: vIn } : savedState();
+    if (!sv || FHE.validateAll(sv.v).length) return null;
+    const v = sv.v, sig = hzStateSig(v);
+    const cache = window.__vrHzDataCache;
+    if (cache && cache.sig === sig) return cache;
+    const earn = hzEarn(v), kids = hzKids(v), allCols = hzColumns(kids, earn, v);
+    const allRows = FHE.horizonReport(v).map((r, i) => (r.__i = i, r));
+    const earnSummary = earn ? FHE.earningSummary(v) : null;
+    const rc = {
+      nR: allRows.length,
+      cellSearch: new Map(),
+      fmtCache: new Map(),
+      exactCache: new Map(),
+      whatHtml: new Array(allRows.length),
+      byIdx: allRows,
+      htmlKey: "",
+      htmlVal: ""
+    };
+    const res = { v, sig, earn, kids, allCols, allRows, earnSummary, _repCache: rc };
+    window.__vrHzDataCache = res;
+    return res;
+  }
   /* Column groups hidden on the Year-by-year report. Remembered per user in this browser, so they survive logout and login.
      The "When" group (S.No, Year, Age) always stays. */
   const HZ_PIN = "When";
@@ -1964,7 +2012,7 @@ ${status}${ptHTML(v)}${simHTML(v)}${insights}${ms}${alloc}${table}</div>`;
     if (!Array.isArray(RP.hide)) { try { const a = JSON.parse(localStorage.getItem(hzKey()) || "[]"); RP.hide = Array.isArray(a) ? a.filter(x => typeof x === "string") : []; } catch (e) { RP.hide = []; } }
     return RP.hide;
   };
-  const hzGroupNames = () => { try { const sv = savedState(); if (!sv || FHE.validateAll(sv.v).length) return []; return hzColumns(hzKids(sv.v), hzEarn(sv.v), sv.v).map(g => g.title).filter(t => t !== HZ_PIN); } catch (e) { return []; } };
+  const hzGroupNames = () => { try { const d = hzData(); return d ? d.allCols.map(g => g.title).filter(t => t !== HZ_PIN) : []; } catch (e) { return []; } };
   function hzColsDropdown(v, earn, allCols) {
     const all = (allCols || hzColumns(hzKids(v), earn, v)).filter(g => g.title !== HZ_PIN), hide = hzHide(), open = !!RP.cm;
     const shown = all.filter(g => !hide.includes(g.title)).length;
@@ -1973,85 +2021,178 @@ ${status}${ptHTML(v)}${simHTML(v)}${insights}${ms}${alloc}${table}</div>`;
     const items = all.map(g => `<label class="msd-i"><input type="checkbox" data-hzg="${esc(g.title)}"${hide.includes(g.title) ? "" : " checked"}><span>${esc(g.title)}</span><em>${g.cols.length}</em></label>`).join("");
     return `<div class="msd" data-hzcols><span class="msd-t">Columns</span><button type="button" class="msd-b" data-hzcb aria-haspopup="true" aria-expanded="${open}"><b>${label}</b>${chev}</button><div class="msd-p"${open ? "" : " hidden"} role="group" aria-label="Columns"><div class="msd-a"><button type="button" data-hzca="all">Select all</button><button type="button" data-hzca="none">Clear</button></div><div class="msd-l">${items}</div></div></div>`;
   }
-  window.hzGroupTitles = () => { try { const sv = savedState(); if (!sv || FHE.validateAll(sv.v).length) return null; return hzColumns(hzKids(sv.v), hzEarn(sv.v), sv.v).map(x => x.title); } catch (e) { return null; } };
+  window.hzGroupTitles = () => { try { const d = hzData(); return d ? d.allCols.map(x => x.title) : null; } catch (e) { return null; } };
+  function hzRowSearchStr(rc, c, r) {
+    let arr = rc.cellSearch.get(c.label);
+    if (!arr) { arr = new Array(rc.nR); rc.cellSearch.set(c.label, arr); }
+    let s = arr[r.__i];
+    if (s === undefined) {
+      const x = c.get(r);
+      s = (c.txt ? String(x) : hzMoney(x, c.zero) + " " + Math.round(x)).toLowerCase().replace(/[₹,\s()]/g, "");
+      arr[r.__i] = s;
+    }
+    return s;
+  }
+  function hzGetFmt(rc, c, r) {
+    if (c.txt || c.status) return esc(c.get(r));
+    let arr = rc.fmtCache.get(c.label);
+    if (!arr) { arr = new Array(rc.nR); rc.fmtCache.set(c.label, arr); }
+    let s = arr[r.__i];
+    if (s === undefined) {
+      const val = c.get(r);
+      s = c.zero && val === 0 ? "—" : hzC(val);
+      arr[r.__i] = s;
+    }
+    return s;
+  }
+  function hzGetExact(rc, c, r) {
+    let arr = rc.exactCache.get(c.label);
+    if (!arr) { arr = new Array(rc.nR); rc.exactCache.set(c.label, arr); }
+    let s = arr[r.__i];
+    if (s === undefined) {
+      s = esc(hzMoney(c.get(r), false));
+      arr[r.__i] = s;
+    }
+    return s;
+  }
+  function hzGetWhat(rc, v, idx) {
+    let s = rc.whatHtml[idx];
+    if (s === undefined) {
+      s = hzWhat(v);
+      rc.whatHtml[idx] = s;
+    }
+    return s;
+  }
   function hzView() {
-    const sv = savedState();
-    if (!sv || FHE.validateAll(sv.v).length) return null;
-    const v = sv.v, earn = hzEarn(v), allCols = hzColumns(hzKids(v), earn, v), vis = hzVisible(allCols, hzHide()), flat = [].concat(...vis.map(g => g.cols));
-    const allRows = FHE.horizonReport(v).map((r, i) => (r.__i = i, r));
+    const hd = hzData();
+    if (!hd) return null;
+    const { v, earn, allCols, allRows, earnSummary, _repCache: rc } = hd;
+    const vis = hzVisible(allCols, hzHide()), flat = [].concat(...vis.map(g => g.cols));
     let rows = allRows.slice();
     if (earn && (RP.ph === "Earning" || RP.ph === "Retired")) rows = rows.filter(r => r.phase === RP.ph);
     const q = String(RP.q || "").trim().toLowerCase().replace(/[₹,\s]/g, "");
-    if (q) rows = rows.filter(r => flat.some(c => { if (c.sno) return false; const x = c.get(r); return (c.txt ? String(x) : hzMoney(x, c.zero) + " " + Math.round(x)).toLowerCase().replace(/[₹,\s()]/g, "").includes(q); }));
+    if (q) rows = rows.filter(r => flat.some(c => !c.sno && hzRowSearchStr(rc, c, r).includes(q)));
     const k = Number(RP.k);
     if (k >= 0 && flat[k]) {
       const g = flat[k].get, n = x => (isFinite(Number(x)) && String(x).trim() !== "" ? Number(x) : null);
       rows = rows.slice().sort((a, b) => { const x = g(a), y = g(b), nx = n(x), ny = n(y); return (nx !== null && ny !== null ? nx - ny : String(x).localeCompare(String(y))) * RP.d || a.__i - b.__i; });
     } else if (RP.d < 0) rows = rows.slice().reverse();
-    return { v, flat, rows, allRows, cols: vis, allCols };
+    return { v, hd, flat, rows, allRows, cols: vis, allCols, earnSummary, earn };
   }
-  const hzC = x => { const a = Math.abs(x), n = a >= 1e7 ? (a / 1e7).toFixed(2) + " Cr" : a >= 1e5 ? (a / 1e5).toFixed(2) + " L" : null; return n ? (x < 0 ? "(₹" + n + ")" : "₹" + n) : hzMoney(x); };
-  function hzPhaseBar(v, shown, allRows) {
+  function hzPhaseBar(v, shown, allRows, earnSummary) {
     if (!hzEarn(v)) return "";
-    const all = allRows || [], es = FHE.earningSummary(v), pre = all.filter(r => r.phase === "Earning"), sum = f => pre.reduce((t, r) => t + f(r), 0);
+    const all = allRows || [], es = earnSummary || FHE.earningSummary(v), pre = all.filter(r => r.phase === "Earning"), sum = f => pre.reduce((t, r) => t + f(r), 0);
     const last = pre[pre.length - 1], M = x => hzC(x), c = (l, val) => `<div><small>${l}</small><b>${val}</b></div>`;
-    return `<div class="mu" style="margin:6px 0 2px;font-size:12px">Pre-retirement plan: age ${es.from} to ${es.retire} (${es.years} year${es.years === 1 ? "" : "s"}), then retirement to ${es.until}. Use the phase filter to see one stage.</div>
-<div class="hz-es">${c("Earnings over " + es.years + " yrs", M(sum(r => r.earn)))}${c("Spent over " + es.years + " yrs", M(sum(r => r.spent)))}${c("Paid from corpus", M(sum(r => r.fromCorpus)))}${c("Savings fund interest", M(sum(r => r.interestS)))}${c("Savings fund moved in", M(sum(r => r.merged)))}${c("Corpus at retirement", last ? M(last.end) : "—")}</div>`;
+    return `<div class="hz-es-wrap"><div class="mu hz-es-note">Pre-retirement plan: age ${es.from} to ${es.retire} (${es.years} year${es.years === 1 ? "" : "s"}), then retirement to ${es.until}. Use the phase filter to see one stage.</div>
+<div class="hz-es">${c("Earnings over " + es.years + " yrs", M(sum(r => r.earn)))}${c("Spent over " + es.years + " yrs", M(sum(r => r.spent)))}${c("Paid from corpus", M(sum(r => r.fromCorpus)))}${c("Savings fund interest", M(sum(r => r.interestS)))}${c("Savings fund moved in", M(sum(r => r.merged)))}${c("Corpus at retirement", last ? M(last.end) : "—")}</div></div>`;
   }
-  function hzTable(view) {
+  function hzBuildCardKv(r, w) {
+    const { flat, hd } = w, rc = hd._repCache;
+    const skip = c => c.sno || c.wide || /^(Year|Age)/.test(c.label);
+    const byLabel = t => flat.find(c => c.label.indexOf(t) === 0), cSp = byLabel("Total Expenses"), cIn = byLabel("Total Income"), cEn = byLabel("Closing Corpus"), cSt = flat.find(c => c.status);
+    if (!r) {
+      const rows = w.rows, sum = c => { let t = 0; for (let j = 0; j < rows.length; j++) t += c.get(rows[j]); return t; };
+      return flat.filter(c => c.sum && c !== cSp && c !== cIn).map(c => `<div class="hz-cr"><span>${esc(c.label)}</span><span class="${c.tone ? `hz-${c.tone}` : ""}">${hzC(sum(c))}</span></div>`).join("");
+    }
+    const detailCols = flat.filter(c => !skip(c) && c !== cSp && c !== cIn && c !== cEn && c !== cSt);
+    return detailCols.map(c => {
+      const cv = c.get(r);
+      if (c.zero && cv === 0) return "";
+      const valStr = hzGetFmt(rc, c, r);
+      return `<div class="hz-cr${c.bold ? " hz-b" : ""}"><span>${esc(c.label)}</span><span class="${cv < 0 ? "dz-b" : c.tone ? `hz-${c.tone}` : ""}">${valStr}</span></div>`;
+    }).join("");
+  }
+  function hzTable(view, mode) {
     const w = view || hzView();
     if (!w) return "";
-    const { flat, rows } = w, sel = Number(RP.sel);
-    if (!rows.length) return `<div class="mu" style="padding:14px">No rows match your search.</div>`;
-    const h = flat.map((c, i) => { const on = Number(RP.k) === i; return `<th scope="col"${c.wide ? ' class="hz-w"' : ""} aria-sort="${on ? (RP.d > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-hzk="${i}">${esc(c.label)}${on ? (RP.d > 0 ? " ▲" : " ▼") : ""}</button></th>`; }).join("");
-    const fmtVal = (c, v) => (c.txt || c.status ? esc(v) : c.zero && v === 0 ? "—" : hzC(v));
+    const { flat, rows, cols, hd } = w, rc = hd._repCache, sel = Number(RP.sel);
+    if (!rows.length) return `<div class="em">No years match your search.</div>`;
+    const isMax = hzIsMaximized();
+    const skipRc = mode === "table" ? true : mode === "rc" ? false : (isMax || hzIsDesktopWide());
+    const skipTbl = mode === "rc" ? true : mode === "table" ? false : hzIsCompactMinimized(isMax);
+    const qNorm = String(RP.q || "").trim().toLowerCase().replace(/[₹,\s]/g, "");
+    const colSig = cols.map(g => g.title).join(",") + "#" + flat.length;
+    const cacheKey = [qNorm, RP.ph || "all", RP.k, RP.d, sel, colSig, skipRc ? "1" : "0", skipTbl ? "1" : "0"].join("|");
+    if (!mode && rc.htmlKey === cacheKey && rc.htmlVal) return rc.htmlVal;
     const retBlank = FHE.isBlank(w.v.retire), retNum = retBlank ? NaN : Number(w.v.retire);
     const isRet = r => !r.today && !retBlank && Number(r.age) === retNum ? " ret" : "";   // the year you retire: highlighted yellow
-    const cell = (c, r, retCls) => {
-      const v = c.get(r);
-      const tone = c.tone ? ` hz-${c.tone}` : "";
-      if (c.status) return `<td class="hz-s ${v === "Funded" ? "dz-o" : v === "Runs out" ? "dz-w" : "dz-b"}">${esc(v)}</td>`;
-      if (c.txt) return `<td class="${c.wide ? "hz-w" : "hz-c"}${tone}">${c.wide ? hzWhat(v) : esc(v) + (c.label === "Age at Year-End" && retCls ? '<span class="rtg">Retired</span>' : "")}</td>`;
-      return `<td class="${v < 0 ? "dz-b" : ""}${tone}" title="${esc(hzMoney(v, false))}">${fmtVal(c, v)}</td>`;
-    };
-    const body = rows.map(r => {
-      const retCls = isRet(r), onCls = r.__i === sel ? " sel" : "";
-      return `<tr data-hzr="${r.__i}" tabindex="0" class="${(onCls + retCls).trim()}">${flat.map(c => cell(c, r, retCls)).join("")}</tr>`;
-    }).join("");
     const sumMap = new Map();
     const sum = c => { if (sumMap.has(c)) return sumMap.get(c); let t = 0; for (let j = 0; j < rows.length; j++) t += c.get(rows[j]); sumMap.set(c, t); return t; };
-    const tot = `<tr class="hz-tot">${flat.map((c, i) => { if (i === 0) return '<td class="hz-c"></td>'; if (i === 1) return '<td class="hz-c">Total</td>'; if (!c.sum) return "<td></td>"; const s = sum(c); return `<td class="${c.tone ? `hz-${c.tone}` : ""}" title="${esc(hzMoney(s, false))}">${hzC(s)}</td>`; }).join("")}</tr>`;
-    const skip = c => c.sno || c.wide || /^(Year|Age)/.test(c.label);
-    const [cs, cy, ca] = [flat[0], flat[1], flat[2]], wide = flat.find(c => c.wide);
-    // Phone cards: year, age and status up top, three key amounts, everything else under a tap-to-open "Breakdown".
-    const byLabel = t => flat.find(c => c.label.indexOf(t) === 0), cSp = byLabel("Total Expenses"), cIn = byLabel("Total Income"), cEn = byLabel("Closing Corpus"), cSt = flat.find(c => c.status);
-    const stCls = v => v === "Funded" ? "dz-o" : v === "Runs out" ? "dz-w" : "dz-b";
-    const km = (l, x, neg, tone) => `<div><small>${l}</small><b class="${neg ? "dz-b" : tone ? `hz-${tone}` : ""}">${x}</b></div>`;
-    const detailCols = flat.filter(c => !skip(c) && c !== cSp && c !== cIn && c !== cEn && c !== cSt);
-    const cards = rows.map(r => {
-      const retCls = isRet(r), onCls = r.__i === sel ? " sel" : "";
-      const stVal = cSt ? cSt.get(r) : "", enVal = cEn ? cEn.get(r) : 0;
-      return `<div class="hz-card${onCls}${retCls}" data-hzr="${r.__i}"><div class="hz-chd"><div class="hz-ct">${esc(cy.get(r))} \u00b7 Age ${esc(ca.get(r))}${retCls ? ' <span class="rtg">Retired</span>' : ""}</div>${cSt ? `<span class="hz-chip ${stCls(stVal)}">${esc(stVal)}</span>` : ""}</div>${wide ? `<div class="hz-cn">${hzWhat(wide.get(r))}</div>` : ""}
-<div class="hz-km">${cSp ? km("Expenses", hzC(cSp.get(r)), false, "expense") : ""}${cIn ? km("Income", hzC(cIn.get(r)), false, "income") : ""}${cEn ? km("Closing Corpus", hzC(enVal), enVal < 0) : ""}</div>
-<details class="hz-dt"><summary>Breakdown</summary>${detailCols.map(c => { const cv = c.get(r); return c.zero && cv === 0 ? "" : `<div class="hz-cr${c.bold ? " hz-b" : ""}"><span>${esc(c.label)}</span><span class="${cv < 0 ? "dz-b" : c.tone ? `hz-${c.tone}` : ""}">${fmtVal(c, cv)}</span></div>`; }).join("")}</details></div>`;
-    }).join("")
-      + `<div class="hz-card hz-ctot"><div class="hz-chd"><div class="hz-ct">Total</div></div><div class="hz-km">${cSp ? km("Expenses", hzC(sum(cSp)), false, "expense") : ""}${cIn ? km("Income", hzC(sum(cIn)), false, "income") : ""}</div><details class="hz-dt"><summary>Breakdown</summary>${flat.filter(c => c.sum && c !== cSp && c !== cIn).map(c => `<div class="hz-cr"><span>${esc(c.label)}</span><span class="${c.tone ? `hz-${c.tone}` : ""}">${hzC(sum(c))}</span></div>`).join("")}</details></div>`;
-    return `<div class="hz-wrap"><table class="rt hz-t"><thead><tr>${h}</tr></thead><tbody>${body}</tbody><tfoot>${tot}</tfoot></table></div><div class="hz-cards">${cards}</div>`;
+    let outTbl = "";
+    if (!skipTbl) {
+      const h = flat.map((c, i) => {
+        const on = Number(RP.k) === i;
+        const thCls = c.wide ? ' class="hz-w"' : (c.txt || c.status ? ' class="hz-tc"' : ' class="rt-num"');
+        return `<th scope="col"${thCls} aria-sort="${on ? (RP.d > 0 ? "ascending" : "descending") : "none"}"><button type="button" data-hzk="${i}">${esc(c.label)}${on ? (RP.d > 0 ? " ▲" : " ▼") : ""}</button></th>`;
+      }).join("");
+      const cell = (c, r) => {
+        const v = c.get(r);
+        const tone = c.tone ? ` hz-${c.tone}` : "";
+        if (c.status) return `<td class="hz-s ${v === "Funded" ? "dz-o" : v === "Runs out" ? "dz-w" : "dz-b"}">${esc(v)}</td>`;
+        if (c.txt) return `<td class="${c.wide ? "hz-w" : "hz-c"}${tone}">${c.wide ? hzGetWhat(rc, v, r.__i) : esc(v) + (c.label === "Age at Year-End" && isRet(r) ? '<span class="rtg">Retired</span>' : "")}</td>`;
+        const formatted = hzGetFmt(rc, c, r);
+        return `<td class="${v < 0 ? "dz-b" : ""}${tone}" title="${hzGetExact(rc, c, r)}">${c.bold ? `<b>${formatted}</b>` : formatted}</td>`;
+      };
+      const bodyParts = new Array(rows.length);
+      for (let ri = 0; ri < rows.length; ri++) {
+        const r = rows[ri], retCls = isRet(r), isSel = r.__i === sel, onCls = isSel ? " sel" : "";
+        let tds = "";
+        for (let ci = 0; ci < flat.length; ci++) tds += cell(flat[ci], r);
+        bodyParts[ri] = `<tr data-hzr="${r.__i}" tabindex="0" aria-selected="${isSel}" class="${(onCls + retCls).trim()}">${tds}</tr>`;
+      }
+      const tot = `<tr class="hz-tot">${flat.map((c, i) => {
+        if (i === 0) return '<td class="hz-c"></td>';
+        if (i === 1) return '<td class="hz-c">Total</td>';
+        if (!c.sum) return "<td></td>";
+        const s = sum(c), sFmt = hzC(s);
+        return `<td class="${c.tone ? `hz-${c.tone}` : ""}" title="${esc(hzMoney(s, false))}">${c.bold ? `<b>${sFmt}</b>` : sFmt}</td>`;
+      }).join("")}</tr>`;
+      outTbl = `<div class="hz-wrap mw" role="region" aria-label="Year-by-year plan" tabindex="0"><table class="rt hz-t"><thead><tr>${h}</tr></thead><tbody>${bodyParts.join("")}</tbody><tfoot>${tot}</tfoot></table></div>`;
+    }
+    let outCards = "";
+    if (!skipRc) {
+      const [cy, ca] = [flat[1], flat[2]], wide = flat.find(c => c.wide);
+      // Phone cards: year, age and status up top, three key amounts, breakdown hydrated lazily on tap.
+      const byLabel = t => flat.find(c => c.label.indexOf(t) === 0), cSp = byLabel("Total Expenses"), cIn = byLabel("Total Income"), cEn = byLabel("Closing Corpus"), cSt = flat.find(c => c.status);
+      const stCls = v => v === "Funded" ? "dz-o" : v === "Runs out" ? "dz-w" : "dz-b";
+      const km = (l, x, neg, tone) => `<div><small>${l}</small><b class="${neg ? "dz-b" : tone ? `hz-${tone}` : ""}">${x}</b></div>`;
+      const cardParts = new Array(rows.length);
+      for (let ri = 0; ri < rows.length; ri++) {
+        const r = rows[ri], retCls = isRet(r), onCls = r.__i === sel ? " sel" : "";
+        const stVal = cSt ? cSt.get(r) : "", enVal = cEn ? cEn.get(r) : 0;
+        cardParts[ri] = `<div class="hz-card${onCls}${retCls}" data-hzr="${r.__i}"><div class="hz-chd"><div class="hz-ct">${esc(cy.get(r))} \u00b7 Age ${esc(ca.get(r))}${retCls ? ' <span class="rtg">Retired</span>' : ""}</div>${cSt ? `<span class="hz-chip ${stCls(stVal)}">${esc(stVal)}</span>` : ""}</div>${wide ? `<div class="hz-cn">${hzGetWhat(rc, wide.get(r), r.__i)}</div>` : ""}
+<div class="hz-km">${cSp ? km("Expenses", hzGetFmt(rc, cSp, r), false, "expense") : ""}${cIn ? km("Income", hzGetFmt(rc, cIn, r), false, "income") : ""}${cEn ? km("Closing Corpus", hzGetFmt(rc, cEn, r), enVal < 0) : ""}</div>
+<details class="hz-dt" data-hz-lazy="${r.__i}"><summary>Breakdown</summary><div class="kv" data-lazy-kv="hz"></div></details></div>`;
+      }
+      const totCard = `<div class="hz-card hz-ctot"><div class="hz-chd"><div class="hz-ct">Total</div></div><div class="hz-km">${cSp ? km("Expenses", hzC(sum(cSp)), false, "expense") : ""}${cIn ? km("Income", hzC(sum(cIn)), false, "income") : ""}</div><details class="hz-dt" data-hz-lazy="tot"><summary>Breakdown</summary><div class="kv" data-lazy-kv="hz"></div></details></div>`;
+      outCards = `<div class="hz-cards">${cardParts.join("")}${totCard}</div>`;
+    }
+    const out = outTbl + outCards;
+    if (!mode) { rc.htmlKey = cacheKey; rc.htmlVal = out; }
+    return out;
   }
+  window.hzHydratePart = function (part) {
+    const el = document.getElementById("hz-rows");
+    if (!el) return;
+    const h = hzTable(null, part);
+    if (!h) return;
+    if (h.indexOf('class="em"') !== -1) { el.innerHTML = h; return; }
+    if (part === "table" && typeof el.insertAdjacentHTML === "function") el.insertAdjacentHTML("afterbegin", h);
+    else if (part === "rc" && typeof el.insertAdjacentHTML === "function") el.insertAdjacentHTML("beforeend", h);
+    else el.innerHTML = hzTable();
+  };
   function hzFilters(v, allCols) {
     const earn = hzEarn(v), ph = [["all", "All years"], ["Earning", "Earning phase only"], ["Retired", "Retirement only"]];
-    const phase = earn ? `<div class="msd"><span class="msd-t">Phase</span><select id="hzp" class="hz-ph" aria-label="Show phase">${ph.map(o => `<option value="${o[0]}"${(RP.ph || "all") === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select></div>` : "";
+    const phase = earn ? `<div class="msd" data-hzmsd="phase"><span class="msd-t">Phase</span><select id="hzp" class="hz-ph" aria-label="Show phase">${ph.map(o => `<option value="${o[0]}"${(RP.ph || "all") === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select></div>` : "";
     return `<div class="msds hz-fr">${phase}${hzColsDropdown(v, earn, allCols)}</div>`;
   }
   window.hzReport = function () {
     const w = hzView();
     if (!w) return "";
     const opt = (val, cur, t) => `<option value="${val}"${String(cur) === String(val) ? " selected" : ""}>${t}</option>`;
-    return `<div class="card"><div class="rph2" data-rpx><div class="rpt"><h2>Year-by-year plan</h2>${window.rptInfo("Click or tap a row to highlight it · click a column heading to sort · Freeze keeps the first columns in view while you scroll · amounts in ₹ Lakh / Crore (hover for the exact amount)", "About this table")}</div>${window.rptCsv ? window.rptCsv("hzcsv") : '<button type="button" id="hzcsv" class="vr-ib vr-ib-csv" title="Copy as CSV" aria-label="Copy as CSV"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>'}</div>
-${hzFilters(w.v, w.allCols)}
-<div class="tb hz-tb"><input id="hzq" type="search" placeholder="Search year, age, amount…" aria-label="Search year by year plan" value="${esc(RP.q || "")}"><select id="hzs" aria-label="Sort by">${opt(-1, RP.k, "Sort: S.No")}${w.flat.map((c, i) => opt(i, RP.k, "Sort: " + esc(c.label))).join("")}</select><select id="fzs" aria-label="Freeze columns">${[["0", "Freeze: none"], ["2", "Freeze: Year"], ["3", "Freeze: Year + Ages"]].map(o => `<option value="${o[0]}"${(document.body.dataset.fz || "2") === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><button type="button" id="hzd" aria-label="Toggle sort direction">${RP.d > 0 ? "▲" : "▼"}</button></div>
-${hzPhaseBar(w.v, w.rows, w.allRows)}
-
+    return `<div class="card hz-report-card"><div class="rph2" data-rpx><div class="rpt"><h2>Year-by-year plan</h2>${window.rptInfo("Click or tap a row to highlight it · click a column heading to sort · Freeze keeps the first columns in view while you scroll · amounts in ₹ Lakh / Crore (hover for the exact amount)", "About this table")}</div>${window.rptCsv ? window.rptCsv("hzcsv") : '<button type="button" id="hzcsv" class="vr-ib vr-ib-csv" title="Copy as CSV" aria-label="Copy as CSV"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>'}</div>
+<div class="hz-ctrl-bar">${hzFilters(w.v, w.allCols)}<div class="tb hz-tb"><input id="hzq" type="search" placeholder="Search year, age, amount…" aria-label="Search year by year plan" value="${esc(RP.q || "")}"><select id="hzs" aria-label="Sort by">${opt(-1, RP.k, "Sort: S.No")}${w.flat.map((c, i) => opt(i, RP.k, "Sort: " + esc(c.label))).join("")}</select><select id="fzs" aria-label="Freeze columns">${[["0", "Freeze: none"], ["2", "Freeze: Year"], ["3", "Freeze: Year + Ages"]].map(o => `<option value="${o[0]}"${(document.body.dataset.fz || "2") === o[0] ? " selected" : ""}>${o[1]}</option>`).join("")}</select><button type="button" id="hzd" aria-label="Toggle sort direction" title="Toggle sort direction">${RP.d > 0 ? "▲" : "▼"}</button></div></div>
+${hzPhaseBar(w.v, w.rows, w.allRows, w.earnSummary)}
 <div id="hz-rows">${hzTable(w)}</div>
 </div>`;
   };
@@ -2059,9 +2200,10 @@ ${hzPhaseBar(w.v, w.rows, w.allRows)}
     const el = document.getElementById("hz-rows"), d = document.getElementById("hzd");
     if (el) el.innerHTML = hzTable();
     if (d) d.textContent = RP.d > 0 ? "▲" : "▼";
-    const so = document.getElementById("hzs"), fz = document.getElementById("hzz");
+    const so = document.getElementById("hzs"), fzs = document.getElementById("fzs"), hp = document.getElementById("hzp");
     if (so) so.value = String(RP.k);
-    if (fz) fz.value = String(RP.z);
+    if (fzs && document.body && document.body.dataset) fzs.value = String(document.body.dataset.fz || "2");
+    if (hp) hp.value = String(RP.ph || "all");
   }
   document.addEventListener("input", e => { if (e.target && e.target.id === "hzq") { RP.q = e.target.value; hzRefresh(); } });
   document.addEventListener("change", e => {
@@ -2079,11 +2221,45 @@ ${hzPhaseBar(w.v, w.rows, w.allRows)}
     const row = t.closest("#hz-rows [data-hzr]");
     if (row && !t.closest("button,a,input,select,summary,details")) {
       const i = Number(row.dataset.hzr), was = row.classList.contains("sel");
-      document.querySelectorAll("#hz-rows .sel").forEach(x => x.classList.remove("sel"));
+      document.querySelectorAll("#hz-rows .sel").forEach(x => {
+        x.classList.remove("sel");
+        if (x.tagName === "TR") x.setAttribute("aria-selected", "false");
+      });
       RP.sel = was ? -1 : i;
-      if (!was) document.querySelectorAll(`#hz-rows [data-hzr="${i}"]`).forEach(x => x.classList.add("sel"));
+      if (!was) document.querySelectorAll(`#hz-rows [data-hzr="${i}"]`).forEach(x => {
+        x.classList.add("sel");
+        if (x.tagName === "TR") x.setAttribute("aria-selected", "true");
+      });
     }
   });
+  document.addEventListener("toggle", e => {
+    const d = e.target;
+    if (!d || d.tagName !== "DETAILS" || !d.open || !d.classList || !d.classList.contains("hz-dt")) return;
+    const kv = d.querySelector && d.querySelector('.kv[data-lazy-kv="hz"]');
+    if (!kv) return;
+    const w = hzView();
+    if (!w) return;
+    const key = d.dataset && d.dataset.hzLazy;
+    const row = key === "tot" ? null : w.allRows[Number(key)];
+    if (key !== "tot" && !row) return;
+    delete kv.dataset.lazyKv;
+    kv.innerHTML = hzBuildCardKv(row, w);
+  }, true);
+  if (typeof window !== "undefined" && window.addEventListener) {
+    window.addEventListener("resize", () => {
+      const hzRows = typeof document !== "undefined" && document.getElementById ? document.getElementById("hz-rows") : null;
+      if (!hzRows) return;
+      const wide = hzIsDesktopWide(), isMax = hzIsMaximized();
+      let hasTbl = false, hasRc = false;
+      const ch = hzRows.children || [];
+      for (let i = 0; i < ch.length; i++) {
+        if (ch[i].classList && ch[i].classList.contains("hz-wrap")) hasTbl = true;
+        else if (ch[i].classList && ch[i].classList.contains("hz-cards")) hasRc = true;
+      }
+      if ((wide || isMax) && !hasTbl) window.hzHydratePart("table");
+      else if (!wide && !isMax && !hasRc) window.hzHydratePart("rc");
+    });
+  }
   document.addEventListener("keydown", e => { const x = e.target; if ((e.key === "Enter" || e.key === " ") && x && x.matches && x.matches("#hz-rows tr[data-hzr]")) { e.preventDefault(); x.click(); } });
   function hzRepaint() { const sec = document.querySelector(".hz-sec"); if (sec) sec.innerHTML = window.hzReport(); }
   function hzSetHide(list) {
@@ -3223,7 +3399,6 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const cur = (fhpList().find(p => p.active) || { name: "" }).name;
     if (RP.tab === "report") {
       const view = RP.rv === "yy" ? "yy" : "clients";
-      const sub = `<div class="seg" role="group" aria-label="Report type"><button type="button" data-rp="rv:clients" aria-pressed="${view === "clients"}">Clients</button><button type="button" data-rp="rv:yy" aria-pressed="${view === "yy"}">Year by Year</button></div>`;
       const none = `<div class="card em">No saved retirement plan yet. Open <b>Edit Inputs</b> below, answer the steps and press <b>Finish</b>.</div>`;
       const mb = `<div class="fhp fhp-m">${fhpBarHTML(false)}</div>`;
       if (view === "clients") {
@@ -3233,7 +3408,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         const headHTML = `<header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><div class="gpp-title-row"><h2 id="rp-clients-title">${esc(fhpTr("Clients"))}</h2>${infoBtn}</div><p>${esc(fhpTr("Retirement Planner"))} › ${esc(fhpTr("Clients"))}</p></div><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">${esc(fhpTr("Client"))}</span><button type="button" class="client-trigger fhp-client-trigger" id="fhp-sel-page" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}"><span class="client-trigger-value">${esc(label)}</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header>`;
         return `<div class="fh-page rp2-pagew rp-clients-page">${headHTML}${fhpCards()}</div>`;
       }
-      return `<div class="fh-page rp2-pagew">${mb}<div class="rph"><div>${window.rptHead("Year By Year Status", cur + " \u00b7 retirement plan, year by year: money out, money coming in, and the money left at the end of each year.")}</div><div class="rpr">${sub}</div></div>${ok ? `<div class="hz-sec">${window.hzReport()}</div>` : none}${rp2Nav("report")}</div>`;
+      return `<div class="fh-page rp2-pagew">${mb}${ok ? `<div class="hz-sec">${window.hzReport()}</div>` : none}${rp2Nav("report")}</div>`;
     }
     const none = rp2Welcome();
     ensureSxCss();

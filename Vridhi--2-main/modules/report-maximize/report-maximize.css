@@ -66,6 +66,7 @@ html body dialog#hydlg.hy-full table.rt :is(th,td),
 html body dialog#dg.fh-full :is(table.sx-t,table.rt) :is(th,td){
   left:auto!important;
   right:auto!important;
+  width:auto!important;
   min-width:0!important;
   max-width:none!important;
 }

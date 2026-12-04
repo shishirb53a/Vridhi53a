@@ -108,7 +108,7 @@ else if(t==='Settings')settingsFit();
 else if(t==='Help')helpFit()}finally{obs.takeRecords();busy=false}}
 function allNodesMatch(list,sel){if(!list||!list.length)return true;for(var j=0;j<list.length;j++){var n=list[j];if(!n||n.nodeType!==1||!n.matches||!n.matches(sel))return false}return true}
 function isNoise(recs){if(!Array.isArray(recs)||!recs.length)return false;
-var IGN='.vpg,.vsub,.vflt,.nb,.rtg,.vr-i,.vr-tdy,#rp-max,#rp-pdf,#ap-mob-host,.vr-aph,#fzs,.msd-p,.kv';
+var IGN='.vpg,.vsub,.vflt,.nb,.rtg,.vr-i,.vr-tdy,#rp-max,#rp-pdf,#ap-mob-host,.vr-aph,#fzs,.msd-p,.kv,#hz-rows,.hz-cards';
 for(var i=0;i<recs.length;i++){var r=recs[i],t=r.target&&r.target.nodeType===3?r.target.parentElement:r.target;
 if(t&&t.closest&&t.closest(IGN))continue;
 if(r.type==='childList'&&((r.addedNodes&&r.addedNodes.length)||(r.removedNodes&&r.removedNodes.length))&&allNodesMatch(r.addedNodes,IGN)&&allNodesMatch(r.removedNodes,IGN))continue;

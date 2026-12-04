@@ -109,7 +109,7 @@ html body .uip .uip-tc-tbl th:first-child,html body .uip .uip-tc-tbl td:first-ch
 html body .uip .uip-tc-note{margin:0;font-size:12px;color:var(--mu)}
 
 /* Global custom Table Colour application across all app tables (Light + Dark, WCAG contrast-safe, respects Minimal theme & independent table settings) */
-html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body :is(.tw,.st-wrap,.gpp-table-wrap,.uip-tc-prev){border-color:var(--tbl-bd)!important;background-color:var(--tbl-bg)!important}
+html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body :is(.tw,.hz-wrap,.st-wrap,.gpp-table-wrap,.uip-tc-prev){border-color:var(--tbl-bd)!important;background-color:var(--tbl-bg)!important}
 
 /* Headers: default (plain) uses contrast-verified custom table colour (handles both explicit <thead> and implicit-<tbody> header rows) */
 html[data-utcol="custom"]:not([data-minimal-theme="true"]):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x):not(.x) body table :is(thead th,thead td,tbody > tr:first-child > th:not([scope="row"])){background:var(--tbl-hd-bg)!important;color:var(--tbl-hd-tx)!important;border-bottom-color:var(--tbl-bd-strong)!important}

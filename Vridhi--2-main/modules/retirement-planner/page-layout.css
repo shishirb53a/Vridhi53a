@@ -14,7 +14,7 @@ html body .hz-t th:first-child,html body .hz-t td:first-child{text-align:left}
 @media (max-width:720px){
 html body .fh-page .rpb{align-self:stretch;display:flex}html body .fh-page .rpb button{flex:1;padding:8px 6px;font-size:14px}
 html body .rp-head{align-items:stretch}html body .rp-head .acts,html body .rp-head .acts button{width:100%}
-html body .hz-sec .rph2 button{width:100%;min-height:42px}
+html body .hz-sec .rph2 button:not(.vr-ib):not(.rpi):not(#hzcsv):not(#rp-max):not(#rp-pdf){width:100%;min-height:42px}
 html body .hz-t td:first-child,html body .hz-t thead tr:nth-child(2) th:first-child{min-width:56px}html body .hz-t td.hz-w,html body .hz-t th.hz-w{min-width:170px;max-width:200px}html body .hz-t thead th{min-width:84px}
 }
 

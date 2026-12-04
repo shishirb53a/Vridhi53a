@@ -3,7 +3,7 @@
 (function () {
   var RX = /(\u20b9\s?-?\d[\d,]*(?:\.\d+)?) (L|Cr)(?![A-Za-z])/g, SKIP = /^(SCRIPT|STYLE|TEXTAREA|INPUT|OPTION|SELECT|TITLE|NOSCRIPT)$/;
   var PLAIN_PAR = /^(TD|TH|TR|P|B|STRONG|EM|SMALL|SPAN|LI|DD|DT|H1|H2|H3|H4|A|TIME|LABEL|CAPTION|I|U|CODE)$/;
-  var SKIP_CONT = '#vr-side,#vr-drawer,#vr-drawer-backdrop,#vr-side-bc,#toast,#vr-pdf-frame,#ap-mob-host,#rr table.rt,#rr .rc,#rp-max,#rp-pdf,#fh-max,#fh-pdf,#hy-max,#hy-pdf,.nb';
+  var SKIP_CONT = '#vr-side,#vr-drawer,#vr-drawer-backdrop,#vr-side-bc,#toast,#vr-pdf-frame,#ap-mob-host,#rr table.rt,#rr .rc,#hz-rows table.rt,#hz-rows .hz-cards,#rp-max,#rp-pdf,#fh-max,#fh-pdf,#hy-max,#hy-pdf,.nb';
   var busy = false, queued = false, obs, pendingRoots = [];
   function walk(node, hits) {
     for (var c = node.firstChild; c; c = c.nextSibling) {
@@ -14,7 +14,7 @@
         RX.lastIndex = 0; if (RX.test(nv)) hits.push(c);
       } else if (c.nodeType === 1) {
         if (SKIP.test(c.tagName)) continue;
-        if (c.classList && ((c.tagName === 'TABLE' && c.classList.contains('rt')) || c.classList.contains('rc') || c.classList.contains('nb'))) continue;
+        if (c.classList && ((c.tagName === 'TABLE' && c.classList.contains('rt')) || c.classList.contains('rc') || c.classList.contains('hz-cards') || c.classList.contains('nb'))) continue;
         if (c.id === 'ap-mob-host' || (c.matches && c.matches(SKIP_CONT))) continue;
         walk(c, hits);
       }

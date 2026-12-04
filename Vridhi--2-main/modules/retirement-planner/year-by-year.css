@@ -1,35 +1,80 @@
 
 /* Year by Year table: built like the Goal Planner Reports table (theme header, header sort, row highlight, shared Freeze) */
 html body .hz-sec{margin-top:6px}
+html body .hz-report-card{overflow:visible}
+html body .hz-report-card .rph2[data-rpx]{align-items:center;justify-content:flex-start;gap:8px}
 html body .hz-t.rt{font-size:12px}
-html body .hz-t.rt thead th{white-space:normal;vertical-align:bottom;line-height:1.25;min-width:92px;max-width:140px}html body .hz-t.rt thead th:nth-child(-n+3){max-width:none}html body .hz-t.rt th button{display:block;width:100%}
-html body .hz-t.rt td:last-child,html body .hz-t.rt th:last-child{min-width:0;text-align:center}
+html body .hz-t.rt thead th{white-space:normal;vertical-align:bottom;line-height:1.25;min-width:92px;max-width:140px}
+html body .hz-t.rt thead th:nth-child(-n+3){max-width:none}
+html body .hz-t.rt th button{display:block;width:100%;font:inherit;font-weight:inherit;background:none;border:0;padding:0;margin:0;color:inherit;text-align:inherit;cursor:pointer;white-space:normal;min-height:0}
 html body .hz-t.rt th.hz-w,html body .hz-t.rt td.hz-w{white-space:normal;min-width:240px;max-width:320px;text-align:left;line-height:1.35}
-html body .hz-t.rt th button{font:inherit;font-weight:inherit;background:none;border:0;padding:0;margin:0;color:inherit;text-align:inherit;cursor:pointer;white-space:normal;min-height:0}
 html body .hz-t.rt tbody tr[data-hzr]{cursor:pointer}
-html body .hz-t.rt tbody tr[data-hzr]:hover{--tn:color-mix(in srgb,var(--ac) 7%,transparent)}
-html body .hz-t.rt tbody tr.sel{--tn:color-mix(in srgb,var(--ac) 20%,transparent)}
-html body .hz-t.rt tfoot td{border-top:1px solid var(--bd);font-weight:400}
+html body .hz-t.rt tbody tr[data-hzr]:hover{--tn:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 7%,transparent))}
+html body .hz-t.rt tbody tr.sel{--tn:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 16%,transparent))}
+html body .hz-t.rt tfoot td{border-top:1.5px solid var(--ds-border-strong,var(--bd));font-weight:600}
 html body .hz-hint{margin:0 0 8px;font-size:12px;line-height:1.45}
-html body .hz-t .dz-o,html body .hz-card .dz-o{color:#15803d}html body .hz-t .dz-w,html body .hz-card .dz-w{color:#b45309}html body .hz-t .dz-b,html body .hz-card .dz-b{color:#dc2626}
-html body .hz-t .hz-expense,html body .hz-card .hz-expense{color:#dc2626;font-weight:600}
-html body .hz-t .hz-income,html body .hz-card .hz-income{color:#15803d;font-weight:600}
-html body .hz-t .hz-ev,html body .hz-card .hz-ev{font-style:italic;font-weight:600;color:#0f766e}:root[data-theme=dark] .hz-t .hz-ev,:root[data-theme=dark] .hz-card .hz-ev{color:#5eead4}@media (prefers-color-scheme:dark){:root:not([data-theme=light]) .hz-t .hz-ev,:root:not([data-theme=light]) .hz-card .hz-ev{color:#5eead4}}
+
+/* Bounded scroll container + sticky thead headers (matching Monthly Portfolio Projection) */
+html body #hz-rows .hz-wrap:has(>table.rt){max-height:68vh!important;overflow-y:auto!important;overflow-x:auto!important;scrollbar-width:thin;-ms-overflow-style:auto;cursor:grab}
+html body #hz-rows .hz-wrap .hz-t thead th{position:sticky;top:0!important;z-index:3}
+html:not([data-utcol="custom"]) body[data-fz]:not([data-fz="0"]) #hz-rows .hz-wrap .hz-t thead th:nth-child(-n+3){background-color:var(--ds-tbl-hd-bg,var(--ds-surface,var(--card)))}
+html body[data-fz]:not([data-fz="0"]) main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t :is(th,td):nth-child(1){left:0;width:56px;min-width:56px;max-width:56px}
+html body[data-fz]:not([data-fz="0"]) main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t :is(th,td):nth-child(2){left:56px;width:74px;min-width:74px;max-width:74px}
+html body[data-fz="3"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t :is(th,td):nth-child(3){left:130px;min-width:132px;max-width:152px}
+html body[data-fz="2"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t thead th:nth-child(-n+2),
+html body[data-fz="3"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t thead th:nth-child(-n+3){z-index:5}
+html:not([data-utcol="custom"]) body[data-fz="2"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t tbody td:nth-child(-n+2),
+html:not([data-utcol="custom"]) body[data-fz="3"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t tbody td:nth-child(-n+3){background-color:var(--ds-surface,var(--card))}
+html:not([data-utcol="custom"]) body[data-fz="2"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t tfoot td:nth-child(-n+2),
+html:not([data-utcol="custom"]) body[data-fz="3"] main#m:not(.vr-rmax) #hz-rows .hz-wrap .hz-t tfoot td:nth-child(-n+3){background-color:var(--ds-tbl-tot-bg,var(--ds-surface-2,var(--card)))}
+@media (max-width:720px){html body #hz-rows .hz-wrap:has(>table.rt){max-height:none!important;overflow-y:visible!important}}
+
+/* Semantic tokens for income, expense, status, and milestone tags */
+html body .hz-t .dz-o,html body .hz-card .dz-o,html body .hz-t .hz-income,html body .hz-card .hz-income{color:var(--ds-ok,var(--ok,#15803d));font-weight:600}
+html body .hz-t .dz-w,html body .hz-card .dz-w{color:var(--ds-warn,var(--sun,#b45309));font-weight:600}
+html body .hz-t .dz-b,html body .hz-card .dz-b,html body .hz-t .hz-expense,html body .hz-card .hz-expense{color:var(--ds-err,var(--er,#dc2626));font-weight:600}
+html body .hz-t .hz-ev,html body .hz-card .hz-ev{font-style:italic;font-weight:600;color:var(--ds-accent,var(--ac))}
+html body .hz-t td>.rtg{display:block;width:max-content;margin:3px 0 0}
+html body .hz-card .hz-ct .rtg{margin-left:6px}
+
+/* Pre-retirement summary banner */
+html body .hz-es-wrap{margin:0 0 12px}
+html body .hz-es-note{margin:0 0 8px;font-size:12px;line-height:1.45;color:var(--mu)}
+html body .hz-es{display:grid;grid-template-columns:repeat(auto-fit,minmax(145px,1fr));gap:10px;margin:0}
+html body .hz-es>div{padding:10px 13px;border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-box,10px);background:var(--ds-surface-2,var(--card));display:flex;flex-direction:column;gap:3px}
+html body .hz-es small{font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
+html body .hz-es b{font-size:15px;font-weight:750;color:var(--tx);font-variant-numeric:tabular-nums lining-nums}
+
+/* Mobile cards & lazy breakdown drawer */
 html body .hz-cards{display:none}
-html body .hz-card{border:1px solid var(--bd);border-radius:12px;padding:10px 14px;margin:0 0 10px;background:var(--card);cursor:pointer}
-html body .hz-card.sel{border-color:var(--ac);background:color-mix(in srgb,var(--ac) 12%,var(--card))}
-html body .hz-ct{font-size:16px;margin:0 0 2px}html body .hz-cn{color:var(--mu);font-size:12px;line-height:1.4;margin:0 0 6px}
-html body .hz-cr{display:flex;justify-content:space-between;gap:14px;padding:4px 0;font-size:14px}html body .hz-cr span:first-child{color:var(--mu);text-align:left}html body .hz-cr span:last-child{text-align:right;white-space:nowrap}html body .hz-cr span:first-child{flex:1 1 auto}
+html body .hz-card{border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-box,10px);padding:12px 14px;margin:0 0 10px;background:var(--ds-surface,var(--card));cursor:pointer;content-visibility:auto;contain-intrinsic-size:auto 175px;touch-action:manipulation}
+html body .hz-card.sel{border-color:var(--ds-accent,var(--ac));background:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 12%,var(--card)))}
+html body .hz-chd{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px}
+html body .hz-ct{font-size:15px;font-weight:750;margin:0;color:var(--tx)}
+html body .hz-cn{color:var(--mu);font-size:12px;line-height:1.4;margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid var(--ds-border-subtle,var(--bd))}
+html body .hz-chip{display:inline-flex;align-items:center;padding:2px 8px;border-radius:var(--ds-r-sm,6px);font-size:11px;font-weight:700;border:1px solid var(--ds-border,var(--bd));background:var(--ds-surface-2,var(--card));white-space:nowrap}
+html body .hz-km{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:0 0 8px}
+html body .hz-km>div{padding:7px 9px;border:1px solid var(--ds-border-subtle,var(--bd));border-radius:var(--ds-r-ctl,8px);background:var(--ds-surface-2,var(--card));min-width:0}
+html body .hz-km small{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.03em;color:var(--mu);margin-bottom:2px}
+html body .hz-km b{display:block;font-size:13px;font-weight:750;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums lining-nums}
+html body .hz-dt{border-top:1px solid var(--ds-border-subtle,var(--bd));padding-top:6px;margin-top:2px}
+html body .hz-dt>summary{cursor:pointer;font-size:12px;font-weight:650;color:var(--ds-accent,var(--ac));list-style:none;display:inline-flex;align-items:center;gap:4px;touch-action:manipulation}
+html body .hz-dt .kv{margin-top:8px;display:flex;flex-direction:column;gap:2px}
+html body .hz-cr{display:flex;justify-content:space-between;gap:14px;padding:4px 0;font-size:13px;align-items:baseline}
+html body .hz-cr span:first-child{flex:1 1 auto;min-width:0;color:var(--mu);text-align:left;white-space:normal}
+html body .hz-cr span:last-child{flex:none;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums lining-nums}
+html body .hz-cr.hz-b{font-weight:750;border-top:1px dashed var(--ds-border,var(--bd));margin-top:3px;padding-top:6px}
+html body .hz-cr.hz-b span:first-child{color:var(--tx)}
 html body .hz-ctot{cursor:default}
-html body .fh-page .hz-tb{margin-bottom:10px}html body .fh-page .hz-tb input{flex:1 1 220px;min-width:0}
+
+/* Filter row & controls fallback before financial-statement.css */
+html body .hz-fr{margin:0}
+html body .hz-fr .msd{flex:0 1 260px}
+html body .hz-fr select.hz-ph{min-height:36px;width:100%;padding:0 11px;border-radius:var(--ds-r-ctl,8px);font-weight:600}
+html body .fh-page .hz-tb{margin-bottom:10px}
+html body .fh-page .hz-tb input{flex:1 1 220px;min-width:0}
 html body .fh-page .hz-tb select{flex:1 1 150px;min-width:0;max-width:100%;text-overflow:ellipsis}
 html body .fh-page .hz-tb #fzs{max-width:190px}
 html body .fh-page .card{min-width:0}
 @media (max-width:1040px){html body .hz-cards{display:block}html body .hz-wrap{display:none}}
-
-/* Year-by-year plan: labelled filter row (Phase, Columns) and Retired tag, matching Goal Planner's Annual Portfolio Projection */
-html body .hz-fr{margin:2px 0 12px}
-html body .hz-fr .msd{flex:0 1 260px}
-html body .hz-fr select.hz-ph{min-height:44px;width:100%;padding:0 14px;border-radius:12px;font-weight:600}
-html body .hz-t td>.rtg{display:block;width:max-content;margin:3px auto 0}
-html body .hz-card .hz-ct .rtg{margin-left:6px}
+@media (max-width:540px){html body .hz-km{grid-template-columns:1fr 1fr}}

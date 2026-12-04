@@ -597,6 +597,16 @@ function toggle(){
     fitContainer(m,true);
    }
   }
+  var hzRows=document.getElementById('hz-rows');
+  if(m&&hzRows&&typeof window.hzHydratePart==='function'){
+   var hasHzTbl=hasChildClass(hzRows,'DIV','hz-wrap'),hasHzRc=hasChildClass(hzRows,'DIV','hz-cards');
+   if(!pref&&isCompactViewport()&&hasHzTbl&&!hasHzRc){
+    window.hzHydratePart('rc');
+   }else if(pref&&!hasHzTbl&&hasHzRc){
+    window.hzHydratePart('table');
+    fitContainer(m,true);
+   }
+  }
  }
 }
 document.addEventListener('click',function(e){

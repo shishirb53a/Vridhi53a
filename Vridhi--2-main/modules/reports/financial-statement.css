@@ -562,12 +562,14 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body .rcs-
   color: var(--mu) !important;
 }
 
-/* Monthly Portfolio Projection: Single-Line Consolidated Control Bar */
-html body #m .mp-card {
+/* Monthly Portfolio Projection & Year-by-Year Plan: Single-Line Consolidated Control Bar */
+html body #m .mp-card,
+html body #m .hz-report-card {
   overflow: visible;
 }
 
-html body #m .mp-card .mp-ctrl-bar {
+html body #m .mp-card .mp-ctrl-bar,
+html body #m .hz-report-card .hz-ctrl-bar {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
@@ -581,7 +583,9 @@ html body #m .mp-card .mp-ctrl-bar {
 }
 
 html body #m .mp-card .mp-ctrl-bar .msds,
-html body #m .mp-card .mp-ctrl-bar .tb {
+html body #m .mp-card .mp-ctrl-bar .tb,
+html body #m .hz-report-card .hz-ctrl-bar .msds,
+html body #m .hz-report-card .hz-ctrl-bar .tb {
   display: contents !important;
   margin: 0 !important;
   padding: 0 !important;
@@ -590,13 +594,15 @@ html body #m .mp-card .mp-ctrl-bar .tb {
   box-shadow: none !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd {
+html body #m .mp-card .mp-ctrl-bar .msd,
+html body #m .hz-report-card .hz-ctrl-bar .msd {
   min-width: 0;
   max-width: none !important;
   gap: 0 !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msds .msd-t {
+html body #m .mp-card .mp-ctrl-bar .msds .msd-t,
+html body #m .hz-report-card .hz-ctrl-bar .msds .msd-t {
   position: absolute !important;
   width: 1px !important;
   height: 1px !important;
@@ -609,7 +615,8 @@ html body #m .mp-card .mp-ctrl-bar .msds .msd-t {
   border: 0 !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar #rq {
+html body #m .mp-card .mp-ctrl-bar #rq,
+html body #m .hz-report-card .hz-ctrl-bar #hzq {
   order: 1;
   flex: 1.45 1 180px;
   min-width: 130px;
@@ -617,16 +624,18 @@ html body #m .mp-card .mp-ctrl-bar #rq {
   max-width: none !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cls"] {
+html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cls"],
+html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzmsd="phase"] {
   order: 2;
   flex: 0.95 1 132px;
   min-width: 112px;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd[data-msd="hold"] {
+html body #m .mp-card .mp-ctrl-bar .msd[data-msd="hold"],
+html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] {
   order: 3;
   flex: 1.05 1 136px;
-  min-width: 115px;
+  min-width: 118px;
 }
 
 html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] {
@@ -635,7 +644,8 @@ html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] {
   min-width: 118px;
 }
 
-html body #m .mp-card .mp-ctrl-bar #rsf {
+html body #m .mp-card .mp-ctrl-bar #rsf,
+html body #m .hz-report-card .hz-ctrl-bar #hzs {
   order: 5;
   flex: 0.85 1 122px;
   min-width: 105px;
@@ -643,15 +653,18 @@ html body #m .mp-card .mp-ctrl-bar #rsf {
   width: auto !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar #fzs {
+html body #m .mp-card .mp-ctrl-bar #fzs,
+html body #m .hz-report-card .hz-ctrl-bar #fzs {
   order: 6;
   flex: 0.85 1 122px;
   min-width: 108px;
   max-width: 165px !important;
   width: auto !important;
+  display: block !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar button#rsd {
+html body #m .mp-card .mp-ctrl-bar button#rsd,
+html body #m .hz-report-card .hz-ctrl-bar button#hzd {
   order: 7;
   flex: 0 0 36px !important;
   width: 36px !important;
@@ -672,12 +685,14 @@ html body #m .mp-card .mp-ctrl-bar button#rsd {
   line-height: 1 !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar button#rsd:hover:not(:disabled) {
+html body #m .mp-card .mp-ctrl-bar button#rsd:hover:not(:disabled),
+html body #m .hz-report-card .hz-ctrl-bar button#hzd:hover:not(:disabled) {
   border-color: var(--ds-border-strong, var(--ac)) !important;
   background: var(--ds-surface-2, var(--hv)) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs) {
+html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs),
+html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs) {
   height: 36px !important;
   min-height: 36px !important;
   margin: 0 !important;
@@ -691,21 +706,25 @@ html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs) {
   box-shadow: var(--ds-sh-xs, none) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs) {
+html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
+html body #m .hz-report-card .hz-ctrl-bar :is(select#hzp, select#hzs, select#fzs) {
   font-weight: 600 !important;
   text-overflow: ellipsis;
 }
 
-html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):hover {
+html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):hover,
+html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs):hover {
   border-color: var(--ds-border-strong, var(--ac)) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):focus {
+html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):focus,
+html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs):focus {
   border-color: var(--ds-accent, var(--ac)) !important;
   box-shadow: 0 0 0 3px var(--ds-ring, color-mix(in srgb, var(--ac) 22%, transparent)) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd-b {
+html body #m .mp-card .mp-ctrl-bar .msd-b,
+html body #m .hz-report-card .hz-ctrl-bar .msd-b {
   width: 100%;
   height: 36px !important;
   min-height: 36px !important;
@@ -720,25 +739,30 @@ html body #m .mp-card .mp-ctrl-bar .msd-b {
   box-shadow: var(--ds-sh-xs, none) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd-b:hover {
+html body #m .mp-card .mp-ctrl-bar .msd-b:hover,
+html body #m .hz-report-card .hz-ctrl-bar .msd-b:hover {
   border-color: var(--ds-border-strong, var(--ac)) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd-b[aria-expanded="true"] {
+html body #m .mp-card .mp-ctrl-bar .msd-b[aria-expanded="true"],
+html body #m .hz-report-card .hz-ctrl-bar .msd-b[aria-expanded="true"] {
   border-color: var(--ds-accent, var(--ac)) !important;
   box-shadow: 0 0 0 3px var(--ds-ring, color-mix(in srgb, var(--ac) 22%, transparent)) !important;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd-b svg {
+html body #m .mp-card .mp-ctrl-bar .msd-b svg,
+html body #m .hz-report-card .hz-ctrl-bar .msd-b svg {
   width: 15px;
   height: 15px;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd-p {
+html body #m .mp-card .mp-ctrl-bar .msd-p,
+html body #m .hz-report-card .hz-ctrl-bar .msd-p {
   z-index: 40;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p {
+html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p,
+html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] .msd-p {
   left: auto;
   right: 0;
 }
@@ -1252,63 +1276,75 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
 }
 
 @media (max-width: 1080px) {
-  html body #m .mp-card .mp-ctrl-bar {
+  html body #m .mp-card .mp-ctrl-bar,
+  html body #m .hz-report-card .hz-ctrl-bar {
     flex-wrap: wrap;
     gap: 8px;
   }
 
-  html body #m .mp-card .mp-ctrl-bar #rq {
+  html body #m .mp-card .mp-ctrl-bar #rq,
+  html body #m .hz-report-card .hz-ctrl-bar #hzq {
     flex: 1 1 240px;
     min-width: 190px;
   }
 
-  html body #m .mp-card .mp-ctrl-bar .msd {
+  html body #m .mp-card .mp-ctrl-bar .msd,
+  html body #m .hz-report-card .hz-ctrl-bar .msd {
     flex: 1 1 150px;
     min-width: 135px;
   }
 
-  html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs) {
+  html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
+  html body #m .hz-report-card .hz-ctrl-bar :is(select#hzs, select#fzs) {
     flex: 1 1 135px;
     max-width: none !important;
   }
 }
 
 @media (max-width: 640px) {
-  html body #m .mp-card .mp-ctrl-bar {
+  html body #m .mp-card .mp-ctrl-bar,
+  html body #m .hz-report-card .hz-ctrl-bar {
     padding: 10px;
     gap: 8px;
   }
 
-  html body #m .mp-card .mp-ctrl-bar #rq {
+  html body #m .mp-card .mp-ctrl-bar #rq,
+  html body #m .hz-report-card .hz-ctrl-bar #hzq {
     flex: 1 1 100%;
     min-width: 0;
     min-height: 40px !important;
     height: 40px !important;
   }
 
-  html body #m .mp-card .mp-ctrl-bar .msd {
+  html body #m .mp-card .mp-ctrl-bar .msd,
+  html body #m .hz-report-card .hz-ctrl-bar .msd {
     flex: 1 1 100%;
     min-width: 0;
   }
 
-  html body #m .mp-card .mp-ctrl-bar .msd-b {
+  html body #m .mp-card .mp-ctrl-bar .msd-b,
+  html body #m .hz-report-card .hz-ctrl-bar .msd-b,
+  html body #m .hz-report-card .hz-ctrl-bar select#hzp {
     min-height: 40px !important;
     height: 40px !important;
   }
 
-  html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p {
+  html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p,
+  html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] .msd-p {
     left: 0;
     right: auto;
   }
 
-  html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs) {
+  html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
+  html body #m .hz-report-card .hz-ctrl-bar :is(select#hzs, select#fzs) {
     flex: 1 1 calc(50% - 28px);
     min-width: 0;
     min-height: 40px !important;
     height: 40px !important;
   }
 
-  html body #m .mp-card .mp-ctrl-bar button#rsd {
+  html body #m .mp-card .mp-ctrl-bar button#rsd,
+  html body #m .hz-report-card .hz-ctrl-bar button#hzd {
     flex: 0 0 40px !important;
     width: 40px !important;
     min-width: 40px !important;
@@ -1319,7 +1355,8 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
 }
 
 @media print {
-  html body #m .mp-card .mp-ctrl-bar {
+  html body #m .mp-card .mp-ctrl-bar,
+  html body #m .hz-report-card .hz-ctrl-bar {
     display: none !important;
   }
 }
