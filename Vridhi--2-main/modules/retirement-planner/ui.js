@@ -2259,7 +2259,10 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     memo = { key: "", r: null }; simAge = null; RPT.tab = null;
     hpReset();
     syncFromState();
-    if (toPlan) RP.tab = "status";
+    if (toPlan) {
+      RP.tab = "status";
+      if (typeof UI !== "undefined" && UI.tab === "RP Reports") UI.tab = "Retirement planner";
+    }
     fhpInlineVer++;
     if (typeof render === "function") render();
     return true;
@@ -2271,7 +2274,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     if (Object.keys(P.profiles).length >= FHP_MAX) return `You can keep up to ${FHP_MAX} clients.`;
     if (fhpTaken(nm, P)) return "A client with this name already exists.";
     const id = fhpUniqueId(nm, P);
-    P.profiles[id] = { name: nm, v: fhpNewValues(), t: 0, rep: 0, created: Date.now() };
+    P.profiles[id] = { name: nm, v: null, t: 0, rep: 0, created: Date.now() };
     fhpSwitch(id, true);
     return "";
   }
@@ -2882,7 +2885,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function fhpNameDialog(mode, id) {
     const P = fhpEnsure(), cur = mode === "ren" && P.profiles[id] ? P.profiles[id].name : "";
     dg.className = "";
-    dg.innerHTML = `<h2>${mode === "ren" ? "Rename person" : "Add person"}</h2><form id="fhp-f" novalidate data-mode="${mode}" data-id="${esc(id || "")}"><p class="fh-note">${mode === "ren" ? "Change the name shown in the client list." : "Opens a fresh plan for this person. The steps start from the default retirement values and you can change every input."}</p><label for="fhp-n">Name</label><input id="fhp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="${esc(cur)}"><div class="fh-err" id="fhp-e" role="alert"></div><div class="tb"><button type="button" id="fhp-x">Cancel</button><button type="submit" class="p">${mode === "ren" ? "Save" : "Create"}</button></div></form>`;
+    dg.innerHTML = `<h2>${mode === "ren" ? "Rename person" : "Add person"}</h2><form id="fhp-f" novalidate data-mode="${mode}" data-id="${esc(id || "")}"><p class="fh-note">${mode === "ren" ? "Change the name shown in the client list." : "Opens the Create Your Retirement Planner pop-up for this person so you can set up their plan."}</p><label for="fhp-n">Name</label><input id="fhp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="${esc(cur)}"><div class="fh-err" id="fhp-e" role="alert"></div><div class="tb"><button type="button" id="fhp-x">Cancel</button><button type="submit" class="p">${mode === "ren" ? "Save" : "Create"}</button></div></form>`;
     dg.showModal();
     const i = document.getElementById("fhp-n"); if (i) { i.focus(); i.select(); }
   }
@@ -2895,9 +2898,12 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   document.addEventListener("submit", e => {
     const f = e.target && e.target.id === "fhp-f" ? e.target : null; if (!f) return;
     e.preventDefault();
-    const name = document.getElementById("fhp-n").value, err = f.dataset.mode === "ren" ? fhpRename(f.dataset.id, name) : fhpAdd(name);
+    const isRename = f.dataset.mode === "ren";
+    const name = document.getElementById("fhp-n").value, err = isRename ? fhpRename(f.dataset.id, name) : fhpAdd(name);
     if (err) { document.getElementById("fhp-e").textContent = err; return; }
-    dg.close(); if (typeof toast === "function") toast(f.dataset.mode === "ren" ? "Renamed" : `${fhpName(name)} added`);
+    if (!isRename) fhpAddReturnFocus = null;
+    dg.close(); if (typeof toast === "function") toast(isRename ? "Renamed" : `${fhpName(name)} added`);
+    if (!isRename) fhOpen("status");
   });
   function fhpPlaceMenu(d) {
     if (!d || !d.querySelector) return;
@@ -3184,15 +3190,21 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     FH.sec = sec === "summary" ? "summary" : sec === "milestones" ? "milestones" : "status";
     dg.className = "";
     dg.innerHTML = markup();
-    dg.classList.add("hf", "fh");
-    dg.setAttribute("aria-labelledby", "fh-title");
-    root = dg.querySelector("#fh");
+    if (dg.classList) dg.classList.add("hf", "fh");
+    if (dg.setAttribute) dg.setAttribute("aria-labelledby", "fh-title");
+    root = dg.querySelector ? dg.querySelector("#fh") : null;
+    if (!root) {
+      if (dg.classList) dg.classList.remove("fh");
+      if (dg.removeAttribute) dg.removeAttribute("aria-labelledby");
+      return;
+    }
     bind();
     refresh();
     applyView();
     document.documentElement.classList.add("fh-on");
     dg.addEventListener("close", () => {
-      dg.classList.remove("fh"); dg.removeAttribute("aria-labelledby");
+      if (dg.classList) dg.classList.remove("fh");
+      if (dg.removeAttribute) dg.removeAttribute("aria-labelledby");
       document.documentElement.classList.remove("fh-on");
       try {
         if (typeof UI !== "undefined" && (UI.tab === "Retirement planner" || UI.tab === "RP Reports") && typeof render === "function") {
@@ -3203,7 +3215,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }, { once: true });
     dg.showModal();
     const first = FH.sec === "summary" ? $("s-summary") : FH.sec === "milestones" ? $("s-milestones") : (root.querySelector(".fh-panel:not([hidden]) input:not([type=hidden]), .fh-panel:not([hidden]) select") || $("p-" + FH.step));
-    if (first) first.focus({ preventScroll: true });
+    if (first && typeof first.focus === "function") first.focus({ preventScroll: true });
   }
   window.fhOpen = fhOpen;
 })();

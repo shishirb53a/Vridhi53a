@@ -661,6 +661,7 @@ const CORE_REGRESSION_SUITES = [
   'holdings-responsive-view.test.js',
   'report-maximize-fit.test.js',
   'retirement-planner-clients.test.js',
+  'retirement-add-person-flow.test.js',
   'stress-test-ui.test.js',
   'stress-test-arrow-scroll.test.js',
   'design-system.test.js',
