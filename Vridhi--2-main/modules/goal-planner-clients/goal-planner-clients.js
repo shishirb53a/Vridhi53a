@@ -166,7 +166,7 @@ if(dg&&typeof dg.addEventListener==='function'){
     const trigger=document.getElementById(id);if(trigger)trigger.focus();
   });
 }
-document.addEventListener('submit',e=>{const f=e.target&&e.target.id==='gpp-f'?e.target:null;if(!f)return;e.preventDefault();const name=document.getElementById('gpp-n').value,err=f.dataset.mode==='ren'?ren(f.dataset.id,name):add(name);if(err){document.getElementById('gpp-e').textContent=err;return}dg.close();toast(f.dataset.mode==='ren'?'Renamed':nm(name)+' added')});
+document.addEventListener('submit',e=>{const f=e.target&&e.target.id==='gpp-f'?e.target:null;if(!f)return;e.preventDefault();const name=document.getElementById('gpp-n').value,isAdd=f.dataset.mode==='add',err=isAdd?add(name):ren(f.dataset.id,name);if(err){document.getElementById('gpp-e').textContent=err;return}dg.close();toast(isAdd?nm(name)+' added':'Renamed');if(isAdd&&typeof window.form==='function'){setTimeout(()=>{window.form();},120)}});
 document.addEventListener('keydown',e=>{
   const overlay=document.getElementById('gpp-drawer-overlay');if(!overlay||overlay.hidden)return;
   const dialog=document.getElementById('gpp-drawer');if(!dialog)return;
