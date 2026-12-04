@@ -113,14 +113,14 @@ html body .fhp-m{display:none}
 html body .fhp-hero{display:flex;align-items:center;gap:14px;padding:14px 16px;border:1px solid var(--bd);border-radius:12px;background:linear-gradient(135deg,color-mix(in srgb,var(--rpc,var(--ac,#2563eb)) 10%,var(--card)),var(--card));margin:0 auto 4px;max-width:490px;width:100%;box-sizing:border-box}
 html body .dz-who{display:flex;align-items:center;gap:12px;min-width:0}
 html body #dsh .dz-hero .fhp-av:not(button):not(.p){color:#fff !important;background:var(--rpc,var(--ac,#111))}
-html body .fhp-av.sm{width:34px;height:34px;font-size:14px}
+html body .fhp-av.sm{width:34px !important;height:34px !important;min-width:34px !important;min-height:34px !important;max-width:34px !important;max-height:34px !important;font-size:14px !important}
 html body .dz-who .fhp-ht{gap:0}
 html body .dz-who .fhp-eb{font-size:11px;line-height:1.2}
 html body .dz-nr{display:flex;align-items:baseline;gap:10px;flex-wrap:wrap}
 html body #dsh .dz-hero .dz-nr .fhp-nm{font-size:16px;line-height:1.1;margin:0;color:var(--tx)}
 html body #dsh .dz-hero .dz-nr .fhp-sub{margin:0;font-size:12px;line-height:1.1}
 @media (max-width:560px){html body .dz-nr .fhp-sub{display:none}}
-html body .fhp-av{flex:none;width:52px;height:52px;border-radius:50%;display:grid;place-items:center;background:var(--rpc,var(--ac,#2563eb));color:#fff;font-weight:800;font-size:20px;letter-spacing:.02em}
+html body .fhp-av{flex:none !important;width:52px !important;height:52px !important;min-width:52px !important;min-height:52px !important;max-width:52px !important;max-height:52px !important;border-radius:50% !important;display:grid !important;place-items:center !important;background:var(--rpc,var(--ac,#2563eb)) !important;color:#fff !important;font-weight:800 !important;font-size:20px !important;letter-spacing:.02em !important;overflow:hidden !important}
 html body .fhp-ht{min-width:0;display:flex;flex-direction:column;gap:1px}
 html body .fhp-eb{font-size:11px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--mu)}
 html body .fhp-nm{margin:0;font-size:28px;line-height:1.15;font-weight:800;color:var(--tx);overflow-wrap:anywhere}
