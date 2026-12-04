@@ -113,7 +113,7 @@
       activeSetTab = window.VRSettings.getTab() || "plan";
     }
 
-    if (tab === "Dashboard" || tab === "Holdings" || tab === "Reports") {
+    if (tab === "Dashboard" || tab === "Holdings" || tab === "Reports" || tab === "Family") {
       var gppOv = document.getElementById("gpp-drawer-overlay");
       if (activeGpClientNav && (!gppOv || !gppOv.hidden)) {
         return { id: "gp:Client", group: "goal", title: "Goal Planner \u00B7 Client", crumbs: ["Goal Planner", "Client"] };
@@ -124,6 +124,9 @@
     }
     if (tab === "Holdings") {
       return { id: "gp:Holdings", group: "goal", title: "Goal Planner \u00B7 Holdings", crumbs: ["Goal Planner", "Holdings"] };
+    }
+    if (tab === "Family") {
+      return { id: "gp:Family", group: "goal", title: "Goal Planner \u00B7 Family Info", crumbs: ["Goal Planner", "Family Info"] };
     }
     if (tab === "Reports") {
       var rvLabels = {
@@ -201,6 +204,7 @@
           { id: "gp:Dashboard", label: "Dashboard" },
           { id: "gp:Holdings", label: "Holdings" },
           { id: "gp:Client", label: "Client" },
+          { id: "gp:Family", label: "Family Info" },
           { id: "rv:year", label: "Annual projection", subhead: "Reports" },
           { id: "rv:month", label: "Monthly projection" },
           { id: "rv:int", label: "Interest & income" },

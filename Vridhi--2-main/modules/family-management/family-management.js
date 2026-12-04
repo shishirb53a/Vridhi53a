@@ -97,6 +97,41 @@
       '<div id="fr">' + rows(ctx) + '</div></div>';
   }
 
+  function goalProfileCard(ctx) {
+    var state = ctx.state || {};
+    var ui = ctx.ui || {};
+    var selfMember = (state.members && state.members[0]) || { name: 'Self', age: 48 };
+    var age = Number.isFinite(+selfMember.age) ? Math.round(+selfMember.age) : 48;
+    var maxRet = Math.min(100, age + 60);
+    var ret = Number.isFinite(+state.ret) ? Math.round(+state.ret) : Math.min(maxRet, age + 9);
+    var goal = Number.isFinite(+state.goal) && +state.goal > 0 ? Math.round(+state.goal) : 50000000;
+    var goalCr = +(goal / 1e7).toFixed(4);
+    var start = Number.isFinite(+state.start) ? Math.round(+state.start) : 2026;
+    var end = Number.isFinite(+state.end) ? Math.round(+state.end) : start + 23;
+    var yrsToRet = Math.max(0, ret - age);
+    var retYear = start + yrsToRet;
+    var endAge = age + Math.max(0, end - start);
+    var clientName = String(ctx.clientName || selfMember.name || 'Client').trim();
+    var fmtMoney = typeof ctx.formatMoney === 'function' ? ctx.formatMoney : function (v) { return '₹ ' + Math.round(v).toLocaleString('en-IN'); };
+    var fmtCrore = typeof ctx.formatCrore === 'function' ? ctx.formatCrore : function (v) { return '₹ ' + (v / 1e7).toFixed(2) + ' Cr'; };
+    var hint = fmtMoney(goal) + ' · ' + fmtCrore(goal);
+    return '<div class="card gp-prof-card" data-gp-profile-card>' +
+      '<div class="gp-prof-head"><div><h2>Client Goal Profile</h2>' +
+      '<p class="gp-prof-sub">Saved retirement profile for <b>' + safeHtml(clientName) + '</b>. These values drive your Goal Planner Dashboard and readiness calculations.</p></div>' +
+      (ui.tab === 'Family' ? '<button type="button" class="tbs" data-go="Dashboard">Open Dashboard</button>' : '') +
+      '</div>' +
+      '<div class="gp-prof-grid">' +
+        '<div class="gp-prof-field"><label for="gp-age">Current age</label><input id="gp-age" type="number" inputmode="numeric" min="0" max="99" step="1" value="' + safeHtml(age) + '"></div>' +
+        '<div class="gp-prof-field"><label for="gp-ret">Target retirement age</label><input id="gp-ret" type="number" inputmode="numeric" min="' + safeHtml(age + 1) + '" max="' + safeHtml(maxRet) + '" step="1" value="' + safeHtml(ret) + '"></div>' +
+        '<div class="gp-prof-field"><label for="gp-goal">Target corpus (₹ Cr)</label><input id="gp-goal" type="number" inputmode="decimal" min="0.01" max="100000" step="0.25" value="' + safeHtml(goalCr) + '"><small class="gpp-field-hint" id="gp-goal-hint">' + safeHtml(hint) + '</small></div>' +
+      '</div>' +
+      '<div id="gp-prof-err" class="er" role="alert"></div>' +
+      '<div class="gp-prof-meta">' +
+        '<span>Years to retirement: <b>' + safeHtml(yrsToRet) + ' ' + (yrsToRet === 1 ? 'yr' : 'yrs') + '</b> (Target year ' + safeHtml(retYear) + ')</span>' +
+        '<span>Forecast horizon: <b>' + safeHtml(start) + '–' + safeHtml(end) + '</b> (Age ' + safeHtml(age) + ' to ' + safeHtml(endAge) + ')</span>' +
+      '</div></div>';
+  }
+
   function openEditor(index, ctx) {
     var state = ctx.state, isNew = index == null;
     if (isNew && state.members.length >= 12) {
@@ -182,6 +217,7 @@
 
   window.VRFamily = {
     page: page,
+    goalProfileCard: goalProfileCard,
     rows: rows,
     openEditor: openEditor,
     remove: remove,

@@ -1099,7 +1099,16 @@ test('Goal Planner Client (gp:Client) keeps desktop sidebar and mobile menu reac
   assert.strictEqual(gpIds[0], 'gp:Dashboard');
   assert.strictEqual(gpIds[1], 'gp:Holdings');
   assert.strictEqual(gpIds[2], 'gp:Client');
-  assert.strictEqual(gpIds[3], 'rv:year');
+  assert.strictEqual(gpIds[3], 'gp:Family');
+  assert.strictEqual(gpIds[4], 'rv:year');
+  h.win.VRMobileDrawer.navigate('gp:Family');
+  assert.strictEqual(h.ctx.UI.tab, 'Family', 'Navigating to gp:Family switches UI.tab to Family');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(h.win.VRMobileDrawer.getRoute())), {
+    id: 'gp:Family',
+    group: 'goal',
+    title: 'Goal Planner \u00B7 Family Info',
+    crumbs: ['Goal Planner', 'Family Info']
+  });
 
   // 2. Desktop CSS scopes .gpp-overlay and .gpp-drawer-wide to right of #vr-side (256px) and below z-index 95
   const mqDesktop = sideCss.slice(sideCss.indexOf('@media (min-width: 961px)'));

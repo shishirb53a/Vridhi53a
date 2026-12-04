@@ -201,3 +201,32 @@ html body .fhp-inline-footer .fhp-sm{margin:0}
   html body .fhp-drawer-footer-row{flex-direction:column-reverse;align-items:stretch}
   html body .fhp-drawer-footer-row .gpp-add-client,html body .fhp-drawer-footer-row .fhp-sample-btn{width:100%;max-width:none;margin-left:0;flex:none}
 }
+
+/* Add Client onboarding form grid + Goal Planner Family Info & First-time Dashboard profile summary */
+html body #gpp-f .gpp-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px;margin:10px 0 4px}
+html body #gpp-f .gpp-form-grid label{margin-top:0}
+html body #gpp-f .gpp-field-hint,html body .gp-prof-card .gpp-field-hint{display:block;margin-top:4px;font-size:12px;color:var(--mu);font-variant-numeric:tabular-nums}
+@media (max-width:520px){html body #gpp-f .gpp-form-grid{grid-template-columns:1fr}}
+
+html body .gp-prof-card .gp-prof-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+html body .gp-prof-card .gp-prof-head h2{margin:0}
+html body .gp-prof-card .gp-prof-sub{margin:4px 0 0;color:var(--mu);font-size:13px;line-height:1.45}
+html body .gp-prof-card .gp-prof-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 14px}
+html body .gp-prof-card .gp-prof-field{min-width:0}
+html body .gp-prof-card .gp-prof-field label{display:block;margin:0 0 5px;font-size:13px;font-weight:600;color:var(--tx)}
+html body .gp-prof-card .gp-prof-field input{width:100%;box-sizing:border-box}
+html body .gp-prof-card .gp-prof-meta{display:flex;flex-wrap:wrap;gap:8px 18px;margin-top:12px;padding-top:12px;border-top:1px solid var(--bd);font-size:13px;color:var(--mu);font-variant-numeric:tabular-nums}
+html body .gp-prof-card .gp-prof-meta b{color:var(--tx)}
+@media (max-width:720px){html body .gp-prof-card .gp-prof-grid{grid-template-columns:1fr}}
+
+html body .gp-profile-banner{margin-bottom:16px;padding:16px 18px;border:1px solid var(--bd);border-radius:14px;background:var(--card)}
+html body .gp-profile-banner .gp-pb-top{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;margin-bottom:12px}
+html body .gp-profile-banner .gp-pb-acts{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+html body .gp-profile-banner .gp-pb-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+html body .gp-profile-banner .gp-pb-kpi{padding:10px 12px;border:1px solid var(--bd);border-radius:10px;background:color-mix(in srgb,var(--bg) 60%,var(--card))}
+html body .gp-profile-banner .gp-pb-kpi small{display:block;font-size:11px;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
+html body .gp-profile-banner .gp-pb-kpi b{display:block;margin-top:4px;font-size:16px;font-weight:800;color:var(--tx);font-variant-numeric:tabular-nums}
+html body .gp-profile-banner .gp-pb-kpi span{display:block;margin-top:2px;font-size:12px;color:var(--mu)}
+@media (max-width:820px){html body .gp-profile-banner .gp-pb-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:480px){html body .gp-profile-banner .gp-pb-grid{grid-template-columns:1fr}}
+
