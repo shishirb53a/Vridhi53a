@@ -30,6 +30,7 @@ html body #dsh .dz-rm{margin-top:8px;padding:9px 12px;border-radius:12px}
 html body #dsh .dz-rsc{font-size:20px}
 html body #dsh .dz-rb{margin-top:8px;height:8px}
 html body #dsh .dz-rs{margin-top:5px;font-size:11px}
+html body #dsh .dz-gap-msg{margin-top:8px;padding-top:8px;font-size:12px;line-height:1.45}
 html body #dsh .dz-gp{padding:3px 10px;font-size:11px}
 html body #dsh .dz-ctl{margin-top:8px;gap:8px}
 html body #dsh .dz-box{padding:9px 12px;border-radius:12px}
@@ -70,6 +71,7 @@ html body #dsh .seg button{min-height:28px;padding:3px 12px;font-size:12px}
  html body #dsh .dz-card{padding:9px 12px}
  html body #dsh .dz-kv{font-size:16px}
  html body #dsh .dz-kpi,html body #dsh .dz-rm,html body #dsh .dz-box{padding:7px 10px}
+ html body #dsh .dz-gap-msg{margin-top:6px;padding-top:6px;font-size:11.5px;line-height:1.4}
  html body #dsh .dz-tr{margin-top:14px}
  html body #dsh .dz-tlv{margin-top:8px}
  html body #dsh .dz-bars{gap:6px}
@@ -101,6 +103,7 @@ html body #dsh .seg button{min-height:28px;padding:3px 12px;font-size:12px}
  html body #dsh .dz-kpi{padding:8px 8px}
  html body #dsh .dz-kv{font-size:16px}
  html body #dsh .dz-kc{font-size:11px}
+ html body #dsh .dz-gap-msg{font-size:12.5px;line-height:1.5}
  html body #dsh .dz-ctl{grid-template-columns:1fr;gap:6px}
  html body #dsh .dz-sum{grid-template-columns:1fr 1fr}
  html body #dsh .dz-sum>div:nth-child(2){border-right:0}

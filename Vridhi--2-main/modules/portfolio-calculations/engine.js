@@ -238,8 +238,79 @@
     return res;
   }
 
+  function expectedPlanRoi(state, calcResult) {
+    if (!state || !Array.isArray(state.assets) || !state.assets.length) {
+      return typeof state?.roi === 'number' && Number.isFinite(state.roi) && state.roi >= 0 ? state.roi : null;
+    }
+    const assets = state.assets;
+    const validRate = r => typeof r === 'number' && Number.isFinite(r) && r >= 0;
+    const weightedFrom = getWeight => {
+      let wSum = 0, rSum = 0;
+      for (let i = 0; i < assets.length; i++) {
+        const x = assets[i];
+        if (!x || !validRate(x.ret)) continue;
+        const w = +getWeight(x, i);
+        if (Number.isFinite(w) && w > 0) {
+          wSum += w;
+          rSum += w * x.ret;
+        }
+      }
+      return wSum > 0 ? rSum / wSum : null;
+    };
+    const r0 = calcResult && Array.isArray(calcResult.rows) && calcResult.rows[0] ? calcResult.rows[0] : null;
+    const byStart = weightedFrom((x, i) => (r0 && Array.isArray(r0.v) ? r0.v[i] : x.value));
+    if (byStart != null) return byStart;
+    const rr = calcResult && Array.isArray(calcResult.rows) && Number.isInteger(calcResult.ri) ? calcResult.rows[calcResult.ri] : null;
+    const byRet = rr && Array.isArray(rr.v) ? weightedFrom((x, i) => rr.v[i]) : null;
+    if (byRet != null) return byRet;
+    const byContrib = weightedFrom(x => (x.type === 'gratuity' ? 0 : (+x.add || 0) + (+x.madd || 0) * 12));
+    if (byContrib != null) return byContrib;
+    const byNonGrat = weightedFrom(x => (x.type === 'gratuity' ? 0 : 1));
+    if (byNonGrat != null) return byNonGrat;
+    return weightedFrom(() => 1);
+  }
+
+  function additionalInvestmentRequired(params) {
+    if (!params || typeof params !== 'object') return null;
+    const goal = Number(params.goal);
+    const projected = Number(params.projected);
+    const annualRoi = Number(params.annualRoi);
+    const months = Number(params.months);
+    if (!Number.isFinite(goal) || goal <= 0) return null;
+    if (!Number.isFinite(projected) || projected < 0) return null;
+    if (!Number.isFinite(annualRoi) || annualRoi < 0) return null;
+    if (!Number.isFinite(months) || months <= 0) return null;
+    if (projected >= goal) return null;
+    const shortfall = goal - projected;
+    let rawMonthly;
+    if (annualRoi > 0) {
+      const rm = annualRoi / 12;
+      const factor = (Math.pow(1 + rm, months) - 1) / rm;
+      if (!Number.isFinite(factor) || factor <= 0) return null;
+      rawMonthly = shortfall / factor;
+    } else {
+      rawMonthly = shortfall / months;
+    }
+    if (!Number.isFinite(rawMonthly) || rawMonthly < 0) return null;
+    const eps = 1e-6;
+    const nearest = Math.round(rawMonthly);
+    const monthly = Math.abs(rawMonthly - nearest) < eps ? nearest : Math.ceil(rawMonthly);
+    const annual = monthly * 12;
+    return {
+      goal: goal,
+      projected: projected,
+      shortfall: shortfall,
+      annualRoi: annualRoi,
+      roiPct: annualRoi * 100,
+      months: months,
+      monthly: monthly,
+      annual: annual
+    };
+  }
+
   root.VRCalcCore = {
     mIx: mIx, vm: vm, FYM: FYM, entry: entry, matOf: matOf, fyInfo: fyInfo, mcm: mcm,
-    yrsOf: yrsOf, gratuity: gratuity, calculate: calculate
+    yrsOf: yrsOf, gratuity: gratuity, calculate: calculate,
+    expectedPlanRoi: expectedPlanRoi, additionalInvestmentRequired: additionalInvestmentRequired
   };
 })(window);
