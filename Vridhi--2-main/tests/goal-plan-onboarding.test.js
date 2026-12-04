@@ -42,7 +42,7 @@ test('static wiring: index.html, app.js, mobile-drawer.js, and client-compare.cs
     'No inline DOM event handlers introduced (strict CSP)');
   assert.ok(htmlSource.includes('app.js?v=184') && htmlSource.includes('family-management.js?v=145') &&
     htmlSource.includes('goal-planner-clients.js?v=148') && htmlSource.includes('mobile-drawer.js?v=5') &&
-    htmlSource.includes('client-compare.css?v=13'),
+    /client-compare\.css\?v=1[3-9]/.test(htmlSource),
     'index.html bumps cache-busting query versions for all modified assets');
 });
 

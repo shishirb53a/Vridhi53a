@@ -762,6 +762,23 @@
     z-index: 85;
   }
 
+  html:not(#vrx) body .gpp-drawer.gpp-drawer-wide {
+    max-height: none;
+    border: 0;
+    border-radius: 0;
+    overflow: hidden;
+  }
+
+  html:not(#vrx) body .gpp-drawer.gpp-drawer-wide .gpp-client-list {
+    flex: 1 1 auto;
+    min-height: 0;
+    max-height: none;
+    overflow-x: hidden;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    overscroll-behavior: contain;
+  }
+
   html:not(#vrx) body .gpp-drawer.gpp-drawer-wide .gpp-drawer-header {
     padding-top: 14px;
   }
