@@ -2368,6 +2368,11 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const el = document.getElementById("fhp"); if (!el) return;
     if (typeof UI !== "undefined" && (UI.tab === "Dashboard" || (UI.tab === "Holdings" && UI.hv == null && (!document.querySelector || document.querySelector("#m .hp-head"))) || (UI.tab === "Reports" && (!UI.rv || UI.rv === "year") && document.querySelector && document.querySelector("#m .ap-head"))) && typeof window.gppDashClient === "function") { el.hidden = true; el.innerHTML = ""; return; }
     if (typeof GP !== "undefined" && typeof UI !== "undefined" && GP.includes(UI.tab) && typeof window.gppBarHTML === "function") { el.hidden = false; el.innerHTML = window.gppBarHTML(true); return; }
+    if (typeof UI !== "undefined" && UI.tab === "Retirement planner" && RP.tab === "report" && RP.rv !== "yy") {
+      fhpEnsure();
+      fhpEnsurePortalLazy(true);
+      el.hidden = true; el.innerHTML = ""; return;
+    }
     if (typeof UI !== "undefined" && UI.tab === "Retirement planner" && RP.tab !== "report") {
       fhpEnsure();
       if (String((fhpList().find(p => p.active) || { name: "" }).name || "").trim()) { el.hidden = true; el.innerHTML = ""; return; }
@@ -2630,7 +2635,10 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         + `<td class="gpp-c-act" data-label="">${fhpActionsHTML(p, total)}</td></tr>`
         + (open ? `<tr class="gpp-detail-row" data-fhp-card-detail="${esc(p.id)}"><td colspan="8">${fhpDetailHTML(r)}</td></tr>` : "");
     }).join("");
-    return `<div class="gpp-table-wrap"><table class="gpp-table" data-fhp-table><caption class="gpp-sr">${esc(fhpTr("Clients and plans"))}</caption><thead><tr><th class="gpp-c-sel" scope="col"><span class="gpp-sr">${esc(fhpTr("Select"))}</span></th><th scope="col">${esc(fhpTr("Plan Name"))}</th><th scope="col">${esc(fhpTr("Status"))}</th><th scope="col" class="num">${esc(fhpTr("Corpus Today"))}</th><th scope="col" class="num">${esc(fhpTr("Needed Today"))}</th><th scope="col">${esc(fhpTr("Funded"))} (%)</th><th scope="col">${esc(fhpTr("Lasts Until"))}</th><th scope="col">${esc(fhpTr("Actions"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    const selectableRows = rows.filter(r => r.ok);
+    const targetSel = Math.min(selectableRows.length, FHP_MAXC);
+    const allSelChecked = targetSel > 0 && selectableRows.filter(r => fhpCmpSel.indexOf(r.p.id) > -1).length >= targetSel;
+    return `<div class="gpp-table-wrap"><table class="gpp-table" data-fhp-table><caption class="gpp-sr">${esc(fhpTr("Clients and plans"))}</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-fhp-sel-all aria-label="${esc(fhpTr("Select all visible plans"))}"${selectableRows.length ? "" : " disabled"}${allSelChecked ? " checked" : ""}></th><th scope="col">${esc(fhpTr("Plan Name"))}</th><th scope="col">${esc(fhpTr("Status"))}</th><th scope="col" class="num">${esc(fhpTr("Corpus Today"))}</th><th scope="col" class="num">${esc(fhpTr("Needed Today"))}</th><th scope="col">${esc(fhpTr("Funded"))} (%)</th><th scope="col">${esc(fhpTr("Lasts Until"))}</th><th scope="col">${esc(fhpTr("Actions"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function fhpCmpDefs() {
     return [
@@ -2673,7 +2681,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   function fhpToolbarHTML(n) {
     const ready = n >= FHP_MINC, hint = n < FHP_MINC ? fhpTr("Select 2\u20135 plans to compare") : n > FHP_MAXC ? "" : n + " " + fhpTr("selected");
-    return `<div class="gpp-toolbar"><label class="gpp-search"><span>${esc(fhpTr("Search clients"))}</span><input type="search" data-fhp-search aria-label="${esc(fhpTr("Search clients"))}" value="${esc(fhpQuery)}"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">${esc(hint)}</span>${n ? `<button type="button" class="gpp-act" data-fhp="cmpclear">${esc(fhpTr("Clear"))}</button>` : ""}<button type="button" class="gpp-compare-btn" data-fhp="compare"${ready ? "" : " disabled"}>${esc(fhpTr("Compare"))}${n ? ` (${n})` : ""}</button></div></div>`;
+    return `<div class="gpp-toolbar"><label class="gpp-search"><span class="gpp-sr">${esc(fhpTr("Search clients"))}</span><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-fhp-search aria-label="${esc(fhpTr("Search clients"))}" placeholder="${esc(fhpTr("Search clients..."))}" value="${esc(fhpQuery)}"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">${esc(hint)}</span>${n ? `<button type="button" class="gpp-act" data-fhp="cmpclear">${esc(fhpTr("Clear"))}</button>` : ""}<button type="button" class="gpp-compare-btn" data-fhp="compare"${ready ? "" : " disabled"}><svg width="17" height="17" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-fhp-compare-label>${esc(fhpTr("Compare"))}${n ? ` (${n})` : ""}</span></button></div></div>`;
   }
   function fhpClientsContentHTML(rows) {
     if (!rows.length) return `<p class="gpp-empty">${esc(fhpTr("Add your first client"))}</p>`;
@@ -2763,6 +2771,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       const hideNone = shown > 0 || !q;
       if (n.hidden !== hideNone) n.hidden = hideNone;
     }
+    if (!freshlyRendered || fhpCmpSel.length > 0) fhpSyncSelectAll(rootEl);
   }
   function fhpSetExpanded(open) {
     if (typeof document === "undefined" || !document.querySelectorAll) return;
@@ -3045,6 +3054,23 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }
   });
 
+  function fhpSyncSelectAll(scope) {
+    if (!scope || !scope.querySelectorAll) return;
+    const allBoxes = scope.querySelectorAll("[data-fhp-sel-all]");
+    if (!allBoxes || !allBoxes.length) return;
+    const boxes = Array.from(scope.querySelectorAll("[data-fhp-sel]")).filter(cb => {
+      if (cb.dataset && cb.dataset.fhpIncomplete === "1") return false;
+      const row = cb.closest && cb.closest("[data-fhp-card]");
+      return !(row && row.hidden);
+    });
+    const selCount = boxes.filter(cb => cb.checked).length;
+    const targetCount = Math.min(boxes.length, FHP_MAXC);
+    allBoxes.forEach(allCb => {
+      allCb.disabled = boxes.length === 0;
+      allCb.checked = targetCount > 0 && selCount >= targetCount;
+      allCb.indeterminate = selCount > 0 && selCount < targetCount;
+    });
+  }
   function fhpUpdateSelectionInScope(scope) {
     if (!scope || !scope.querySelector || !scope.querySelectorAll) return false;
     const cmpBtn = scope.querySelector('[data-fhp="compare"]');
@@ -3053,7 +3079,10 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const n = fhpCmpSel.length, maxed = n >= FHP_MAXC, ready = n >= FHP_MINC;
     selHint.textContent = n < FHP_MINC ? fhpTr("Select 2\u20135 plans to compare") : n > FHP_MAXC ? "" : n + " " + fhpTr("selected");
     cmpBtn.disabled = !ready;
-    cmpBtn.textContent = fhpTr("Compare") + (n ? ` (${n})` : "");
+    const cmpLabelText = fhpTr("Compare") + (n ? ` (${n})` : "");
+    const cmpLabelEl = cmpBtn.querySelector ? cmpBtn.querySelector("[data-fhp-compare-label]") : null;
+    if (cmpLabelEl) cmpLabelEl.textContent = cmpLabelText;
+    else cmpBtn.textContent = cmpLabelText;
     let clrBtn = scope.querySelector('[data-fhp="cmpclear"]');
     if (n && !clrBtn && cmpBtn.parentNode && typeof document !== "undefined" && document.createElement) {
       clrBtn = document.createElement("button");
@@ -3082,12 +3111,43 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       const row = cb.closest && cb.closest("[data-fhp-card]");
       if (row && row.classList && row.classList.toggle) row.classList.toggle("is-selected", isSel);
     });
+    fhpSyncSelectAll(scope);
     scope.__fhpHtml = "";
     return true;
   }
 
   document.addEventListener("change", e => {
-    const c = e.target && e.target.matches && e.target.matches("[data-fhp-sel]") ? e.target : null; if (!c) return;
+    const t = e.target;
+    if (t && t.matches && t.matches("[data-fhp-sel-all]")) {
+      const inDrawer = !!(t.closest && t.closest("#fhp-drawer-portal"));
+      const portal = typeof document !== "undefined" && document.getElementById ? document.getElementById("fhp-drawer-portal") : null;
+      const inline = typeof document !== "undefined" && document.querySelector ? document.querySelector("[data-fhp-inline]") : null;
+      const activeScope = (inDrawer ? portal : inline) || document;
+      if (t.checked) {
+        const ids = [];
+        if (activeScope && activeScope.querySelectorAll) {
+          activeScope.querySelectorAll("[data-fhp-sel]").forEach(cb => {
+            if (ids.length >= FHP_MAXC) return;
+            if (cb.dataset && cb.dataset.fhpIncomplete === "1") return;
+            const row = cb.closest && cb.closest("[data-fhp-card]");
+            if (row && row.hidden) return;
+            const cid = cb.dataset && cb.dataset.fhpSel;
+            if (cid && ids.indexOf(cid) < 0) ids.push(cid);
+          });
+        }
+        fhpCmpSel = ids;
+      } else {
+        fhpCmpSel = [];
+      }
+      if ((inDrawer || fhpDrawerOpen) && portal) {
+        if (!fhpUpdateSelectionInScope(portal)) fhpRedrawDrawer();
+      }
+      if (inline) {
+        if (!fhpUpdateSelectionInScope(inline)) fhpRedrawInline();
+      }
+      return;
+    }
+    const c = t && t.matches && t.matches("[data-fhp-sel]") ? t : null; if (!c) return;
     const id = c.dataset.fhpSel, at = fhpCmpSel.indexOf(id);
     if (c.checked) {
       if (at < 0) {
@@ -3126,7 +3186,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function fhpInlineInnerHTML() {
     const L = fhpList(), polSig = fhpPolicySig(), rows = L.map(p => fhpRowData(p, polSig));
     fhpPruneSel(rows);
-    return `${fhpClientsContentHTML(rows)}<div class="fhp-inline-footer">${fhpFooterButtonsHTML()}<p class="fhp-sm"><span>Shishir, Deepak, Dharam, Meera and Arjun, each with a complete plan, for testing. Names already in the list are skipped.</span></p></div>`;
+    return `<div class="gpp-main-card">${fhpClientsContentHTML(rows)}</div>`;
   }
   /* Reports > Clients: unified table + comparison view */
   function fhpCards() {
@@ -3170,8 +3230,8 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         const clients = fhpList(), active = clients.find(p => p.active);
         const label = active ? fhpDisplayName(active.name) : fhpTr("Add person\u2026");
         const infoBtn = typeof window.rptInfo === "function" ? window.rptInfo(fhpTr("Every saved retirement plan. Switch to a plan to see its summary, goals and cash flow."), fhpTr("About Clients")) : "";
-        const headHTML = `<header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><div class="gpp-title-row" style="display:flex;align-items:center;gap:8px"><h2 id="rp-clients-title">Clients</h2>${infoBtn}</div><p>Retirement Planner › Clients</p></div><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">CLIENT</span><button type="button" class="client-trigger fhp-client-trigger" id="fhp-sel" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}"><span class="client-trigger-value">${esc(label)}</span><svg class="client-chevron" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header>`;
-        return `<div class="fh-page rp2-pagew">${headHTML}${fhpCards()}</div>`;
+        const headHTML = `<header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><div class="gpp-title-row"><h2 id="rp-clients-title">${esc(fhpTr("Clients"))}</h2>${infoBtn}</div><p>${esc(fhpTr("Retirement Planner"))} › ${esc(fhpTr("Clients"))}</p></div><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">${esc(fhpTr("Client"))}</span><button type="button" class="client-trigger fhp-client-trigger" id="fhp-sel" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}"><span class="client-trigger-value">${esc(label)}</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header>`;
+        return `<div class="fh-page rp2-pagew rp-clients-page">${headHTML}${fhpCards()}</div>`;
       }
       return `<div class="fh-page rp2-pagew">${mb}<div class="rph"><div>${window.rptHead("Year By Year Status", cur + " \u00b7 retirement plan, year by year: money out, money coming in, and the money left at the end of each year.")}</div><div class="rpr">${sub}</div></div>${ok ? `<div class="hz-sec">${window.hzReport()}</div>` : none}${rp2Nav("report")}</div>`;
     }

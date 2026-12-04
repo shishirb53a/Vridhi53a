@@ -17,9 +17,11 @@ const baseCss = fs.readFileSync(path.join(root, 'modules', 'app-shell', 'base.cs
 // 1. CSS & responsive selector checks
 assert.ok(
   compareCss.includes(':is(.gpp-drawer,.fhp-inline-clients)') &&
+  compareCss.includes(':is(#gpp-drawer,.rp-clients-page) .gpp-head-icon svg') &&
+  compareCss.includes('width:24px;height:24px') &&
   compareCss.includes('.fhp-plan-link') &&
   compareCss.includes('.fhp-drawer-footer-row'),
-  'client-compare.css styles both drawer and inline Retirement Planner Clients views cleanly'
+  'client-compare.css styles both drawer and inline Retirement Planner Clients views and constrains header SVGs cleanly'
 );
 assert.ok(
   plannerPageCss.includes('.fhp.fhp-m .fhp-client-trigger') &&
@@ -469,12 +471,26 @@ function dispatch(listeners, type, evt) {
   context.RPUI.rv = 'clients';
   const inlineHtml = context.fhPage();
   assert.ok(
+    inlineHtml.includes('class="fh-page rp2-pagew rp-clients-page"') &&
+    inlineHtml.includes('<header class="gpp-head">') &&
+    inlineHtml.includes('<svg width="24" height="24" viewBox="0 0 24 24"') &&
+    inlineHtml.includes('class="gpp-main-card"') &&
     inlineHtml.includes('class="fhp-inline-clients" data-fhp-inline') &&
+    inlineHtml.includes('placeholder="Search clients..."') &&
+    inlineHtml.includes('data-fhp-sel-all') &&
     inlineHtml.includes('data-fhp-table') &&
     inlineHtml.includes('class="fhp-plan-link"') &&
-    inlineHtml.includes('data-fhp="switch:feasible"'),
-    'Inline Reports -> Clients renders unified comparison table and plan-name links'
+    inlineHtml.includes('data-fhp="switch:feasible"') &&
+    !inlineHtml.includes('Year by Year') &&
+    !inlineHtml.includes('data-fhp-close') &&
+    !inlineHtml.includes('class="rp2-nav"') &&
+    !inlineHtml.includes('fhp-inline-footer'),
+    'Inline Reports -> Clients renders scoped header card, constrained SVG, toolbar, select-all, and main table without redundant toggles or footer clutter'
   );
+  context.fhpBar();
+  assert.strictEqual(env.headerBarEl.hidden, true, 'Inline Clients hides duplicate #fhp header bar');
+  assert.strictEqual(env.headerBarEl.innerHTML, '', 'Inline Clients clears duplicate #fhp markup');
+  assert.strictEqual(env.portal.__fhpLazy, true, 'Hiding duplicate #fhp keeps drawer portal lazy');
 
   // I. Metric caching avoids redundant engine recalculation on client switch & repeated drawer redraws
   let valCount = 0;
