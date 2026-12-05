@@ -44,7 +44,7 @@ const fresh=(n,opts)=>{
   const start=d.start,end=horizonEnd(start,age,ret);
   return{members:[MB(1,n,'Self',age)],start:start,end:end,ret:ret,retP:ret,hor:d.hor,goal:goal,link:false,grat:{basic:0,svc:0,rem:0,cap:0},policies:[],assets:[]};
 };
-function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;save();render();return true}
+function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;if(typeof window.vrClearRrDomCache==='function')window.vrClearRrDomCache();if(isReadOnly()){window.__vrReportCalcCache=null}else{save()}render();return true}
 function add(name,opts){const P=ensure(),n=nm(name);if(!P)return'Could not add the person.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(Object.keys(P.profiles).length>=MAXP)return'You can keep up to '+MAXP+' people.';if(taken(n,P))return'A person with this name already exists.';const parsed=parseAddProfile(opts);if(!parsed.ok)return parsed.err;const id=uid(n,P);window.gppSync();P.profiles[id]={name:n,d:fresh(n,parsed),created:Date.now()};sw(id,'Holdings');return''}
 function ren(id,name){const P=ensure(),n=nm(name);if(!P||!P.profiles[id])return'Could not rename.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(taken(n,P,id))return'A person with this name already exists.';P.profiles[id].name=n;save();render();return''}
 function dup(id){if(isReadOnly()){toast('This account has read-only access.');return null}const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length>=MAXP)return null;window.gppSync();const src=P.profiles[id];let n=nm(src.name+' (copy)'),i=2;while(taken(n,P))n=nm(src.name).slice(0,24)+' (copy '+i+++')';P.profiles[uid(n,P)]={name:n,d:JSON.parse(JSON.stringify(src.d)),created:Date.now()};save();render();return n}
@@ -87,6 +87,12 @@ window.gppDashClient=function(){
   const clients=list(),active=clients.find(p=>p.active),label=active?displayName(active.name):translate('Add your first client');
   ensurePortalLazy();
   return'<div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" id="gpp-sel" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(label)+'"><span class="client-trigger-value">'+esc(label)+'</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div>'
+};
+window.gppClientSelectHTML=function(){
+  const clients=list();
+  if(!clients.length)return'';
+  const opts=clients.map(p=>'<option value="'+esc(p.id)+'"'+(p.active?' selected':'')+'>'+esc(displayName(p.name))+'</option>').join('');
+  return'<div class="vr-rpt-client"><label class="vr-rpt-client-l" for="vr-rpt-gpp-client">'+esc(translate('Client'))+'</label><select id="vr-rpt-gpp-client" class="vr-rpt-client-sel" data-gpp-report-client aria-label="'+esc(translate('Client'))+'">'+opts+'</select></div>';
 };
 window.gppHeroInner=function(){const P=ensure();if(!P)return'';const p=P.profiles[P.active],m=S.members&&S.members[0],M0=typeof cr==='function'?cr:null,nm=displayName(p.name||'');if(!nm)return'';
   const bits=[];if(m&&Number.isFinite(+m.age))bits.push('Age '+(+m.age));if(Number.isFinite(+S.ret))bits.push('retiring at '+(+S.ret));if(Number.isFinite(+S.goal)&&M0)bits.push('goal '+String(M0(+S.goal)));
@@ -303,6 +309,16 @@ function updateSelectionUI(){
 function applyFilter(){const q=cmpQuery.trim().toLowerCase();let shown=0;document.querySelectorAll('[data-gpp-card]').forEach(row=>{const hit=row.dataset.gppCardName.includes(q);row.hidden=!hit;if(hit)shown++;const d=document.querySelector('[data-gpp-card-detail="'+row.dataset.gppCard+'"]');if(d)d.hidden=!hit});const n=document.querySelector('[data-gpp-none]');if(n)n.hidden=shown>0||!q;updateSelectionUI()}
 document.addEventListener('change',e=>{
   const t=e.target;if(!t)return;
+  if(t.matches&&t.matches('[data-gpp-report-client]')){
+    const id=t.value,P=ensure();
+    if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id)||P.active===id)return;
+    const portal=document.getElementById('gpp-drawer-portal');
+    if(portal)portal.__gppLazy=true;
+    if(!sw(id))return;
+    const ap=ensure();
+    toast(translate('Switched to')+' '+displayName((ap&&ap.profiles[id]?ap.profiles[id]:P.profiles[id]).name));
+    return;
+  }
   if(t.matches&&t.matches('[data-gpp-sel-all]')){
     if(t.checked)cmpSel=Array.from(document.querySelectorAll('[data-gpp-card]')).filter(row=>!row.hidden).slice(0,MAXC).map(row=>row.dataset.gppCard);
     else cmpSel=[];

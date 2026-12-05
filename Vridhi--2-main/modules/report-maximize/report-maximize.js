@@ -236,7 +236,7 @@ function selectedText(sel){
 function detectClient(root,meta){
  if(meta&&meta.client)return String(meta.client).trim();
  if(root&&typeof root.querySelector==='function'){
-  var localSel=root.querySelector('#vod-client,#vp-client,[data-st="client"]');
+  var localSel=root.querySelector('#vr-rpt-gpp-client,#vr-rpt-fhp-client,#vod-client,#vp-client,[data-st="client"]');
   if(localSel){var t=selectedText(localSel);if(t)return t}
  }
  if(typeof document.querySelector==='function'){
@@ -627,7 +627,7 @@ document.addEventListener('keydown',function(e){if(e.key!=='Escape'||!pref)retur
 function allNodesMatch(list,sel){if(!list||!list.length)return true;for(var j=0;j<list.length;j++){var n=list[j];if(!n||n.nodeType!==1||!n.matches||!n.matches(sel))return false}return true}
 new MutationObserver(function(recs){
  if(window.__vrStashingRr)return;
- var IGNORE='#vr-side,#vr-drawer,#vr-drawer-backdrop,#vr-side-bc,#toast,#vr-pdf-frame,.nb,.rtg,.vr-i,.vr-tdy,.vpg,.vsub,.vflt,#ap-mob-host,.vr-aph,#fzs,#rp-max,#rp-pdf,#fh-max,#fh-pdf,#hy-max,#hy-pdf,.kv';
+ var IGNORE='#vr-side,#vr-drawer,#vr-drawer-backdrop,#vr-side-bc,#toast,#vr-pdf-frame,.nb,.rtg,.vr-i,.vr-tdy,.vpg,.vsub,.vflt,#ap-mob-host,.vr-aph,.vr-rpt-client,#fzs,#rp-max,#rp-pdf,#fh-max,#fh-pdf,#hy-max,#hy-pdf,.kv';
  for(var i=0;i<recs.length;i++){
   var r=recs[i],t=r.target;
   if(t&&t.nodeType===3)t=t.parentElement;

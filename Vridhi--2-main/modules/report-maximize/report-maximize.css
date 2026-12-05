@@ -240,6 +240,7 @@ html body .fh-pdf:focus-visible{
   html body .tb,
   html body .msds,
   html body .vr-aph .vr-ctl,
+  html body .vr-rpt-client,
   html body .st-scen-actions,
   html body .st-tb-bar,
   html body .st-bnav{display:none!important}
