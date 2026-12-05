@@ -100,6 +100,12 @@
   function goalProfileCard(ctx) {
     var state = ctx.state || {};
     var ui = ctx.ui || {};
+    if (ctx.hasGoalClient === false) {
+      return '<div class="card gp-prof-card gp-prof-setup" data-gp-profile-card data-gp-unconfigured>' +
+        '<div class="gp-prof-head"><div><h2>Client Goal Profile</h2>' +
+        '<p class="gp-prof-sub">No client goal profile has been set up yet. Create your first client to enter their age, target retirement age, and target corpus.</p></div>' +
+        '<button type="button" class="p" data-gpp="add">+ Start Your Goal Plan</button></div></div>';
+    }
     var selfMember = (state.members && state.members[0]) || { name: 'Self', age: 48 };
     var age = Number.isFinite(+selfMember.age) ? Math.round(+selfMember.age) : 48;
     var maxRet = Math.min(100, age + 60);

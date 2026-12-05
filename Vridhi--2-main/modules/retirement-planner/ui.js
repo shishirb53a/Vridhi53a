@@ -2381,7 +2381,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   const fhpName = n => String(n == null ? "" : n).replace(/\s+/g, " ").trim().slice(0, 30);
   function fhpDefaultName() {
     try { const m = S.members && S.members[0], nm = m && fhpName(m.name); if (nm && nm.toLowerCase() !== "self") return nm; } catch (e) { /* use the fallback */ }
-    return "My plan";
+    return "Primary plan";
   }
   function fhpNewValues() {                       // a complete plan with the app's default retirement values
     const d = {}; for (const f of FHE.FIELDS) d[f.id] = String(f.initial);
@@ -2389,13 +2389,20 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     for (const k of Object.keys(a)) d[k] = String(a[k]);
     return d;
   }
-  function fhpEnsure() {
+  function fhpEnsure(createContainer) {
     if (typeof S === "undefined" || !S) return null;
     let P = S.fhp;
     if (!P || typeof P !== "object" || !P.profiles || !Object.keys(P.profiles).length) {
-      const nm = fhpDefaultName(), id = fhpSlug(nm);
-      const cur = S.fh && S.fh.v ? { v: Object.assign({}, S.fh.v), t: S.fh.t || 0, rep: S.fh.rep ? 1 : 0 } : { v: null, t: 0, rep: 0 };
-      P = S.fhp = { active: id, profiles: { [id]: Object.assign({ name: nm, created: Date.now() }, cur) } };
+      if (S.fh && S.fh.v) {
+        const nm = fhpDefaultName(), id = fhpSlug(nm);
+        const cur = { v: Object.assign({}, S.fh.v), t: S.fh.t || 0, rep: S.fh.rep ? 1 : 0 };
+        P = S.fhp = { active: id, profiles: { [id]: Object.assign({ name: nm, created: Date.now() }, cur) } };
+      } else if (createContainer) {
+        P = S.fhp = { active: "", profiles: {} };
+        return P;
+      } else {
+        return null;
+      }
     }
     if (!Object.prototype.hasOwnProperty.call(P.profiles, P.active)) P.active = Object.keys(P.profiles)[0];
     return P;
@@ -2453,7 +2460,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     return true;
   }
   function fhpAdd(name) {
-    const P = fhpEnsure(), nm = fhpName(name);
+    const P = fhpEnsure(true), nm = fhpName(name);
     if (!P) return "Could not add the client.";
     if (!nm) return "Enter a client name.";
     if (Object.keys(P.profiles).length >= FHP_MAX) return `You can keep up to ${FHP_MAX} clients.`;
@@ -2524,8 +2531,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     { name: "Arjun", o: { age: 62, children: 1, childAge1: 26, classToday1: 12, weddingAge1: 30, retire: 62, preOn: 0, until: 88, corpus: 40000000, monthly: 120000, inc: { amt: 600000, growth: 0, years: 26 }, feeYears1: 0, annualFee1: 0, weddingYears1: 4 } }
   ];
   function fhpLoadSamples() {
-    const P = fhpEnsure(); if (!P) return 0;
-    let added = 0;
+    const P = fhpEnsure(true); if (!P) return 0;
+    const hadActive = !!(P.active && P.profiles[P.active]);
+    let added = 0, firstAdded = "";
     for (const sm of FHP_SAMPLES) {
       if (Object.keys(P.profiles).length >= FHP_MAX || fhpTaken(sm.name, P)) continue;
       const v = {}; for (const f of FHE.FIELDS) v[f.id] = String(f.initial);
@@ -2536,10 +2544,21 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       if (FHE.validateAll(v).length) continue;                    // never store an incomplete sample
       const sid = fhpUniqueId(sm.name, P);
       P.profiles[sid] = { name: sm.name, v, t: Date.now(), rep: 0, created: Date.now() };
+      if (!firstAdded) firstAdded = sid;
       if (!P.profiles[P.active]) P.active = sid;
       added++;
     }
     if (!added) return 0;
+    if (!hadActive && firstAdded) {
+      const q = P.profiles[firstAdded];
+      P.active = firstAdded;
+      S.fh = q && q.v ? { v: Object.assign({}, q.v), t: q.t || 0, rep: q.rep ? 1 : 0 } : null;
+      fhpResetWizardBuffers();
+      memo = { key: "", r: null }; simAge = null; RPT.tab = null;
+      RP.sel = -1;
+      hpReset();
+      syncFromState();
+    }
     fhpInlineVer++;
     if (typeof save === "function") save();
     fhpInMutation = true;
@@ -2566,8 +2585,12 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       el.hidden = true; el.innerHTML = ""; return;
     }
     if (typeof UI !== "undefined" && UI.tab === "Retirement planner" && typeof RP !== "undefined" && RP && RP.tab !== "report") {
-      fhpEnsure();
-      if (String((fhpList().find(p => p.active) || { name: "" }).name || "").trim()) { el.hidden = true; el.innerHTML = ""; return; }
+      const L = fhpList();
+      if (!L.length) {
+        if (typeof fhpEnsurePortalLazy === "function") fhpEnsurePortalLazy(true);
+        el.hidden = true; el.innerHTML = ""; return;
+      }
+      if (String((L.find(p => p.active) || { name: "" }).name || "").trim()) { el.hidden = true; el.innerHTML = ""; return; }
     }
     const on = typeof UI !== "undefined" && (UI.tab === "Retirement planner" || UI.tab === "RP Reports");
     const P = on ? fhpEnsure() : null;
@@ -2585,7 +2608,8 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   function hpState() {
     const P = fhpEnsure(); if (!P) return null;
-    const pr = P.profiles[P.active], L = typeof window.gppHoldingList === "function" ? window.gppHoldingList() : [];
+    const pr = P.profiles[P.active]; if (!pr) return null;
+    const L = typeof window.gppHoldingList === "function" ? window.gppHoldingList() : [];
     const h = pr.hold && typeof pr.hold === "object" ? pr.hold : {}, nm = String(pr.name || "").trim().toLowerCase();
     const cl = (h.gp ? L.find(c => c.id === h.gp) : null) || L.find(c => String(c.name).trim().toLowerCase() === nm) || null;
     const ids = cl && h.gp === cl.id && Array.isArray(h.ids) ? h.ids.map(String) : [];
@@ -2907,7 +2931,9 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     return `<div class="gpp-toolbar${open ? " vf-open" : ""}" data-fhp-toolbar><label class="gpp-search"><span class="gpp-sr">${esc(fhpTr("Search clients"))}</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-fhp-search aria-label="${esc(fhpTr("Search clients"))}" placeholder="${esc(fhpTr("Search clients..."))}" value="${esc(fhpQuery)}"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">${esc(hint)}</span>${n ? `<button type="button" class="gpp-act" data-fhp="cmpclear">${esc(fhpTr("Clear"))}</button>` : ""}<button type="button" class="gpp-compare-btn" data-fhp="compare"${ready ? "" : " disabled"}><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-fhp-compare-label>${esc(fhpTr("Compare"))}${n ? ` (${n})` : ""}</span></button></div></div>`;
   }
   function fhpClientsContentHTML(rows) {
-    if (!rows.length) return `<p class="gpp-empty">${esc(fhpTr("Add your first client"))}</p>`;
+    if (!rows.length) {
+      return `<div class="gpp-empty-box"><p class="gpp-empty">${esc(fhpTr("No clients yet. Add your first client or load sample plans to get started."))}</p><div class="gpp-empty-acts"><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button><button type="button" class="gpp-act fhp-sample-btn" data-fhp="samples">${esc(fhpTr("Load 5 sample clients"))}</button></div></div>`;
+    }
     const showCmp = fhpCmpMode && fhpCmpSel.length >= FHP_MINC;
     if (!showCmp) fhpCmpMode = false;
     if (showCmp) return fhpCompareHTML(rows);
@@ -2920,7 +2946,6 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   window.fhpDrawerHTML = function () {
     const L = fhpList(), polSig = fhpPolicySig(), rows = L.map(p => fhpRowData(p, polSig));
     fhpPruneSel(rows);
-    if (!L.length) fhpDrawerOpen = true;
     const main = fhpClientsContentHTML(rows);
     return `<div class="gpp-overlay" id="fhp-drawer-overlay" data-fhp-overlay${fhpDrawerOpen ? "" : " hidden"}><section class="gpp-drawer gpp-drawer-wide" id="fhp-drawer" role="dialog" aria-modal="true" aria-labelledby="fhp-drawer-title" tabindex="-1"><header class="gpp-drawer-header"><h2 id="fhp-drawer-title">${esc(fhpTr("Clients"))}</h2><button type="button" class="gpp-close vr-ib vr-ib-close" data-fhp-close title="${esc(fhpTr("Close"))}" aria-label="${esc(fhpTr("Close"))}"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></svg></button></header><div class="gpp-client-list" data-fhp-client-list>${main}</div><footer class="gpp-drawer-footer">${fhpFooterButtonsHTML()}</footer></section></div>`;
   };
@@ -3114,7 +3139,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   function fhpBarHTML(top) {
     const id = top ? "fhp-sel" : "fhp-sel-m", clients = fhpList(), active = clients.find(p => p.active);
-    const label = active ? fhpDisplayName(active.name) : fhpTr("Add person\u2026");
+    const label = active ? fhpDisplayName(active.name) : fhpTr("Add your first client");
     fhpEnsurePortalLazy(top);
     const T = value => esc(fhpTr(value));
     return `<span class="fhp-l" id="${id}-label">${T("Client")}</span><button type="button" class="client-trigger fhp-client-trigger" id="${id}" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}" aria-label="${T("Client")}: ${esc(label)}"><span class="client-trigger-value" id="${id}-value">${esc(label)}</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button>`;
@@ -3128,7 +3153,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   }
   window.fhpClientSelectHTML = fhpClientSelectHTML;
   function fhpNameDialog(mode, id) {
-    const P = fhpEnsure(), cur = mode === "ren" && P.profiles[id] ? P.profiles[id].name : "";
+    const P = fhpEnsure(), cur = mode === "ren" && P && P.profiles[id] ? P.profiles[id].name : "";
     dg.className = "";
     dg.__fhOpenId = 0;
     dg.innerHTML = `<h2>${mode === "ren" ? "Rename person" : "Add person"}</h2><form id="fhp-f" novalidate data-mode="${mode}" data-id="${esc(id || "")}"><p class="fh-note">${mode === "ren" ? "Change the name shown in the client list." : "Opens the Create Your Retirement Planner pop-up for this person so you can set up their plan."}</p><label for="fhp-n">Name</label><input id="fhp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="${esc(cur)}"><div class="fh-err" id="fhp-e" role="alert"></div><div class="tb"><button type="button" id="fhp-x">Cancel</button><button type="submit" class="p">${mode === "ren" ? "Save" : "Create"}</button></div></form>`;
@@ -3247,12 +3272,12 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     }
     if (e.target && e.target.id === "fhp-x") { dg.close(); return; }
     const b = e.target && e.target.closest && e.target.closest("[data-fhp]"); if (!b) return;
-    const [act, id] = b.dataset.fhp.split(":"), P = fhpEnsure(); if (!P) return;
+    const [act, id] = b.dataset.fhp.split(":"), P = fhpEnsure(act === "add" || act === "samples"); if (!P) return;
     const inDrawer = !!(b.closest && b.closest("#fhp-drawer-portal"));
     const redrawTarget = () => { if (inDrawer || fhpDrawerOpen) fhpRedrawDrawer(); if (document.querySelector && document.querySelector("[data-fhp-inline]")) fhpRedrawInline(); };
     if (act === "add") {
       if (Object.keys(P.profiles).length >= FHP_MAX) { if (typeof toast === "function") toast(`Maximum ${FHP_MAX} family members`); return; }
-      fhpAddReturnFocus = fhpDrawerOpen ? (fhpReturnFocusId || "fhp-sel") : (b.dataset.fhpPickerAdd || null);
+      fhpAddReturnFocus = fhpDrawerOpen ? (fhpReturnFocusId || "fhp-sel") : (b.dataset.fhpPickerAdd || b.id || null);
       if (fhpDrawerOpen) fhpCloseDrawer(false, true);
       fhpNameDialog("add");
     } else if (act === "mflt") {
@@ -3511,23 +3536,36 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
 
   window.fhPage = function () {
     const sv = savedState(), ok = !!(sv && FHE.validateAll(sv.v).length === 0);
-    const cur = (fhpList().find(p => p.active) || { name: "" }).name;
+    const clients = fhpList(), active = clients.find(p => p.active), cur = (active || { name: "" }).name;
     if (RP.tab === "report") {
       const view = RP.rv === "yy" ? "yy" : "clients";
       const none = `<div class="card em">No saved retirement plan yet. Open <b>Edit Inputs</b> below, answer the steps and press <b>Finish</b>.</div>`;
       const mb = `<div class="fhp fhp-m">${fhpBarHTML(false)}</div>`;
       if (view === "clients") {
-        const clients = fhpList(), active = clients.find(p => p.active);
-        const label = active ? fhpDisplayName(active.name) : fhpTr("Add person\u2026");
+        const label = active ? fhpDisplayName(active.name) : fhpTr("Add your first client");
         const infoBtn = typeof window.rptInfo === "function" ? window.rptInfo(fhpTr("Every saved retirement plan. Switch to a plan to see its summary, goals and cash flow."), fhpTr("About Clients")) : "";
         const headHTML = `<header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><div class="gpp-title-row"><h2 id="rp-clients-title">${esc(fhpTr("Clients"))}</h2>${infoBtn}</div><p>${esc(fhpTr("Retirement Planner"))} › ${esc(fhpTr("Clients"))}</p></div><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">${esc(fhpTr("Client"))}</span><button type="button" class="client-trigger fhp-client-trigger" id="fhp-sel-page" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(label)}"><span class="client-trigger-value">${esc(label)}</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header>`;
         return `<div class="fh-page rp2-pagew rp-clients-page">${headHTML}${fhpCards()}</div>`;
+      }
+      if (!clients.length) {
+        fhpEnsurePortalLazy(true);
+        const yyEmpty = `<div class="card em"><p>${esc(fhpTr("No clients yet. Add your first client or load sample plans to view the year-by-year projection."))}</p><div class="gpp-empty-acts"><button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button><button type="button" class="gpp-act fhp-sample-btn" data-fhp="samples">${esc(fhpTr("Load 5 sample clients"))}</button></div></div>`;
+        return `<div class="fh-page rp2-pagew">${yyEmpty}${rp2Nav("report")}</div>`;
       }
       return `<div class="fh-page rp2-pagew">${ok ? "" : mb}${ok ? `<div class="hz-sec">${window.hzReport()}</div>` : none}${rp2Nav("report")}</div>`;
     }
     const none = rp2Welcome();
     ensureSxCss();
-    return `<div class="fh-page rp2-page">${String(cur || "").trim() ? "" : `<div class="fhp fhp-m">${fhpBarHTML(false)}</div>`}${clientHero(cur, sv && sv.v)}${ok ? `<div class="rptv" id="rptv">${rptInner()}</div>` : none}${rp2Nav("status")}</div>`;
+    let topBlock = "";
+    if (!String(cur || "").trim()) {
+      fhpEnsurePortalLazy(true);
+      const addLbl = fhpTr("Add your first client");
+      topBlock = `<header class="gp-profile-banner gp-profile-setup" role="region" aria-label="${esc(fhpTr("Retirement plan setup"))}">` +
+        `<div class="dz-who"><span class="fhp-av sm" aria-hidden="true">+</span><div class="fhp-ht"><span class="fhp-eb">${esc(fhpTr("Retirement planner"))}</span><h2 class="fhp-nm sm">${esc(fhpTr("Set up your first client retirement plan"))}</h2></div></div>` +
+        `<div class="gp-profile-right"><div class="dz-client"><span class="dz-client-l">${esc(fhpTr("Client"))}</span><button type="button" class="client-trigger fhp-client-trigger" id="fhp-sel-setup" data-fhp-drawer-trigger aria-expanded="${fhpDrawerOpen}" aria-controls="fhp-drawer" title="${esc(addLbl)}" aria-label="${esc(fhpTr("Client"))}: ${esc(addLbl)}"><span class="client-trigger-value">${esc(addLbl)}</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div>` +
+        `<button type="button" class="gpp-add-client" data-fhp="add"><span aria-hidden="true">+</span>${esc(fhpTr("Start Your Retirement Plan"))}</button></div></header>`;
+    }
+    return `<div class="fh-page rp2-page">${topBlock}${clientHero(cur, sv && sv.v)}${ok ? `<div class="rptv" id="rptv">${rptInner()}</div>` : none}${rp2Nav("status")}</div>`;
   };
 
   document.addEventListener("click", e => {
@@ -3539,7 +3577,13 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
 
   document.addEventListener("click", e => {
     const b = e.target.closest && e.target.closest("[data-fh-open]");
-    if (b) fhOpen(b.dataset.fhOpen);
+    if (!b) return;
+    if (!fhpList().length) {
+      fhpAddReturnFocus = null;
+      fhpNameDialog("add");
+      return;
+    }
+    fhOpen(b.dataset.fhOpen);
   });
 
   let fhOpenSeq = 0;

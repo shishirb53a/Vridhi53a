@@ -7,10 +7,33 @@ const slug=n=>String(n).toLowerCase().trim().replace(/[^a-z0-9]+/g,'-').replace(
 const nm=n=>String(n==null?'':n).replace(/\s+/g,' ').trim().slice(0,30);
 const displayName=n=>{const s=String(n==null?'':n).trim();if(!s)return'';if(/[_-]/.test(s)&&!/\s/.test(s))return s.split(/[_-]+/).filter(Boolean).map(w=>w.charAt(0).toUpperCase()+w.slice(1)).join(' ');return s};
 const snap=s=>{const o={};for(const k of KEYS)o[k]=JSON.parse(JSON.stringify(s[k]));return o};
-const defName=()=>{try{const m=S.members&&S.members[0],n=m&&nm(m.name);if(n&&n.toLowerCase()!=='self')return n}catch(e){}return'My portfolio'};
+const defName=()=>{try{const m=S.members&&S.members[0],n=m&&nm(m.name);if(n&&n.toLowerCase()!=='self')return n}catch(e){}return'Primary portfolio'};
 let drawerOpen=false,drawerCloseTimer=0;
 function translate(key){return typeof tr==='function'?tr(key):key}
-function ensure(){if(typeof S==='undefined'||!S)return null;let P=S.gpp;if(!P||!P.profiles||!Object.keys(P.profiles).length){const n=defName(),id=slug(n);P=S.gpp={active:id,profiles:{[id]:{name:n,d:snap(S),created:Date.now()}}}}if(!Object.prototype.hasOwnProperty.call(P.profiles,P.active))P.active=Object.keys(P.profiles)[0];return P}
+function hasLegacyData(){
+  if(typeof S==='undefined'||!S)return false;
+  if(Array.isArray(S.assets)&&S.assets.length>0)return true;
+  try{const m=S.members&&S.members[0],n=m&&nm(m.name);if(n&&n.toLowerCase()!=='self')return true}catch(e){}
+  return false;
+}
+function ensure(createContainer){
+  if(typeof S==='undefined'||!S)return null;
+  let P=S.gpp;
+  if(P&&typeof P==='object'&&P.profiles&&Object.keys(P.profiles).length){
+    if(!Object.prototype.hasOwnProperty.call(P.profiles,P.active))P.active=Object.keys(P.profiles)[0];
+    return P;
+  }
+  if(hasLegacyData()){
+    const n=defName(),id=slug(n);
+    P=S.gpp={active:id,profiles:{[id]:{name:n,d:snap(S),created:Date.now()}}};
+    return P;
+  }
+  if(createContainer){
+    P=S.gpp={active:null,profiles:{}};
+    return P;
+  }
+  return null;
+}
 window.gppSync=function(){const P=S&&S.gpp,pr=P&&P.profiles&&P.profiles[P.active];if(pr)pr.d=snap(S)};
 const list=()=>{const P=ensure();return P?Object.keys(P.profiles).map(id=>Object.assign({id,active:id===P.active},P.profiles[id])):[]};
 window.gppClientList=()=>list().map(p=>({id:p.id,name:p.name}));
@@ -44,8 +67,8 @@ const fresh=(n,opts)=>{
   const start=d.start,end=horizonEnd(start,age,ret);
   return{members:[MB(1,n,'Self',age)],start:start,end:end,ret:ret,retP:ret,hor:d.hor,goal:goal,link:false,grat:{basic:0,svc:0,rem:0,cap:0},policies:[],assets:[]};
 };
-function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.hv=null;UI.hpMenu=null;UI.fq='';UI.frl='All';UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;if(typeof window.vrClearRrDomCache==='function')window.vrClearRrDomCache();if(isReadOnly()){window.__vrReportCalcCache=null}else{save()}render();return true}
-function add(name,opts){const P=ensure(),n=nm(name);if(!P)return'Could not add the person.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(Object.keys(P.profiles).length>=MAXP)return'You can keep up to '+MAXP+' people.';if(taken(n,P))return'A person with this name already exists.';const parsed=parseAddProfile(opts);if(!parsed.ok)return parsed.err;const id=uid(n,P);window.gppSync();P.profiles[id]={name:n,d:fresh(n,parsed),created:Date.now()};sw(id,'Holdings');return''}
+function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;if(P.active&&P.active!==id&&P.profiles[P.active])window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.hv=null;UI.hpMenu=null;UI.fq='';UI.frl='All';UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;if(typeof window.vrClearRrDomCache==='function')window.vrClearRrDomCache();if(isReadOnly()){window.__vrReportCalcCache=null}else{save()}render();return true}
+function add(name,opts){const P=ensure(true),n=nm(name);if(!P)return'Could not add the person.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(Object.keys(P.profiles).length>=MAXP)return'You can keep up to '+MAXP+' people.';if(taken(n,P))return'A person with this name already exists.';const parsed=parseAddProfile(opts);if(!parsed.ok)return parsed.err;const id=uid(n,P);if(P.active&&P.profiles[P.active])window.gppSync();P.profiles[id]={name:n,d:fresh(n,parsed),created:Date.now()};P.active=id;sw(id,'Holdings');return''}
 function ren(id,name){const P=ensure(),n=nm(name);if(!P||!P.profiles[id])return'Could not rename.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(taken(n,P,id))return'A person with this name already exists.';P.profiles[id].name=n;save();render();return''}
 function dup(id){if(isReadOnly()){toast('This account has read-only access.');return null}const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length>=MAXP)return null;window.gppSync();const src=P.profiles[id];let n=nm(src.name+' (copy)'),i=2;while(taken(n,P))n=nm(src.name).slice(0,24)+' (copy '+i+++')';P.profiles[uid(n,P)]={name:n,d:JSON.parse(JSON.stringify(src.d)),created:Date.now()};save();render();return n}
 function del(id){if(isReadOnly()){toast('This account has read-only access.');return null}const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length<2)return null;window.gppSync();const snapP=P.profiles[id],was=P.active===id;delete P.profiles[id];if(was)sw(Object.keys(P.profiles)[0]);else{save();render()}return{id,snap:snapP,was}}
@@ -205,10 +228,10 @@ function toolbarHTML(n,total){
   return'<div class="gpp-toolbar" id="gpp-mob-toolbar"><label class="gpp-search"><span class="gpp-sr">'+esc(translate('Search clients'))+'</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-gpp-search aria-label="'+esc(translate('Search clients'))+'" placeholder="'+esc(translate('Search clients...'))+'" value="'+esc(cmpQuery)+'"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">'+esc(hint)+'</span><button type="button" class="gpp-act" data-gpp="cmpclear"'+(n?'':' hidden')+'>'+esc(translate('Clear'))+'</button><button type="button" class="gpp-compare-btn" data-gpp="compare"'+(ready?'':' disabled')+'><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-gpp-compare-label>'+esc(translate('Compare'))+(n?' ('+n+')':'')+'</span></button></div></div>'}
 window.gppDrawerHTML=function(){
   const L=list(),polSig=currentPolSig(),rows=L.map(p=>rowData(p,polSig)),best=bestId(rows);pruneSel();
-  if(!L.length)drawerOpen=true;
   const showCmp=cmpMode&&cmpSel.length>=MINC;if(!showCmp)cmpMode=false;
   const fltOpen=!showCmp&&L.length>0&&(mobFiltersOpen||!!cmpQuery.trim()||cmpSel.length>0);
-  const main=showCmp?compareHTML(rows):(L.length?mobCardHeadHTML(L.length)+toolbarHTML(cmpSel.length,L.length)+tableHTML(rows,best)+'<p class="gpp-none" data-gpp-none hidden>'+esc(translate('No clients match your search.'))+'</p>':'<p class="gpp-empty">'+esc(translate('Add your first client'))+'</p>');
+  const emptyHTML='<div class="gpp-empty-box"><p class="gpp-empty">'+esc(translate('No clients yet. Set up your first client goal profile to begin tracking holdings and retirement readiness.'))+'</p><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Start Your Goal Plan'))+'</button></div>';
+  const main=showCmp?compareHTML(rows):(L.length?mobCardHeadHTML(L.length)+toolbarHTML(cmpSel.length,L.length)+tableHTML(rows,best)+'<p class="gpp-none" data-gpp-none hidden>'+esc(translate('No clients match your search.'))+'</p>':emptyHTML);
   const active=L.find(p=>p.active),activeName=active?displayName(active.name):translate('Add your first client');
   return'<div class="gpp-overlay" id="gpp-drawer-overlay" data-gpp-overlay'+(drawerOpen?'':' hidden')+'><section class="gpp-drawer gpp-drawer-wide" id="gpp-drawer" role="dialog" aria-modal="true" aria-labelledby="gpp-drawer-title" tabindex="-1"><header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><h2 id="gpp-drawer-title">'+esc(translate('Clients'))+'</h2><p>'+esc(translate('Wealth Management & Goal Plans'))+'</p></div><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Start Your Goal Plan'))+'</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(activeName)+'"><span class="client-trigger-value">'+esc(activeName)+'</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header><div class="gpp-client-list" data-gpp-client-list><div class="gpp-main-card'+(fltOpen?' vf-open':'')+'">'+main+'</div></div></section></div>'};
 
@@ -224,19 +247,22 @@ function syncGoalDialogHint(){
   if(g&&h)h.textContent=goalHintText(g.value);
 }
 function nameDialog(mode,id){
-  const P=ensure(),cur=mode==='ren'&&P.profiles[id]?P.profiles[id].name:'';
-  const d=typeof DEF==='function'?DEF():{ret:57,goal:50000000,members:[{age:48}]};
-  const defAge=(d.members&&d.members[0]&&Number.isFinite(+d.members[0].age))?Math.round(+d.members[0].age):48;
-  const defRet=Number.isFinite(+d.ret)?Math.round(+d.ret):57;
-  const defGoalCr=Number.isFinite(+d.goal)&&+d.goal>0?+(+d.goal/1e7).toFixed(4):5;
+  const P=ensure(),cur=mode==='ren'&&P&&P.profiles[id]?P.profiles[id].name:'';
   dg.className='';
   if(mode==='ren'){
     dg.innerHTML='<h2>'+esc(translate('Rename'))+'</h2><form id="gpp-f" novalidate data-mode="ren" data-id="'+esc(id||'')+'"><p class="fh-note">'+esc(translate('Change the name shown in the client list.'))+'</p><label for="gpp-n">'+esc(translate('Name'))+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value="'+esc(cur)+'"><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+esc(translate('Cancel'))+'</button><button type="submit" class="p">'+esc(translate('Save'))+'</button></div></form>';
   }else{
-    dg.innerHTML='<h2>'+esc(translate('Add client'))+'</h2><form id="gpp-f" novalidate data-mode="add" data-id=""><p class="fh-note">'+esc(translate('Set up the client profile and retirement goal. These values are saved to Family Info and drive the Goal Planner Dashboard.'))+'</p><label for="gpp-n">'+esc(translate('Client name'))+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value=""><div class="gpp-form-grid"><div><label for="gpp-age">'+esc(translate('Current age'))+'</label><input id="gpp-age" type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="e.g. 35" value="'+defAge+'"></div><div><label for="gpp-ret">'+esc(translate('Target retirement age'))+'</label><input id="gpp-ret" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="e.g. 60" value="'+defRet+'"></div></div><label for="gpp-goal">'+esc(translate('Target corpus (₹ Cr)'))+'</label><input id="gpp-goal" type="number" inputmode="decimal" min="0.01" max="100000" step="0.25" placeholder="e.g. 5" value="'+defGoalCr+'"><small class="gpp-field-hint" id="gpp-goal-hint">'+esc(goalHintText(defGoalCr))+'</small><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+esc(translate('Cancel'))+'</button><button type="submit" class="p">'+esc(translate('Create'))+'</button></div></form>';
+    dg.innerHTML='<h2>'+esc(translate('Add client'))+'</h2><form id="gpp-f" novalidate data-mode="add" data-id=""><p class="fh-note">'+esc(translate('Set up the client profile and retirement goal. These values are saved to Family Info and drive the Goal Planner Dashboard.'))+'</p><label for="gpp-n">'+esc(translate('Client name'))+'</label><input id="gpp-n" maxlength="30" autocomplete="off" placeholder="e.g. Deepak" value=""><div class="gpp-form-grid"><div><label for="gpp-age">'+esc(translate('Current age'))+'</label><input id="gpp-age" type="number" inputmode="numeric" min="0" max="99" step="1" placeholder="e.g. 35" value=""></div><div><label for="gpp-ret">'+esc(translate('Target retirement age'))+'</label><input id="gpp-ret" type="number" inputmode="numeric" min="1" max="100" step="1" placeholder="e.g. 60" value=""></div></div><label for="gpp-goal">'+esc(translate('Target corpus (₹ Cr)'))+'</label><input id="gpp-goal" type="number" inputmode="decimal" min="0.01" max="100000" step="0.25" placeholder="e.g. 5" value=""><small class="gpp-field-hint" id="gpp-goal-hint">'+esc(goalHintText(''))+'</small><div class="fh-err" id="gpp-e" role="alert"></div><div class="tb"><button type="button" id="gpp-x">'+esc(translate('Cancel'))+'</button><button type="submit" class="p">'+esc(translate('Create'))+'</button></div></form>';
   }
   dg.showModal();syncGoalDialogHint();const i=document.getElementById('gpp-n');if(i){i.focus();i.select()}
 }
+function openAddDialog(returnFocusId){
+  const P=ensure(true);
+  if(isReadOnly()){toast('This account has read-only access.');return}
+  if(P&&Object.keys(P.profiles).length>=MAXP){toast('Maximum 12 family members');return}
+  gppAddReturnFocus=returnFocusId||'gpp-sel';drawerOpen=false;closeDrawer(false,true);nameDialog('add');
+}
+window.gppOpenAddClient=()=>openAddDialog('gpp-sel');
 let gppAddReturnFocus=null,openHoldingAfterDg=false;
 if(dg&&typeof dg.addEventListener==='function'){
   dg.addEventListener('close',()=>{
@@ -297,11 +323,9 @@ document.addEventListener('click',e=>{
   if(card&&!(t.closest('button,summary,details,input,label,.gpp-c-sel,.gpp-c-act'))){switchAndClose(card.dataset.gppCard);return}
   if(t.id==='gpp-x'){dg.close();return}
   const b=t.closest&&t.closest('[data-gpp]');if(!b)return;
-  const [act,id]=b.dataset.gpp.split(':'),P=ensure();if(!P)return;
+  const [act,id]=b.dataset.gpp.split(':'),P=ensure(act==='add');if(!P)return;
   if(act==='add'){
-    if(isReadOnly()){toast('This account has read-only access.');return}
-    if(Object.keys(P.profiles).length>=MAXP){toast('Maximum 12 family members');return}
-    gppAddReturnFocus='gpp-sel';drawerOpen=false;closeDrawer(false,true);nameDialog('add')
+    openAddDialog('gpp-sel')
   }
   else if(act==='mflt'){
     mobFiltersOpen=!mobFiltersOpen;

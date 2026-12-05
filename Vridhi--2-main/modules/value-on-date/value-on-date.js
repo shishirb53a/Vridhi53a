@@ -40,7 +40,7 @@ function activePlan(){
  if(typeof S==='undefined'||!S)return null;
  var g=S.gpp,id=(g&&g.active)||'current',prof=g&&g.profiles&&g.profiles[id],
  state=(prof&&prof.d&&prof.d.start!=null)?prof.d:S,
- name=(prof&&prof.name)?String(prof.name):(window.gppActiveName?window.gppActiveName():'My portfolio');
+ name=(prof&&prof.name)?String(prof.name):(window.gppActiveName?window.gppActiveName():'');
  return{id:id,name:name,active:true,state:state}
 }
 function selectedPlans(){var p=activePlan();return p?[p]:[]}
