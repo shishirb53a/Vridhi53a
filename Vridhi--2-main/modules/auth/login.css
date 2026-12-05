@@ -100,7 +100,7 @@ html body #lg#lg#lg .lc {
   width: min(420px, 100%);
   box-sizing: border-box;
   margin: auto;
-  padding: 40px 36px 26px;
+  padding: 36px 36px 26px;
   overflow: hidden;
   border: 1px solid #dce3ec !important;
   border-radius: 16px !important;
@@ -110,14 +110,6 @@ html body #lg#lg#lg .lc {
               0 12px 28px -12px rgba(15, 23, 42, .16),
               0 34px 70px -28px rgba(11, 27, 51, .28) !important;
   transition: none;
-}
-
-html body #lg#lg#lg .lc::before {
-  content: "";
-  position: absolute;
-  inset: 0 0 auto 0;
-  height: 4px;
-  background: linear-gradient(90deg, #0b1b33 0%, #0f2a4a 55%, #7c8da3 100%) !important;
 }
 
 /* ---------- Brand ---------- */
@@ -244,7 +236,7 @@ html body #lg#lg#lg .fl input:focus + label {
 }
 
 html body #lg#lg#lg .fl.pw input {
-  padding-right: 74px !important;
+  padding-right: 48px !important;
 }
 
 html body #lg#lg#lg .fl.pw button {
@@ -252,17 +244,33 @@ html body #lg#lg#lg .fl.pw button {
   top: 50%;
   right: 9px;
   transform: translateY(-50%);
-  min-height: 0 !important;
-  padding: 6px 9px !important;
+  width: 36px !important;
+  min-width: 36px !important;
+  height: 36px !important;
+  min-height: 36px !important;
+  padding: 0 !important;
+  display: inline-flex !important;
+  align-items: center;
+  justify-content: center;
   border: 0 !important;
   border-radius: 7px !important;
   background: transparent !important;
   color: #0f2a4a !important;
   box-shadow: none !important;
-  font-size: 12.5px !important;
-  font-weight: 600 !important;
   cursor: pointer;
   transition: background-color .16s ease;
+}
+
+html body #lg#lg#lg .fl.pw button svg {
+  width: 18px;
+  height: 18px;
+  display: block;
+  flex: none;
+  pointer-events: none;
+}
+
+html body #lg#lg#lg .fl.pw button svg[hidden] {
+  display: none !important;
 }
 
 html body #lg#lg#lg .fl.pw button:hover {

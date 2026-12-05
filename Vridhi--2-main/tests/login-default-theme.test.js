@@ -50,6 +50,8 @@ console.log('Running Login Page Default Theme isolation tests...');
   assert.ok(!/prefers-color-scheme:\s*dark/i.test(loginCss),
     'login.css contains zero OS dark-mode overrides');
 
+  assert.ok(!/\.lc::?before\b/.test(loginCss),
+    'login.css omits top accent line (.lc::before) on login card');
   assert.ok(loginCss.includes('html[lang="hi"] body #lg#lg#lg'),
     'login.css preserves Hindi Devanagari font fallback');
   assert.ok(loginCss.includes('@media (max-width: 480px)') &&
@@ -230,4 +232,99 @@ console.log('Running Login Page Default Theme isolation tests...');
   console.log('  PASS: theme.js, professional-themes.js, and appearance-pro.js isolate login and restore user theme on sign-in');
 })();
 
-console.log('All 3/3 Login Page Default Theme isolation tests passed.');
+/* 4. Login password toggle renders eye / eye-off SVG icons without text and toggles/resets cleanly */
+(function testLoginPasswordEyeToggle() {
+  const indexHtml = read('index.html');
+  const regJs = read('modules/user-management/registry.js');
+
+  const ltMatch = /<button[^>]*id="lt"[^>]*>([\s\S]*?)<\/button>/.exec(indexHtml);
+  assert.ok(ltMatch, 'index.html renders #lt password visibility button');
+  assert.ok(ltMatch[0].includes('aria-label="Show password"') && ltMatch[0].includes('aria-controls="lp"') && ltMatch[0].includes('aria-pressed="false"'),
+    '#lt preserves accessible aria-label, aria-controls, and aria-pressed');
+  assert.ok(ltMatch[1].includes('class="lt-eye"') && ltMatch[1].includes('class="lt-eye-off"') && ltMatch[1].includes('hidden'),
+    '#lt renders inline .lt-eye and .lt-eye-off[hidden] SVG icons');
+  assert.ok(!ltMatch[1].replace(/<[^>]+>/g, '').trim(),
+    '#lt contains no visible Show/Hide text label');
+
+  assert.ok(loginCss.includes('padding-right: 48px !important;') &&
+    loginCss.includes('html body #lg#lg#lg .fl.pw button svg') &&
+    loginCss.includes('html body #lg#lg#lg .fl.pw button svg[hidden]'),
+    'login.css styles #lt SVG icon dimensions and enforces display:none on [hidden] icon');
+
+  const eyeOn = { hidden: false };
+  const eyeOff = { hidden: true };
+  const attrs = { 'aria-label': 'Show password', title: 'Show password', 'aria-pressed': 'false' };
+  const listeners = {};
+  const pwInput = { type: 'password', value: '' };
+  const tgBtn = {
+    querySelector: (s) => (s === '.lt-eye' ? eyeOn : s === '.lt-eye-off' ? eyeOff : null),
+    setAttribute: (k, v) => { attrs[k] = String(v); },
+    getAttribute: (k) => attrs[k] || null,
+    addEventListener: (ev, fn) => { listeners[ev] = fn; }
+  };
+  const noopEl = {
+    value: '', checked: false, textContent: '', hidden: false, title: '',
+    addEventListener() {}, focus() {}
+  };
+  const ls = new Map();
+  const ss = new Map();
+  const sb = {
+    window: null,
+    location: { protocol: 'https:', pathname: '/', search: '', hash: '', reload() {} },
+    history: { replaceState() {} },
+    Uint32Array,
+    Promise,
+    MutationObserver: function () { this.observe = () => {}; },
+    setTimeout() { return 0; },
+    localStorage: {
+      getItem: (k) => (ls.has(k) ? ls.get(k) : null),
+      setItem: (k, v) => ls.set(k, String(v)),
+      removeItem: (k) => ls.delete(k)
+    },
+    sessionStorage: {
+      getItem: (k) => (ss.has(k) ? ss.get(k) : null),
+      setItem: (k, v) => ss.set(k, String(v)),
+      removeItem: (k) => ss.delete(k)
+    },
+    document: {
+      documentElement: { classList: { contains: () => true, add() {}, remove() {} } },
+      getElementById(id) {
+        if (id === 'lp') return pwInput;
+        if (id === 'lt') return tgBtn;
+        if (id === 'so') return listeners._so || (listeners._so = { addEventListener: (ev, fn) => { listeners['so_' + ev] = fn; } });
+        return noopEl;
+      }
+    }
+  };
+  sb.window = sb;
+  vm.createContext(sb);
+  vm.runInContext(regJs, sb);
+
+  assert.strictEqual(typeof listeners.click, 'function', 'registry.js registers #lt click handler');
+  listeners.click();
+  assert.strictEqual(pwInput.type, 'text', 'First #lt click reveals password input');
+  assert.strictEqual(eyeOn.hidden, true, 'Revealing password hides open-eye icon');
+  assert.strictEqual(eyeOff.hidden, false, 'Revealing password shows eye-off icon');
+  assert.strictEqual(attrs['aria-label'], 'Hide password', 'aria-label updates to Hide password');
+  assert.strictEqual(attrs['aria-pressed'], 'true', 'aria-pressed updates to true');
+
+  listeners.click();
+  assert.strictEqual(pwInput.type, 'password', 'Second #lt click masks password input');
+  assert.strictEqual(eyeOn.hidden, false, 'Masking password restores open-eye icon');
+  assert.strictEqual(eyeOff.hidden, true, 'Masking password hides eye-off icon');
+  assert.strictEqual(attrs['aria-label'], 'Show password', 'aria-label resets to Show password');
+  assert.strictEqual(attrs['aria-pressed'], 'false', 'aria-pressed resets to false');
+
+  // Reveal then sign out/lock -> must reset back to masked password and open-eye icon
+  listeners.click();
+  assert.strictEqual(pwInput.type, 'text');
+  listeners.so_click();
+  assert.strictEqual(pwInput.type, 'password', 'Signing out/locking resets password field to masked');
+  assert.strictEqual(eyeOn.hidden, false, 'Signing out/locking restores open-eye icon');
+  assert.strictEqual(eyeOff.hidden, true, 'Signing out/locking hides eye-off icon');
+  assert.strictEqual(attrs['aria-label'], 'Show password', 'Signing out/locking restores Show password aria-label');
+  console.log('  PASS: #lt renders eye / eye-off SVG icons cleanly and preserves toggle + reset behavior');
+})();
+
+console.log('All 4/4 Login Page Default Theme isolation & toggle tests passed.');
+
