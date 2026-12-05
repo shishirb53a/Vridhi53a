@@ -11,7 +11,9 @@ const w = dom.window;
 w.HTMLDialogElement.prototype.showModal = function () { this.setAttribute("open", ""); };
 w.HTMLDialogElement.prototype.close = function () { this.removeAttribute("open"); this.dispatchEvent(new w.Event("close")); };
 w.eval(fs.readFileSync(mods + "engine.js", "utf8"));
-w.eval(fs.readFileSync(mods + "ui.js", "utf8"));
+for (const f of ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js']) {
+  w.eval(fs.readFileSync(mods + f, "utf8"));
+}
 const d = w.document;
 let pass = 0, fail = 0;
 const ok = (c, m) => { if (c) { pass++; console.log("PASS", m); } else { fail++; console.log("FAIL", m); } };

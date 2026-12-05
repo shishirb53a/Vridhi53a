@@ -11,7 +11,7 @@ const source = fs.readFileSync(path.join(root, 'modules', 'report-maximize', 're
 const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
 const landingStyles = fs.readFileSync(path.join(root, 'modules', 'landing', 'landing.css'), 'utf8');
 const yearByYearStyles = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'year-by-year.css'), 'utf8');
-const plannerUI = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const plannerUI = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(root, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 const moduleScript = html.indexOf('<script src="modules/report-maximize/report-maximize.js?v=136"></script>');
 const reportMarkup = html.indexOf('<script id="vr-rep-max">');
 const bodyEnd = html.indexOf('</body>');

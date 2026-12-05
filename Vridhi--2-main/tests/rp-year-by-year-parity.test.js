@@ -11,7 +11,7 @@ const assert = require('assert');
 
 const root = path.join(__dirname, '..');
 const engSrc = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
-const src = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const src = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(root, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 const css = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'year-by-year.css'), 'utf8');
 const fsCss = fs.readFileSync(path.join(root, 'modules', 'reports', 'financial-statement.css'), 'utf8');
 const pageCss = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'page-layout.css'), 'utf8');

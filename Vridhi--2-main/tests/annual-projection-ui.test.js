@@ -15,7 +15,7 @@ const js = read('modules/reports/annual-projection.js');
 const appJs = read('modules/app-core/app.js');
 const helpersJs = read('modules/reports/annual-helpers.js');
 const navCss = read('modules/nav-sidebar/nav-sidebar.css');
-const rpUiJs = read('modules/retirement-planner/ui.js');
+const rpUiJs = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => read('modules/retirement-planner/' + f)).join('\n');
 
 let passed = 0;
 function test(name, fn) {

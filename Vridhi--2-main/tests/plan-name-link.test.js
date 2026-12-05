@@ -9,7 +9,7 @@ const assert = require('assert');
 const root = path.join(__dirname, '..');
 const gppSource = fs.readFileSync(path.join(root, 'modules', 'goal-planner-clients', 'goal-planner-clients.js'), 'utf8');
 const engineSource = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
-const rpUiSource = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const rpUiSource = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(root, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 const goalTimelineCss = fs.readFileSync(path.join(root, 'modules', 'app-shell', 'goal-timeline.css'), 'utf8');
 
 // 1. Verify CSS rules for .fhp-plan-link exist and preserve link aesthetics & accessibility

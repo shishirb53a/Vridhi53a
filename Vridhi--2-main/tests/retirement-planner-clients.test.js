@@ -8,7 +8,7 @@ const assert = require('assert');
 
 const root = path.join(__dirname, '..');
 const engineSource = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
-const rpUiSource = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const rpUiSource = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(root, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 const compareCss = fs.readFileSync(path.join(root, 'modules', 'goal-planner-clients', 'client-compare.css'), 'utf8');
 const plannerPageCss = fs.readFileSync(path.join(root, 'modules', 'retirement-planner', 'planner-page.css'), 'utf8');
 const appearanceProCss = fs.readFileSync(path.join(root, 'modules', 'theme', 'appearance-pro.css'), 'utf8');

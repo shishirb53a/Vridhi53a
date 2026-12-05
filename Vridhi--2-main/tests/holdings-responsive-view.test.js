@@ -149,7 +149,7 @@ test('CSS files have balanced braces and md=768px responsive breakpoint', () => 
 test('hold() and holdRows() exclude redundant top tabs, hp-gf-* classes, and Est. at age column', () => {
   const holdFn = appJs.slice(appJs.indexOf('function hold(){'), appJs.indexOf('function hin('));
   const holdRowsFn = appJs.slice(appJs.indexOf('function holdRows(){'), appJs.indexOf('function hold(){'));
-  const rpUiJs = fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+  const rpUiJs = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 
   assert.ok(!holdFn.includes('hp-gf-tabs') && !holdFn.includes('hp-gf-bar'), 'Redundant top tab navigation removed from hold()');
   assert.ok(!holdRowsFn.includes('hp-gf-') && !holdRowsFn.includes('Est. at age'), 'Legacy hp-gf-* classes and Est. at age removed from holdRows()');

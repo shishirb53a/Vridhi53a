@@ -5,7 +5,7 @@ const fs = require('fs');
 const path = require('path');
 const assert = require('assert');
 
-const src = fs.readFileSync(path.join(__dirname, '..', 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const src = fs.readFileSync(path.join(__dirname, '..', 'modules', 'retirement-planner', 'ui-clients.js'), 'utf8');
 const start = src.indexOf('window.fhpBar = function () {');
 assert.ok(start > -1, 'fhpBar exists');
 const end = src.indexOf('\n  };', start);

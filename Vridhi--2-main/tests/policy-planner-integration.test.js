@@ -8,7 +8,8 @@ const fs = require('fs'), vm = require('vm'), path = require('path'), assert = r
 const mod = (...p) => fs.readFileSync(path.join(__dirname, '..', 'modules', ...p), 'utf8');
 
 /* 1. the planner exports the function and builds profiles from it */
-const ui = mod('retirement-planner', 'ui.js');
+const ui = mod('retirement-planner', 'ui-clients.js');
+const allUi = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => mod('retirement-planner', f)).join('\n');
 assert.ok(/window\.fhpClientList\s*=\s*\(\)\s*=>\s*fhpList\(\)\.map\(/.test(ui), 'retirement-planner/ui.js exports window.fhpClientList built on fhpList() (which creates S.fhp when missing)');
 assert.ok(ui.indexOf('window.fhpClientList') > ui.indexOf('const fhpList ='), 'fhpClientList is defined after fhpList');
 
@@ -51,13 +52,13 @@ assert.deepStrictEqual(Array.from(win.__vrExtraStreams(2030)), [], 'a policy sha
 delete win.fhpClientList;
 
 /* 3. regression: planner cache must change when linked policies change; linked premium-only policies are listed */
-assert.ok(/function result\(\)\s*\{[\s\S]{0,600}policyStreams\(\)[\s\S]{0,300}const key = JSON\.stringify\(FH\.v\) \+ "\|" \+ pk;/.test(ui), 'planner result() cache key includes policy payouts');
+assert.ok(/function result\(\)\s*\{[\s\S]{0,600}policyStreams\(\)[\s\S]{0,300}const key = JSON\.stringify\(FH\.v\) \+ "\|" \+ pk;/.test(allUi), 'planner result() cache key includes policy payouts');
 const termOnly = V.clean([{ id: 't', name: 'taaaa', amt: 0, freq: 'yearly', start: '2026-11-07', yrs: 10, lump: 0, prem: { amt: 3250000, freq: 'yearly', start: '2026-11-07', yrs: 10 } }]);
 win.fhpClientList = function () { const s = win.__getS(); if (!s.fhp) s.fhp = { active: 'live', profiles: { live: { name: 'Live Plan Validation' } } }; return [{ id: 'live', name: 'Live Plan Validation' }]; };
 win.__setS({ start: 2026, polFh: true, polGp: true, policies: [], fhp: { active: 'live', profiles: { live: { name: 'Live Plan Validation' } } },
   polClients: { active: 'pc', profiles: { pc: { name: 'abc', policies: termOnly, enabled: { goal: false, retirement: true }, share: { goal: [], retirement: ['live'] }, created: 1 } } } });
 assert.strictEqual(V.linkedPolicies('retirement').length, 1, 'a premium-only policy shared with the planner client is reported as linked');
 assert.strictEqual(win.__vrExtraStreams(2026).length, 0, 'a premium-only policy has no payout stream');
-assert.ok(/linkedPolicies/.test(ui), 'planner lists linked policies');
+assert.ok(/linkedPolicies/.test(allUi), 'planner lists linked policies');
 delete win.fhpClientList;
 console.log('Policies and the Retirement Planner hand over clients and payouts correctly');

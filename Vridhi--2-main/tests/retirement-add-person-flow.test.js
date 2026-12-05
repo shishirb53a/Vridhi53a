@@ -8,7 +8,7 @@ const assert = require('assert');
 
 const rootDir = path.join(__dirname, '..');
 const engineSource = fs.readFileSync(path.join(rootDir, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
-const rpUiSource = fs.readFileSync(path.join(rootDir, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+const rpUiSource = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(rootDir, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
 const landingSource = fs.readFileSync(path.join(rootDir, 'modules', 'landing', 'landing.js'), 'utf8');
 
 function toCamel(s) {
@@ -736,7 +736,7 @@ function buildValidPlan(FHE, overrides) {
 
 (function testWizardFooterBackAndCancel() {
   const root = path.join(__dirname, '..');
-  const uiSrc = fs.readFileSync(path.join(root, 'modules/retirement-planner/ui.js'), 'utf8');
+  const uiSrc = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(root, 'modules/retirement-planner', f), 'utf8')).join('\n');
   const dsCss = fs.readFileSync(path.join(root, 'modules/theme/design-system.css'), 'utf8');
   const fsCss = fs.readFileSync(path.join(root, 'modules/reports/financial-statement.css'), 'utf8');
   const uiCss = fs.readFileSync(path.join(root, 'modules/retirement-planner/ui.css'), 'utf8');

@@ -206,7 +206,15 @@ function runStaticAudit() {
     ['modules/portfolio-calculations/engine.js', 'modules/app-core/app.js'],
     ['modules/app-core/app.js', 'modules/reports/monthly-projection.js'],
     ['modules/reports/report-selection.js', 'modules/reports/annual-projection.js'],
-    ['modules/retirement-planner/engine.js', 'modules/retirement-planner/ui.js'],
+    ['modules/retirement-planner/engine.js', 'modules/retirement-planner/ui-core.js'],
+    ['modules/retirement-planner/ui-core.js', 'modules/retirement-planner/ui-wizard.js'],
+    ['modules/retirement-planner/ui-wizard.js', 'modules/retirement-planner/ui-summary.js'],
+    ['modules/retirement-planner/ui-summary.js', 'modules/retirement-planner/ui-wizard-flow.js'],
+    ['modules/retirement-planner/ui-wizard-flow.js', 'modules/retirement-planner/ui-sim-alloc.js'],
+    ['modules/retirement-planner/ui-sim-alloc.js', 'modules/retirement-planner/ui-horizon.js'],
+    ['modules/retirement-planner/ui-horizon.js', 'modules/retirement-planner/ui-clients.js'],
+    ['modules/retirement-planner/ui-clients.js', 'modules/retirement-planner/ui-clients-drawer.js'],
+    ['modules/retirement-planner/ui-clients-drawer.js', 'modules/retirement-planner/ui-page.js'],
     ['modules/stress-test/engine.js', 'modules/stress-test/ui.js']
   ];
   const orderViolations = [];

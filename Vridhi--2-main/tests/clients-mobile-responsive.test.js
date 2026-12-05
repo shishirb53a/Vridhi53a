@@ -343,7 +343,7 @@ test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansi
 
 test('Retirement Planner Clients mobile filter toggle, surgical selection reveal, and lazy detail expansion run with zero extra calc/save/render calls', () => {
   const rpEngineJs = fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
-  const rpUiJs = fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+  const rpUiJs = ['ui-core.js', 'ui-wizard.js', 'ui-summary.js', 'ui-wizard-flow.js', 'ui-sim-alloc.js', 'ui-horizon.js', 'ui-clients.js', 'ui-clients-drawer.js', 'ui-page.js'].map(f => fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', f), 'utf8')).join('\n');
   const listeners = {};
   let saves = 0, renders = 0, calcs = 0;
 
