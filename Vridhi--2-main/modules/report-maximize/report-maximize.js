@@ -607,6 +607,26 @@ function toggle(){
     fitContainer(m,true);
    }
   }
+  var entBody=document.getElementById('ent-body');
+  if(m&&entBody&&typeof window.entHydratePart==='function'){
+   var hasEntTbl=!!entBody.querySelector('table.ent-t'),hasEntRc=!!entBody.querySelector('.ent-cards');
+   if(!pref&&isCompactViewport()&&hasEntTbl&&!hasEntRc){
+    window.entHydratePart('rc');
+   }else if(pref&&!hasEntTbl&&hasEntRc){
+    window.entHydratePart('table');
+    fitContainer(m,true);
+   }
+  }
+  var vodBody=document.getElementById('vod-body');
+  if(m&&vodBody&&typeof window.vodHydratePart==='function'){
+   var hasVodTbl=!!vodBody.querySelector('table.vod-table'),hasVodRc=!!vodBody.querySelector('.vod-cards');
+   if(!pref&&isCompactViewport()&&hasVodTbl&&!hasVodRc){
+    window.vodHydratePart('rc');
+   }else if(pref&&!hasVodTbl&&hasVodRc){
+    window.vodHydratePart('table');
+    fitContainer(m,true);
+   }
+  }
  }
 }
 document.addEventListener('click',function(e){

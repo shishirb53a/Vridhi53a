@@ -153,11 +153,20 @@ window.repSelCSV=function(){const yl=function(r){return'1 Apr '+r.year};const q=
 const st=function(r){var any=false,t=0;for(let k=0;k<idx.length;k++){const v=r.v[idx[k]];if(v!=null){any=true;t+=v}}return any?t:null};
 const rate=function(r,t){if(!(t>0))return'';let rs=0;for(let k=0;k<idx.length;k++)rs+=r.v[idx[k]]*A[idx[k]].ret;return(rs/t*100).toFixed(2)};
 return[['S.No',mon?'Month':'As on'].concat(idx.map(function(i){return A[i].name}),(multi?[mon?'Month end balance':'Year end balance','Blended ROI %','Amount deposited','Interest earned'].concat(mon?[]:['Monthly income']):(mon?[]:['Yearly income','Monthly income']),hasPol?['Policy payouts','Total income']:[])).map(q).join(',')].concat(rows.map(function(r){const di=window.selDI(r,mon,idx,rows),si=di[1],mi=mon?null:RCOLS.annualMonthlyIncome(si,r.pay,allMat(idx,r,false)),stV=st(r),base=[r.a,mon?q(r.label):q(yl(r))].concat(idx.map(function(i){return r.v[i]==null?'—':Math.round(r.v[i])}),multi?[stV==null?'—':Math.round(stV),stV==null?'—':rate(r,stV),Math.round(mon?di[0]:depShow(r.a,idx,rows.length)),si==null?'—':Math.round(si)].concat(mon?[]:[mi==null?(si==null?'—':'-'):Math.round(mi)]):(mon?[]:[si==null?'—':Math.round(si),mi==null?(si==null?'—':'-'):Math.round(mi)]));if(hasPol)base.push(Math.round(r.pay||0),Math.round(polTiVal(si,r.pay)));return base.join(',')})).join('\n')};
-/* Surgical in-place filter update for Monthly Projection, Interest & Income, and Annual Savings Schedule (avoids full page re-render) */
+/* Surgical in-place filter update for Monthly Projection, Interest & Income, Annual Savings Schedule, and Value on Date (avoids full page re-render) */
 window.vrUpdateReportFilters=function(focusAttr,focusVal){
-  if(typeof UI==='undefined'||UI.tab!=='Reports'||(UI.rv!=='month'&&UI.rv!=='int'&&UI.rv!=='sav'))return false;
+  if(typeof UI==='undefined'||UI.tab!=='Reports'||(UI.rv!=='month'&&UI.rv!=='int'&&UI.rv!=='sav'&&UI.rv!=='vdate'))return false;
   if(typeof document==='undefined'||!document.getElementById)return false;
   if(document.querySelector&&document.querySelector('#m .ap-wrap'))return false;
+  if(UI.rv==='vdate'){
+    if(typeof window.vrUpdateVodBody!=='function'||!document.getElementById('vod-body'))return false;
+    window.vrUpdateVodBody();
+    if(focusAttr&&focusVal&&document.querySelectorAll){
+      const n=Array.prototype.filter.call(document.querySelectorAll('['+focusAttr+']'),function(x){return x.getAttribute(focusAttr)===focusVal})[0];
+      if(n&&typeof n.focus==='function')n.focus();
+    }
+    return true;
+  }
   const rr=document.getElementById('rr');
   if(!rr||typeof window.repRows!=='function')return false;
   rr.innerHTML=window.repRows();

@@ -17,7 +17,7 @@ function isCompactMinimized(isMax){
   return !isMax&&typeof window!=='undefined'&&typeof window.innerWidth==='number'&&window.innerWidth<=1040;
 }
 window.monthData=function(state){
-const state0=state||S,D=(state0===S&&window.vrReportCalc?window.vrReportCalc():calc(state0)),A=state0.assets,nA=A.length;
+const hasGlobalS=typeof S!=='undefined',state0=state||(hasGlobalS?S:null),D=(hasGlobalS&&state0===S&&window.vrReportCalc?window.vrReportCalc():calc(state0)),A=state0.assets,nA=A.length;
 const mSig=monthStateSig(state0),mcCache=window.__vrMonthDataCache;
 if(mcCache&&mcCache.D===D&&mcCache.sig===mSig)return mcCache.value;
 const hasPolData=!!((state0.policies&&state0.policies.length)||state0.polClients)&&typeof VRPolicy!=='undefined'&&VRPolicy&&typeof VRPolicy.monthPayout==='function';

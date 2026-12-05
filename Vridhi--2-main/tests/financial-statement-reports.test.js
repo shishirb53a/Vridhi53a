@@ -429,4 +429,225 @@ test('Annual Savings Schedule follows Monthly Portfolio Projection guidelines wi
     'financial-statement.css hides cols picker in .vr-savpg and aligns .vr-sc cards to <= 1040px');
 });
 
+test('Holdings Entry Register follows Monthly Portfolio Projection guidelines without regressions', () => {
+  const vm = require('vm');
+  const entJs = fs.readFileSync(path.join(ROOT, 'modules/holding-entry-register/entry-register.js'), 'utf8');
+  const listeners = {};
+  const toggleListeners = [];
+  let renderCalls = 0;
+  let maxActive = false;
+  let entBody = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+
+  const clients = [
+    { id: 'one', name: 'Current Client', active: true, items: [
+      { id: 11, name: 'Equity Fund', cat: 'Equity', val: 250000, ca: '2026-04-04T00:00:00Z', ma: '2026-04-06T00:00:00Z' },
+      { id: 12, name: 'Old PPF', cat: 'Retirement', val: 150000, ca: '', ma: '' }
+    ] },
+    { id: 'two', name: 'Second Client', active: false, items: [
+      { id: 21, name: 'Bond', cat: 'Fixed income', val: 100000, ca: '2025-03-01T00:00:00Z', ma: '2025-03-03T00:00:00Z' }
+    ] }
+  ];
+
+  const ctx = {
+    innerWidth: 1280,
+    Date: class extends Date { static now() { return Date.parse('2026-06-01T00:00:00Z'); } },
+    document: {
+      addEventListener(name, fn) {
+        if (name === 'toggle') toggleListeners.push(fn);
+        else listeners[name] = fn;
+      },
+      getElementById(id) {
+        if (id === 'm') return { classList: { contains: c => c === 'vr-rmax' && maxActive } };
+        if (id === 'ent-body') return entBody;
+        return null;
+      }
+    },
+    navigator: {},
+    render() { renderCalls++; },
+    gppHoldingList: () => clients,
+    rptInfo: () => '<button class="rpi">i</button>',
+    rptCsv: id => '<button id="' + id + '" class="vr-ib vr-ib-csv"></button>',
+    esc: v => String(v || '').replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+    f: v => '₹ ' + String(v),
+    rf: v => String(v),
+    fdd: v => v ? v.slice(0, 10) : '',
+    ymdLoc: v => v ? v.slice(0, 10) : ''
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(entJs, ctx);
+
+  // Desktop (> 1040px): single-line .mp-ctrl-bar, table only, row selection attributes, no ₹
+  const deskHtml = ctx.window.repEnt();
+  assert.ok(deskHtml.includes('class="card mp-card vr-entpg"'), 'Entry Register uses .card.mp-card shell');
+  assert.ok(deskHtml.includes('class="mp-ctrl-bar ent-ctrl-bar"'), 'Entry Register consolidates filters and sort into .mp-ctrl-bar');
+  assert.strictEqual((deskHtml.match(/class="tb"/g) || []).length, 1, 'Entry Register uses one consolidated toolbar wrapper instead of two stacked bars');
+  assert.ok(!deskHtml.includes('₹'), 'Entry Register markup keeps currency symbol omitted');
+  assert.ok(deskHtml.includes('<table class="rt ent-t"') && !deskHtml.includes('<div class="ent-cards">'),
+    'Desktop (> 1040px) renders Entry Register table only and skips mobile cards');
+  assert.ok(deskHtml.includes('data-r="one|11"') && deskHtml.includes('tabindex="0"') && deskHtml.includes('aria-selected="false"'),
+    'Entry Register table rows support click and keyboard selection highlight');
+
+  // Surgical in-place updates on filter/sort changes avoid full render()
+  listeners.change({ target: { id: 'entr', value: 'unset' } });
+  assert.strictEqual(renderCalls, 0, 'Range filter updates #ent-body surgically without calling render()');
+  assert.ok(entBody.innerHTML.includes('Old PPF') && !entBody.innerHTML.includes('Equity Fund'), 'Unset filter updates table body accurately');
+
+  listeners.change({ target: { id: 'entr', value: 'all' } });
+  listeners.change({ target: { id: 'entc', value: 'two' } });
+  assert.strictEqual(renderCalls, 0, 'Client filter updates #ent-body surgically without calling render()');
+  assert.ok(entBody.innerHTML.includes('Bond') && !entBody.innerHTML.includes('Equity Fund'), 'Client filter updates table body accurately');
+
+  listeners.change({ target: { id: 'entc', value: '' } });
+
+  // Mobile/tablet (<= 1040px): lazy cards only + stateless toggle hydration
+  ctx.innerWidth = 420;
+  const mobHtml = ctx.window.repEnt();
+  assert.ok(!mobHtml.includes('<table class="rt ent-t"') && mobHtml.includes('<div class="ent-cards">') && mobHtml.includes('data-lazy-kv="ent"'),
+    'Mobile/tablet (<= 1040px) renders lazy .ent-cards only and skips desktop table');
+
+  const dlEl = { dataset: { lazyKv: 'ent' }, innerHTML: '' };
+  const detailsEl = {
+    tagName: 'DETAILS',
+    open: true,
+    getAttribute: a => (a === 'data-r' ? 'one|11' : null),
+    classList: { contains: c => c === 'vr-scd' },
+    querySelector: sel => (sel === 'dl[data-lazy-kv="ent"]' ? dlEl : null)
+  };
+  toggleListeners.forEach(fn => fn({ target: detailsEl }));
+  assert.ok(dlEl.innerHTML.includes('<dt>Client</dt><dd>Current Client</dd>') && dlEl.innerHTML.includes('<dt>Category</dt><dd>Equity</dd>') && !dlEl.dataset.lazyKv,
+    'Opening a mobile Entry Register card lazily hydrates its details and clears data-lazy-kv');
+
+  // Maximized mode on mobile restores table view
+  maxActive = true;
+  const maxHtml = ctx.window.repEnt();
+  assert.ok(maxHtml.includes('<table class="rt ent-t"') && !maxHtml.includes('<div class="ent-cards">'),
+    'Maximized 1-page view forces table rendering for Entry Register on narrow viewports');
+
+  assert.ok(maxJs.includes('entHydratePart'), 'report-maximize.js hydrates Entry Register on Maximize/Restore toggle');
+  assert.ok(css.includes('.mp-card.vr-entpg .ent-ctrl-bar') && css.includes('.vr-entpg .ent-cards'),
+    'financial-statement.css styles Entry Register single-line control bar and <= 1040px cards');
+});
+
+test('Value on Date follows Monthly Portfolio Projection guidelines without regressions', () => {
+  const vm = require('vm');
+  const vodJs = fs.readFileSync(path.join(ROOT, 'modules/value-on-date/value-on-date.js'), 'utf8');
+  const selJs = fs.readFileSync(path.join(ROOT, 'modules/reports/report-selection.js'), 'utf8');
+  const rcJs = fs.readFileSync(path.join(ROOT, 'modules/report-columns/report-columns.js'), 'utf8');
+  const listeners = {};
+  const toggleListeners = [];
+  let maxActive = false;
+  let monthDataCalls = 0;
+  let vodBody = { innerHTML: '', querySelectorAll: () => [], querySelector: () => null };
+
+  const planState = {
+    start: 2026,
+    end: 2027,
+    ret: 60,
+    grat: { rem: 0 },
+    members: [{ age: 40 }],
+    assets: [
+      { id: 1, name: 'Index Fund', cat: 'Equity', ca: '2026-04-01T00:00:00Z', ret: 0.1 },
+      { id: 2, name: 'PPF Account', cat: 'Retirement', ca: '2026-04-01T00:00:00Z', ret: 0.07 }
+    ]
+  };
+  const rows = [
+    { calYear: 2026, calMonth: 4, label: 'Apr 2026', v: [100000, 50000], ad: [0, 0] },
+    { calYear: 2026, calMonth: 5, label: 'May 2026', v: [101000, 50300], ad: [0, 0] }
+  ];
+  const policy = { hasPayouts: () => false, receivedByDate: () => 0 };
+  const ctx = {
+    innerWidth: 1280,
+    S: { polGp: true, assets: planState.assets, gpp: { active: 'alice', profiles: { alice: { name: 'Alice', d: planState } } } },
+    UI: { tab: 'Reports', rv: 'vdate', rsel: null },
+    VRPolicy: policy,
+    document: {
+      addEventListener(name, fn) {
+        if (name === 'toggle') toggleListeners.push(fn);
+        else listeners[name] = fn;
+      },
+      getElementById(id) {
+        if (id === 'm') return { classList: { contains: c => c === 'vr-rmax' && maxActive } };
+        if (id === 'vod-body') return vodBody;
+        return null;
+      }
+    },
+    sessionStorage: { getItem() { return '2026-04-01'; }, setItem() {} },
+    gppClientList() {},
+    gppSync() {},
+    gppClientSelectHTML: () => '<div class="vr-rpt-client"><select class="vr-rpt-client-sel"></select></div>',
+    monthData() { monthDataCalls++; return { rows, D: {} }; },
+    repSel: () => ({ all: true, none: false, idx: [0, 1] }),
+    repNone: () => '<div class="em">None</div>',
+    rsDrops: () => '<div class="msds">DROPS</div>',
+    rptInfo: () => '<button class="rpi">i</button>',
+    rptCsv: id => '<button id="' + id + '" class="vr-ib vr-ib-csv"></button>',
+    ymdLoc: v => String(v || '').slice(0, 10),
+    fdd: v => String(v || '').slice(0, 10),
+    rf: v => '₹ ' + String(Math.round(v)),
+    setTimeout() {},
+    Date,
+    Math,
+    JSON,
+    isFinite
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(vodJs, ctx);
+
+  // Desktop (> 1040px): .card.mp-card.vod-page, inline client selector (no vod-client), unified .vod-ctrl-bar, literal <div id="rr">
+  const deskHtml = ctx.window.repValueOnDate();
+  assert.ok(deskHtml.includes('class="card mp-card vod-page"'), 'Value on Date uses .card.mp-card shell');
+  assert.ok(deskHtml.includes('class="vr-rpt-client"') && !deskHtml.includes('vod-client'), 'Value on Date uses inline report client selector without vod-client');
+  assert.ok(deskHtml.includes('class="mp-ctrl-bar vod-ctrl-bar"') && deskHtml.includes('id="vod-s"') && deskHtml.includes('id="vod-d"'),
+    'Value on Date consolidates shared filters, search, sort-by, and sort direction inside .mp-ctrl-bar');
+  assert.ok(deskHtml.includes('<div id="rr"><div id="vod-body">'), 'Value on Date preserves literal #rr report-columns host');
+  assert.ok(deskHtml.includes('<table class="rt vod-table"') && !deskHtml.includes('<div class="vod-cards">'),
+    'Desktop (> 1040px) renders Value on Date table only and skips mobile cards');
+  assert.ok(deskHtml.includes('data-r="1"') && deskHtml.includes('tabindex="0"') && deskHtml.includes('aria-selected="false"'),
+    'Value on Date table rows support click and keyboard selection highlight');
+
+  // Search keystrokes reuse cached compute result without re-running monthData()
+  const callsAfterInitial = monthDataCalls;
+  assert.strictEqual(callsAfterInitial, 1, 'Initial Value on Date render computes monthData() only once');
+  listeners.input({ target: { id: 'vod-q', value: 'PPF' } });
+  assert.ok(vodBody.innerHTML.includes('PPF Account') && !vodBody.innerHTML.includes('Index Fund'), 'Search filters holdings in place');
+  assert.strictEqual(monthDataCalls, callsAfterInitial, 'Search keystrokes reuse cached projection without recomputing monthData()');
+  listeners.input({ target: { id: 'vod-q', value: '' } });
+
+  // Mobile/tablet (<= 1040px): lazy cards only + stateless toggle hydration
+  ctx.innerWidth = 420;
+  const mobHtml = ctx.window.repValueOnDate();
+  assert.ok(!mobHtml.includes('<table class="rt vod-table"') && mobHtml.includes('<div class="vod-cards">') && mobHtml.includes('data-lazy-kv="vod"'),
+    'Mobile/tablet (<= 1040px) renders lazy .vod-cards only and skips desktop table');
+
+  const dlEl = { dataset: { lazyKv: 'vod' }, innerHTML: '' };
+  const detailsEl = {
+    tagName: 'DETAILS',
+    open: true,
+    getAttribute: a => (a === 'data-r' ? '1' : null),
+    classList: { contains: c => c === 'vr-scd' },
+    querySelector: sel => (sel === 'dl[data-lazy-kv="vod"]' ? dlEl : null)
+  };
+  toggleListeners.forEach(fn => fn({ target: detailsEl }));
+  assert.ok(dlEl.innerHTML.includes('<dt>Category</dt><dd>Equity</dd>') && dlEl.innerHTML.includes('<dt>Share of total</dt><dd>66.67%</dd>') && !dlEl.dataset.lazyKv,
+    'Opening a mobile Value on Date card lazily hydrates its breakdown and clears data-lazy-kv');
+
+  // Maximized mode on mobile restores table view
+  maxActive = true;
+  const maxHtml = ctx.window.repValueOnDate();
+  assert.ok(maxHtml.includes('<table class="rt vod-table"') && !maxHtml.includes('<div class="vod-cards">'),
+    'Maximized 1-page view forces table rendering for Value on Date on narrow viewports');
+
+  // Surgical filter & column update integration + Maximize hydration + CSS coverage
+  assert.ok(selJs.includes("UI.rv==='vdate'") && selJs.includes('vrUpdateVodBody'),
+    'report-selection.js routes Value on Date filters through surgical vrUpdateVodBody()');
+  assert.ok(rcJs.includes("v==='vdate'"),
+    'report-columns.js routes Value on Date column toggles through surgical vrUpdateReportFilters()');
+  assert.ok(maxJs.includes('vodHydratePart'), 'report-maximize.js hydrates Value on Date on Maximize/Restore toggle');
+  assert.ok(css.includes('.mp-card.vod-page .vod-ctrl-bar') && css.includes('.vod-page .vod-cards') && css.includes('.mp-card .vod-toolbar'),
+    'financial-statement.css styles Value on Date control bar, <= 1040px cards, and print hiding');
+});
+
 console.log(`All ${passed} financial-statement report tests passed.`);
+
