@@ -118,7 +118,7 @@ window.gppActiveName=function(){const P=ensure();return P&&P.profiles[P.active]?
 window.gppReportTitle=function(title){const name=window.gppActiveName();return esc(translate(title))+(name?' · '+esc(name):'')};
 /* ---- Option 2: side-by-side comparison table (transient UI state only; nothing new is stored) ---- */
 const MINC=2,MAXC=5;
-let cmpSel=[],cmpMode=false,detOpen={},cmpQuery='';
+let cmpSel=[],cmpMode=false,detOpen={},cmpQuery='',mobFiltersOpen=false,lastSelCount=0;
 const money=x=>{const M0=typeof cr==='function'?cr:(v=>'\u20b9 '+Math.round(v).toLocaleString('en-IN'));return String(M0(x))};
 const pc1=x=>(Math.round(x*10)/10).toFixed(1).replace(/\.0$/,'')+'%';
 /* one row of numbers per client, all from metrics() -> the same engine the Dashboard and Reports use */
@@ -135,14 +135,14 @@ function actionsHTML(p){const reason=p.active?translate("You can't delete the ac
 function detailHTML(r){const p=r.p,m=r.m,M=money,members=p.d.members.length,holdings=p.d.assets.length;
   const reached=m?(m.tm==null?translate('Not within plan'):(Math.floor(m.tm/12)?Math.floor(m.tm/12)+' '+translate('yr')+' ':'')+(m.tm%12)+' '+translate('mo')):'\u2014';
   const savingsTitle=m&&m.fy?translate('Average of')+' '+m.sn+' '+translate('saving years')+' ('+m.fy+'). '+translate('First year')+' '+M(m.s1):'';
-  const c=(k,v,t)=>'<div'+(t?' title="'+esc(t)+'"':'')+'><small>'+esc(translate(k))+'</small><b>'+esc(v)+'</b></div>';
-  return'<div class="gpp-detail-grid">'+c('Holdings',holdings+' '+translate(holdings===1?'holding':'holdings'))+c('Members',members+' '+translate(members===1?'member':'members'))+c('Worth today',M(r.today))+c('At retirement',m?M(m.atRet)+' ('+translate('age')+' '+m.ret+')':'\u2014')+c('Goal',M(r.goal))+c(r.ok?'Ahead by':'Short by',m?M(Math.abs(r.gap)):'\u2014')+c('Goal reached in',reached)+c('Savings per year',m&&m.sav>0?M(m.sav):'\u2014',savingsTitle)+'</div>'+(!m?'<p class="gpp-no-holdings">'+esc(translate('No holdings yet. Open the plan to add one.'))+'</p>':'')}
+  const c=(k,v,t,cls)=>'<div'+(t?' title="'+esc(t)+'"':'')+'><small>'+esc(translate(k))+'</small><b'+(cls?' class="'+cls+'"':'')+'>'+esc(v)+'</b></div>';
+  return'<div class="gpp-detail-grid">'+c('Holdings',holdings+' '+translate(holdings===1?'holding':'holdings'))+c('Members',members+' '+translate(members===1?'member':'members'))+c('Worth today',M(r.today))+c('At retirement',m?M(m.atRet)+' ('+translate('age')+' '+m.ret+')':'\u2014')+c('Goal',M(r.goal))+c(r.ok?'Ahead by':'Short by',m?M(Math.abs(r.gap)):'\u2014','',m?(r.ok?'is-ok':'is-bad'):'')+c('Goal reached in',reached)+c('Savings per year',m&&m.sav>0?M(m.sav):'\u2014',savingsTitle)+'</div>'+(!m?'<p class="gpp-no-holdings">'+esc(translate('No holdings yet. Open the plan to add one.'))+'</p>':'')}
 function tableHTML(rows,best){
   const maxed=cmpSel.length>=MAXC;
   const body=rows.map(function(r){const p=r.p,dn=displayName(p.name),sel=cmpSel.indexOf(p.id)>-1,dis=!sel&&maxed,lab=translate('Select')+' '+dn,open=!!detOpen[p.id];
     const name='<button type="button" class="gpp-client-select" data-gpp="switch:'+esc(p.id)+'" aria-label="'+esc(translate('Switch')+' '+dn)+'" title="'+esc(dn)+'">'+esc(dn)+'</button>'+(p.active?'<span class="fhp-chip fhp-act">'+esc(translate('Active'))+'</span>':'')+(p.id===best?'<span class="gpp-best-tag" title="'+esc(translate('Best performing plan'))+'">\u2605 '+esc(translate('Best'))+'</span>':'');
     const st='<span class="gpp-status'+(r.has?(r.ok?' is-ok':' is-bad'):'')+'">'+esc(statusOf(r))+'</span>';
-    return'<tr class="gpp-row'+(p.active?' is-active':'')+(sel?' is-selected':'')+'" data-gpp-card="'+esc(p.id)+'" data-gpp-card-name="'+esc(dn.toLowerCase())+'">'
+    return'<tr class="gpp-row'+(p.active?' is-active':'')+(sel?' is-selected':'')+(open?' is-expanded':'')+'" data-gpp-card="'+esc(p.id)+'" data-gpp-card-name="'+esc(dn.toLowerCase())+'">'
       +'<td class="gpp-c-sel" data-label=""><input type="checkbox" class="gpp-chk" data-gpp-sel="'+esc(p.id)+'" aria-label="'+esc(lab)+'"'+(sel?' checked':'')+(dis?' disabled title="'+esc(translate('You can compare up to 5 plans'))+'"':'')+'></td>'
       +'<td class="gpp-c-name" data-label="'+esc(translate('Plan Name'))+'">'+name+'</td>'
       +'<td data-label="'+esc(translate('Status'))+'">'+st+'</td>'
@@ -178,16 +178,30 @@ function compareHTML(rows){
     +(bestRow?'<div class="gpp-best-banner" role="status"><span class="gpp-best-ico" aria-hidden="true">\u2605</span><div><b>'+esc(displayName(bestRow.p.name))+'</b> '+esc(translate('is the best performing plan'))+' \u2014 '+esc(pc1(bestRow.pct))+' '+esc(translate('of target'))+', '+esc(translate('projected corpus'))+' '+esc(money(bestRow.atRet))+'.</div></div>':'')
     +'<div class="gpp-table-wrap"><table class="gpp-cmp-table" data-gpp-cmp-table><thead><tr><th scope="col" class="gpp-cmp-corner">'+esc(translate('Metric'))+'</th>'+head+'</tr></thead><tbody>'+rowsH+'</tbody></table></div>'
     +'</section>'}
+function mobCardHeadHTML(total){
+  const open=mobFiltersOpen||!!cmpQuery.trim()||cmpSel.length>0;
+  return'<div class="rph2 gpp-mob-rph2"><div class="rpt"><h3>'+esc(translate('Clients'))+' <span class="gpp-mob-cnt">('+total+')</span></h3></div><button type="button" class="vflt gpp-mob-flt" data-gpp="mflt" aria-expanded="'+open+'" aria-controls="gpp-mob-toolbar">'+esc(translate(open?'Hide filters':'Filters'))+'</button></div>';
+}
+function syncMobFilterUI(){
+  const card=document.querySelector&&document.querySelector('#gpp-drawer .gpp-main-card');
+  const btn=document.querySelector&&document.querySelector('#gpp-drawer [data-gpp="mflt"]');
+  if(card&&card.classList)card.classList.toggle('vf-open',!!mobFiltersOpen);
+  if(btn){
+    if(typeof btn.setAttribute==='function')btn.setAttribute('aria-expanded',String(!!mobFiltersOpen));
+    btn.textContent=translate(mobFiltersOpen?'Hide filters':'Filters');
+  }
+}
 function toolbarHTML(n,total){
   const ready=n>=MINC,hint=n? n+' '+translate('selected'):translate('Select 2\u20135 plans to compare');
-  return'<div class="gpp-toolbar"><label class="gpp-search"><span class="gpp-sr">'+esc(translate('Search clients'))+'</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-gpp-search aria-label="'+esc(translate('Search clients'))+'" placeholder="'+esc(translate('Search clients...'))+'" value="'+esc(cmpQuery)+'"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">'+esc(hint)+'</span><button type="button" class="gpp-act" data-gpp="cmpclear"'+(n?'':' hidden')+'>'+esc(translate('Clear'))+'</button><button type="button" class="gpp-compare-btn" data-gpp="compare"'+(ready?'':' disabled')+'><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-gpp-compare-label>'+esc(translate('Compare'))+(n?' ('+n+')':'')+'</span></button></div></div>'}
+  return'<div class="gpp-toolbar" id="gpp-mob-toolbar"><label class="gpp-search"><span class="gpp-sr">'+esc(translate('Search clients'))+'</span><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"></circle><path d="m16 16 4.5 4.5"></path></svg><input type="search" data-gpp-search aria-label="'+esc(translate('Search clients'))+'" placeholder="'+esc(translate('Search clients...'))+'" value="'+esc(cmpQuery)+'"></label><div class="gpp-tb-right"><span class="gpp-sel-hint" aria-live="polite">'+esc(hint)+'</span><button type="button" class="gpp-act" data-gpp="cmpclear"'+(n?'':' hidden')+'>'+esc(translate('Clear'))+'</button><button type="button" class="gpp-compare-btn" data-gpp="compare"'+(ready?'':' disabled')+'><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M8 4H4v16h4M16 4h4v16h-4M9 8h6M9 12h6M9 16h6"></path></svg><span data-gpp-compare-label>'+esc(translate('Compare'))+(n?' ('+n+')':'')+'</span></button></div></div>'}
 window.gppDrawerHTML=function(){
   const L=list(),polSig=currentPolSig(),rows=L.map(p=>rowData(p,polSig)),best=bestId(rows);pruneSel();
   if(!L.length)drawerOpen=true;
   const showCmp=cmpMode&&cmpSel.length>=MINC;if(!showCmp)cmpMode=false;
-  const main=showCmp?compareHTML(rows):(L.length?toolbarHTML(cmpSel.length,L.length)+tableHTML(rows,best)+'<p class="gpp-none" data-gpp-none hidden>'+esc(translate('No clients match your search.'))+'</p>':'<p class="gpp-empty">'+esc(translate('Add your first client'))+'</p>');
+  const fltOpen=!showCmp&&L.length>0&&(mobFiltersOpen||!!cmpQuery.trim()||cmpSel.length>0);
+  const main=showCmp?compareHTML(rows):(L.length?mobCardHeadHTML(L.length)+toolbarHTML(cmpSel.length,L.length)+tableHTML(rows,best)+'<p class="gpp-none" data-gpp-none hidden>'+esc(translate('No clients match your search.'))+'</p>':'<p class="gpp-empty">'+esc(translate('Add your first client'))+'</p>');
   const active=L.find(p=>p.active),activeName=active?displayName(active.name):translate('Add your first client');
-  return'<div class="gpp-overlay" id="gpp-drawer-overlay" data-gpp-overlay'+(drawerOpen?'':' hidden')+'><section class="gpp-drawer gpp-drawer-wide" id="gpp-drawer" role="dialog" aria-modal="true" aria-labelledby="gpp-drawer-title" tabindex="-1"><header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><h2 id="gpp-drawer-title">'+esc(translate('Clients'))+'</h2><p>'+esc(translate('Wealth Management & Goal Plans'))+'</p></div><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Start Your Goal Plan'))+'</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(activeName)+'"><span class="client-trigger-value">'+esc(activeName)+'</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header><div class="gpp-client-list" data-gpp-client-list><div class="gpp-main-card">'+main+'</div></div></section></div>'};
+  return'<div class="gpp-overlay" id="gpp-drawer-overlay" data-gpp-overlay'+(drawerOpen?'':' hidden')+'><section class="gpp-drawer gpp-drawer-wide" id="gpp-drawer" role="dialog" aria-modal="true" aria-labelledby="gpp-drawer-title" tabindex="-1"><header class="gpp-head"><div class="gpp-head-left"><span class="gpp-head-icon" aria-hidden="true"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path><circle cx="9" cy="7" r="4"></circle><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"></path></svg></span><div class="gpp-head-copy"><h2 id="gpp-drawer-title">'+esc(translate('Clients'))+'</h2><p>'+esc(translate('Wealth Management & Goal Plans'))+'</p></div><button type="button" class="gpp-add-client" data-gpp="add"><span aria-hidden="true">+</span>'+esc(translate('Start Your Goal Plan'))+'</button></div><div class="gpp-head-right"><div class="dz-client"><span class="dz-client-l">'+esc(translate('Client'))+'</span><button type="button" class="client-trigger gpp-client-trigger" data-gpp-drawer-trigger aria-expanded="'+drawerOpen+'" aria-controls="gpp-drawer" title="'+esc(activeName)+'"><span class="client-trigger-value">'+esc(activeName)+'</span><svg class="client-chevron" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 6 5 5 5-5"/></svg></button></div></div></header><div class="gpp-client-list" data-gpp-client-list><div class="gpp-main-card'+(fltOpen?' vf-open':'')+'">'+main+'</div></div></section></div>'};
 
 function goalHintText(val){
   const v=parseFloat(val);
@@ -250,7 +264,7 @@ document.addEventListener('keydown',e=>{
 });
 function notifyNavState(open){if(typeof window!=='undefined'&&window.VRMobileDrawer&&typeof window.VRMobileDrawer.setGpClientActive==='function')window.VRMobileDrawer.setGpClientActive(!!open)}
 function closeDrawer(returnFocus,immediate){drawerOpen=false;const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){const reduced=window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches;overlay.classList&&overlay.classList.toggle('gpp-closing',!immediate&&!reduced);if(immediate||reduced){overlay.hidden=true}else{clearTimeout(drawerCloseTimer);drawerCloseTimer=setTimeout(()=>{if(!drawerOpen){overlay.hidden=true;overlay.classList&&overlay.classList.remove('gpp-closing')}},180)}}const trigger=document.getElementById('gpp-sel');if(trigger){trigger.setAttribute('aria-expanded','false');if(returnFocus)trigger.focus()}notifyNavState(false)}
-function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;let portal=document.getElementById('gpp-drawer-portal');if(!portal)portal=ensurePortalLazy();else if(portal.__gppLazy)setPortalHTML(portal);applyFilter();const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');notifyNavState(true);const dialog=document.getElementById('gpp-drawer'),target=document.querySelector('[data-gpp-search]')||(dialog&&dialog.querySelector('[data-gpp="add"]'))||dialog;if(target)target.focus()}
+function openDrawer(){clearTimeout(drawerCloseTimer);drawerOpen=true;let portal=document.getElementById('gpp-drawer-portal');if(!portal)portal=ensurePortalLazy();else if(portal.__gppLazy)setPortalHTML(portal);applyFilter();const overlay=document.getElementById('gpp-drawer-overlay');if(overlay){overlay.classList&&overlay.classList.remove('gpp-closing');overlay.hidden=false}const trigger=document.getElementById('gpp-sel');if(trigger)trigger.setAttribute('aria-expanded','true');notifyNavState(true);const dialog=document.getElementById('gpp-drawer'),isMobCollapsed=typeof window!=='undefined'&&typeof window.matchMedia==='function'&&window.matchMedia('(max-width: 720px)').matches&&!(mobFiltersOpen||!!cmpQuery.trim()||cmpSel.length>0),target=isMobCollapsed?((dialog&&dialog.querySelector('[data-gpp="add"]'))||dialog):(document.querySelector('[data-gpp-search]')||(dialog&&dialog.querySelector('[data-gpp="add"]'))||dialog);if(target)target.focus()}
 window.gppOpenDrawer=openDrawer;window.gppCloseDrawer=closeDrawer;
 function switchAndClose(id){
   const P=ensure();
@@ -280,10 +294,32 @@ document.addEventListener('click',e=>{
     if(Object.keys(P.profiles).length>=MAXP){toast('Maximum 12 family members');return}
     gppAddReturnFocus='gpp-sel';drawerOpen=false;closeDrawer(false,true);nameDialog('add')
   }
+  else if(act==='mflt'){
+    mobFiltersOpen=!mobFiltersOpen;
+    syncMobFilterUI();
+    if(mobFiltersOpen){const s=document.querySelector&&document.querySelector('[data-gpp-search]');if(s&&typeof s.focus==='function')s.focus()}
+  }
   else if(act==='compare'){if(cmpSel.length>=MINC&&cmpSel.length<=MAXC){cmpMode=true;redrawDrawer()}else toast(translate('Select 2\u20135 plans to compare'))}
   else if(act==='cmpback'){cmpMode=false;redrawDrawer()}
-  else if(act==='cmpclear'){cmpSel=[];cmpMode=false;redrawDrawer()}
-  else if(act==='det'){detOpen[id]=!detOpen[id];redrawDrawer()}
+  else if(act==='cmpclear'){cmpSel=[];cmpMode=false;lastSelCount=0;redrawDrawer()}
+  else if(act==='det'){
+    detOpen[id]=!detOpen[id];
+    const row=document.querySelector&&document.querySelector('[data-gpp-card="'+id+'"]');
+    if(row&&typeof row.insertAdjacentHTML==='function'){
+      const isOpen=!!detOpen[id];
+      if(row.classList)row.classList.toggle('is-expanded',isOpen);
+      const detBtn=b.matches&&b.matches('[data-gpp="det:'+id+'"]')?b:(row.querySelector&&row.querySelector('[data-gpp="det:'+id+'"]'));
+      if(detBtn&&typeof detBtn.setAttribute==='function')detBtn.setAttribute('aria-expanded',String(isOpen));
+      const existing=document.querySelector('[data-gpp-card-detail="'+id+'"]');
+      if(!isOpen){if(existing&&existing.parentNode)existing.parentNode.removeChild(existing)}
+      else if(!existing){
+        const p=list().find(x=>x.id===id);
+        if(p){const r=rowData(p,currentPolSig());row.insertAdjacentHTML('afterend','<tr class="gpp-detail-row" data-gpp-card-detail="'+esc(p.id)+'"><td colspan="7">'+detailHTML(r)+'</td></tr>')}
+      }
+      const portal=document.getElementById('gpp-drawer-portal');
+      if(portal)portal.__gppHtml=null;
+    }else{redrawDrawer()}
+  }
   else if(act==='ren'){if(isReadOnly()){toast('This account has read-only access.');return}gppAddReturnFocus='gpp-sel';drawerOpen=false;closeDrawer(false,true);nameDialog('ren',id)}
   else if(act==='switch'){switchAndClose(id)}
   else if(act==='dup'){const n=dup(id);if(n)toast('Duplicated as '+n)}
@@ -306,6 +342,8 @@ function updateSelectionUI(){
   const clear=document.querySelector('[data-gpp="cmpclear"]');if(clear)clear.hidden=cmpSel.length===0;
   const compare=document.querySelector('[data-gpp="compare"]');if(compare)compare.disabled=cmpSel.length<MINC||cmpSel.length>MAXC;
   const label=document.querySelector('[data-gpp-compare-label]');if(label)label.textContent=translate('Compare')+(cmpSel.length?' ('+cmpSel.length+')':'');
+  if(cmpSel.length>0&&lastSelCount===0){mobFiltersOpen=true;syncMobFilterUI()}
+  lastSelCount=cmpSel.length;
 }
 function applyFilter(){const q=cmpQuery.trim().toLowerCase();let shown=0;document.querySelectorAll('[data-gpp-card]').forEach(row=>{const hit=row.dataset.gppCardName.includes(q);row.hidden=!hit;if(hit)shown++;const d=document.querySelector('[data-gpp-card-detail="'+row.dataset.gppCard+'"]');if(d)d.hidden=!hit});const n=document.querySelector('[data-gpp-none]');if(n)n.hidden=shown>0||!q;updateSelectionUI()}
 document.addEventListener('change',e=>{

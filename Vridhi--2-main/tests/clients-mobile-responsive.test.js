@@ -101,6 +101,9 @@ test('#fhp-drawer and #gpp-drawer share full-height mobile scroll behavior and s
     'Kebab menu z-index (120) renders above mobile bottom dock (80) and header (90) while staying below #vr-drawer (2000)');
 });
 
+const vm = require('vm');
+const gppJs = fs.readFileSync(path.join(ROOT, 'modules', 'goal-planner-clients', 'goal-planner-clients.js'), 'utf8');
+
 test('desktop Client screen rules remain preserved', () => {
   assert.ok(compareCss.includes('html body #gpp-drawer.gpp-drawer-wide{position:fixed;display:flex;flex-direction:column;') &&
     compareCss.includes('html body #gpp-drawer .gpp-head,html body .rp-clients-page .gpp-head{') &&
@@ -109,4 +112,215 @@ test('desktop Client screen rules remain preserved', () => {
     'Desktop table, header card, and action row layout rules remain intact');
 });
 
+test('Goal Planner Clients (#gpp-drawer) mobile CSS matches Monthly Portfolio Projection guidelines without altering desktop or RP Clients', () => {
+  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-mob-rph2{display:none}'),
+    'Mobile statement header bar stays hidden on desktop');
+  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-main-card:not(.vf-open) .gpp-toolbar{display:none}'),
+    'Mobile filter/search toolbar collapses by default at <=720px like Monthly Portfolio Projection');
+  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-head-copy p{display:none}') &&
+    compareCss.includes('html body #gpp-drawer .gpp-mob-rph2{display:flex;align-items:center;justify-content:space-between'),
+    'Compact mobile header hides verbose subtitle and exposes Filters toggle bar at <=720px');
+  assert.ok(compareCss.includes('content-visibility:auto;contain-intrinsic-size:auto 128px;touch-action:manipulation') &&
+    compareCss.includes('font-variant-numeric:tabular-nums lining-nums') &&
+    compareCss.includes('html body #gpp-drawer .gpp-table tr.gpp-row.is-expanded{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0') &&
+    compareCss.includes('html body #gpp-drawer .gpp-detail-grid>div{display:flex;align-items:baseline;justify-content:space-between'),
+    'Mobile client cards use compact KPI strips, content-visibility optimization, and .kv-style statement details');
+  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-cmp-corner,') &&
+    compareCss.includes('box-shadow:4px 0 8px -5px rgba(15,23,42,.12)'),
+    'Mobile comparison matrix matches Monthly Portfolio Projection sticky-column divider styling');
+});
+
+test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansion run with zero extra calc/save/render calls', () => {
+  const listeners = {};
+  let saves = 0, renders = 0, calcs = 0;
+
+  function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+      add(c) { set.add(c); },
+      remove(c) { set.delete(c); },
+      contains(c) { return set.has(c); },
+      toggle(c, force) {
+        const next = force === undefined ? !set.has(c) : !!force;
+        if (next) set.add(c); else set.delete(c);
+        return next;
+      }
+    };
+  }
+
+  let detailInsertedHtml = '';
+  let detailRowEl = null;
+  const mainCardEl = { classList: makeClassList([]), querySelector() { return null; } };
+  const mobFltBtn = {
+    attrs: { 'aria-expanded': 'false' },
+    dataset: { gpp: 'mflt' },
+    textContent: 'Filters',
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    matches(s) { return s === '[data-gpp="mflt"]'; },
+    closest(s) { return s === '[data-gpp]' ? this : null; }
+  };
+  const searchInput = {
+    focused: false,
+    focus() { this.focused = true; },
+    matches(s) { return s === '[data-gpp-search]'; }
+  };
+  const addBtn = {
+    focused: false,
+    dataset: { gpp: 'add' },
+    focus() { this.focused = true; }
+  };
+  const detBtnAsha = {
+    attrs: { 'aria-expanded': 'false' },
+    dataset: { gpp: 'det:asha' },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    matches(s) { return s === '[data-gpp="det:asha"]'; },
+    closest(s) { return s === '[data-gpp]' ? this : null; }
+  };
+  const rowAsha = {
+    hidden: false,
+    dataset: { gppCard: 'asha', gppCardName: 'asha' },
+    classList: makeClassList(['gpp-row', 'is-active']),
+    querySelector(s) { return s === '[data-gpp="det:asha"]' ? detBtnAsha : null; },
+    insertAdjacentHTML(pos, html) {
+      assert.strictEqual(pos, 'afterend');
+      detailInsertedHtml = html;
+      detailRowEl = {
+        hidden: false,
+        dataset: { gppCardDetail: 'asha' },
+        parentNode: { removeChild(el) { if (el === detailRowEl) detailRowEl = null; } }
+      };
+    }
+  };
+  const boxAsha = {
+    checked: false,
+    disabled: false,
+    dataset: { gppSel: 'asha' },
+    attrs: {},
+    setAttribute(k, v) { this.attrs[k] = v; },
+    removeAttribute(k) { delete this.attrs[k]; },
+    matches(s) { return s === '[data-gpp-sel]'; },
+    closest(s) { return s === '[data-gpp-card]' ? rowAsha : null; },
+    focus() {}
+  };
+  const overlayEl = { hidden: true, classList: makeClassList(['gpp-overlay']) };
+  const dialogEl = {
+    focused: false,
+    focus() { this.focused = true; },
+    querySelector(s) { return s === '[data-gpp="add"]' ? addBtn : null; }
+  };
+  const portalEl = { id: 'gpp-drawer-portal', innerHTML: '', __gppLazy: false };
+
+  const doc = {
+    body: { appendChild() {} },
+    getElementById(id) {
+      if (id === 'gpp-drawer-portal') return portalEl;
+      if (id === 'gpp-drawer-overlay') return overlayEl;
+      if (id === 'gpp-drawer') return dialogEl;
+      return null;
+    },
+    createElement(tag) { return { tagName: tag.toUpperCase(), id: '', innerHTML: '' }; },
+    querySelector(s) {
+      if (s === '#gpp-drawer .gpp-main-card') return mainCardEl;
+      if (s === '#gpp-drawer [data-gpp="mflt"]') return mobFltBtn;
+      if (s === '[data-gpp-search]') return searchInput;
+      if (s === '[data-gpp-card="asha"]') return rowAsha;
+      if (s === '[data-gpp-card-detail="asha"]') return detailRowEl;
+      return null;
+    },
+    querySelectorAll(s) {
+      if (s === '[data-gpp-card]') return [rowAsha];
+      if (s === '[data-gpp-sel]') return [boxAsha];
+      return [];
+    },
+    addEventListener(type, fn) { listeners[type] = fn; }
+  };
+
+  const state = {
+    start: 2026, end: 2049, ret: 57, retP: 57, hor: 6, goal: 50000000, link: false,
+    grat: { basic: 0, svc: 0, rem: 0, cap: 0 }, policies: [],
+    members: [{ id: 1, name: 'Asha', role: 'Self', age: 40 }],
+    assets: [{ id: 1, name: 'Fund', cat: 'Equity', value: 1000000, add: 0, ret: 0.1 }]
+  };
+  const ctxObj = {
+    S: state,
+    UI: { tab: 'Dashboard', rv: 'year', q: '', cat: 'All', sel: null, hv: null, hpMenu: null, fq: '', frl: 'All', rq: '' },
+    GPP_KEYS: ['members', 'start', 'end', 'ret', 'retP', 'hor', 'goal', 'link', 'grat', 'assets', 'policies'],
+    DEF: () => ({ start: 2026, end: 2049, ret: 57, retP: 57, hor: 6, goal: 50000000, members: [{ age: 40 }], assets: [] }),
+    MB: (id, name, role, age) => ({ id, name, role, age }),
+    esc: s => String(s == null ? '' : s),
+    cr: v => '₹ ' + (Math.round(v / 1e5) / 100).toFixed(2) + ' Cr',
+    ctx: () => { calcs++; return { r0: { tot: 1000000 }, rr: { tot: 60000000 }, G: state.goal, yr: 17, tm: 180, D: { rows: [{ add: 0 }, { add: 120000 }], incT: 3600000 } }; },
+    calc: () => { calcs++; return { rows: [{ tot: 1000000, v: [1000000] }] }; },
+    save: () => { saves++; },
+    render: () => { renders++; },
+    toast: () => {},
+    confirmBox: () => {},
+    dg: { addEventListener() {}, showModal() {}, close() {} },
+    document: doc,
+    matchMedia: q => ({ matches: q === '(max-width: 720px)' }),
+    setTimeout,
+    clearTimeout,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Math,
+    Number,
+    String,
+    parseInt,
+    parseFloat,
+    isFinite
+  };
+  ctxObj.window = ctxObj;
+  vm.createContext(ctxObj);
+  vm.runInContext(gppJs, ctxObj);
+
+  // Lazy mount stays 0 calc()
+  ctxObj.gppClientSelectHTML();
+  assert.strictEqual(calcs, 0, 'Lazy portal mount runs 0 calc() calls');
+
+  // Open on mobile (<=720px): renders compact mobile header bar, keeps filters collapsed, focuses Add CTA (not hidden search)
+  ctxObj.gppOpenDrawer();
+  assert.ok(portalEl.innerHTML.includes('gpp-mob-rph2') && portalEl.innerHTML.includes('data-gpp="mflt"'),
+    'Drawer markup includes mobile statement header and Filters toggle');
+  assert.ok(!portalEl.innerHTML.includes('gpp-main-card vf-open'),
+    'Mobile toolbar starts collapsed when no search/selection is active');
+  assert.strictEqual(addBtn.focused, true, 'Opening on mobile with collapsed filters focuses Add CTA instead of hidden search');
+  const calcsAfterOpen = calcs;
+
+  // Toggle mobile Filters button in-place -> 0 calc, 0 save, 0 render
+  listeners.click({ target: mobFltBtn });
+  assert.strictEqual(mainCardEl.classList.contains('vf-open'), true, 'Filters toggle adds .vf-open in place');
+  assert.strictEqual(mobFltBtn.attrs['aria-expanded'], 'true', 'Filters toggle updates aria-expanded');
+  assert.strictEqual(mobFltBtn.textContent, 'Hide filters', 'Filters toggle updates label to Hide filters');
+  assert.strictEqual(searchInput.focused, true, 'Opening Filters focuses search input');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Toggling Filters executes 0 calc() calls');
+  assert.strictEqual(saves, 0, 'Toggling Filters executes 0 save() calls');
+  assert.strictEqual(renders, 0, 'Toggling Filters executes 0 render() calls');
+
+  // Hide Filters again, then check compare box -> auto-reveals .vf-open in place
+  listeners.click({ target: mobFltBtn });
+  assert.strictEqual(mainCardEl.classList.contains('vf-open'), false, 'Clicking Hide filters collapses mobile toolbar');
+  boxAsha.checked = true;
+  listeners.change({ target: boxAsha });
+  assert.strictEqual(mainCardEl.classList.contains('vf-open'), true, 'Selecting a plan reveals Compare toolbar on mobile');
+
+  // Expand Details lazily in-place -> 0 extra calc(), 0 save(), 0 render(), semantic .is-ok class present
+  listeners.click({ target: detBtnAsha });
+  assert.strictEqual(rowAsha.classList.contains('is-expanded'), true, 'Expanding Details marks row .is-expanded');
+  assert.strictEqual(detBtnAsha.attrs['aria-expanded'], 'true', 'Details button reflects expanded state');
+  assert.ok(detailRowEl && detailInsertedHtml.includes('gpp-detail-grid') && detailInsertedHtml.includes('class="is-ok"'),
+    'Details row is lazily inserted in place with semantic gap class');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Lazy detail expansion hits METRICS_CACHE with 0 extra calc() calls');
+  assert.strictEqual(saves, 0, 'Lazy detail expansion executes 0 save() calls');
+  assert.strictEqual(renders, 0, 'Lazy detail expansion executes 0 render() calls');
+
+  // Collapse Details lazily in-place
+  listeners.click({ target: detBtnAsha });
+  assert.strictEqual(rowAsha.classList.contains('is-expanded'), false, 'Collapsing Details removes .is-expanded');
+  assert.strictEqual(detailRowEl, null, 'Collapsing Details removes the detail row in place');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Collapsing Details executes 0 calc() calls');
+});
+
 console.log(`\nAll ${passed}/${passed} Client Screens Mobile Responsiveness tests passed.`);
+
