@@ -617,18 +617,28 @@ function toggle(){
     fitContainer(m,true);
    }
   }
-  var vodBody=document.getElementById('vod-body');
-  if(m&&vodBody&&typeof window.vodHydratePart==='function'){
-   var hasVodTbl=!!vodBody.querySelector('table.vod-table'),hasVodRc=!!vodBody.querySelector('.vod-cards');
-   if(!pref&&isCompactViewport()&&hasVodTbl&&!hasVodRc){
-    window.vodHydratePart('rc');
-   }else if(pref&&!hasVodTbl&&hasVodRc){
-    window.vodHydratePart('table');
-    fitContainer(m,true);
+   var vodBody=document.getElementById('vod-body');
+   if(m&&vodBody&&typeof window.vodHydratePart==='function'){
+    var hasVodTbl=!!vodBody.querySelector('table.vod-table'),hasVodRc=!!vodBody.querySelector('.vod-cards');
+    if(!pref&&isCompactViewport()&&hasVodTbl&&!hasVodRc){
+     window.vodHydratePart('rc');
+    }else if(pref&&!hasVodTbl&&hasVodRc){
+     window.vodHydratePart('table');
+     fitContainer(m,true);
+    }
+   }
+   var vpBody=document.getElementById('vpr');
+   if(m&&vpBody&&typeof window.vpHydratePart==='function'){
+    var hasVpTbl=!!vpBody.querySelector('table.vp-t'),hasVpRc=!!vpBody.querySelector('.vp-cards');
+    if(!pref&&isCompactViewport()&&hasVpTbl&&!hasVpRc){
+     window.vpHydratePart('rc');
+    }else if(pref&&!hasVpTbl&&hasVpRc){
+     window.vpHydratePart('table');
+     fitContainer(m,true);
+    }
    }
   }
  }
-}
 document.addEventListener('click',function(e){
  var pdfBtn=e.target&&e.target.closest&&e.target.closest('#rp-pdf,#hy-pdf,#fh-pdf');
  if(pdfBtn){

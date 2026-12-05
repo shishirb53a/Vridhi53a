@@ -9,7 +9,25 @@
   'use strict';
   var V = window.VRPolicy, TAB = 'Policies';
   var PAGES = [['list', 'Policies', '\ud83d\udee1\ufe0f'], ['rep', 'Reports', '\ud83d\udcc4']];
-  var ST = { page: 'list', q: '', grp: false, gc: {}, sf: 'all', rep: 'payout', rq: '', pk: {} };
+  var ST = {
+    page: 'list', q: '', grp: false, gc: {}, sf: 'all',
+    rep: 'payout', rq: '', rf: 'all',
+    rs: { payout: { k: 'year', d: 1 }, fy: { k: 'fy', d: 1 }, mat: { k: 'date', d: 1 }, sum: { k: 'start', d: 1 } },
+    sel: null,
+    pk: {}
+  };
+  var REP_DEF_SORT = { payout: { k: 'year', d: 1 }, fy: { k: 'fy', d: 1 }, mat: { k: 'date', d: 1 }, sum: { k: 'start', d: 1 } };
+  var REP_CACHE = { sig: '', data: Object.create(null) };
+  var REP_LAZY = null;
+  var REP_LAST_COMPACT = null;
+  function invalidateRepCache() { REP_CACHE.sig = ''; REP_CACHE.data = Object.create(null); }
+  function isMaximized() {
+    var m = typeof document !== 'undefined' && document.getElementById ? document.getElementById('m') : null;
+    return !!(m && m.classList && m.classList.contains('vr-rmax'));
+  }
+  function isCompactViewport() {
+    return typeof window !== 'undefined' && typeof window.innerWidth === 'number' && window.innerWidth <= 1040;
+  }
 
   /* ---------- helpers ---------- */
   var $$ = function (id) { return document.getElementById(id); };
@@ -91,10 +109,12 @@
     if (window.VRMobileDrawer && typeof window.VRMobileDrawer.refresh === 'function') window.VRMobileDrawer.refresh();
     if (ST.page === 'rep' && typeof window.vrReportFit === 'function') window.vrReportFit(true);
   }
-  function refresh() { var el = $$('vp-pg'); if (el) { el.innerHTML = clientBar() + body(); fit(); syncNav(); } else render(); }
+  function refresh() { invalidateRepCache(); var el = $$('vp-pg'); if (el) { el.innerHTML = clientBar() + body(); fit(); syncNav(); } else render(); }
   function go(p, rep) {
-    if (rep && REPS.some(function (k) { return k[0] === rep; })) { ST.rep = rep; ST.page = 'rep'; }
-    else if (p === 'rep' || p === 'list') ST.page = p;
+    if (rep && REPS.some(function (k) { return k[0] === rep; })) {
+      if (ST.rep !== rep) { ST.rq = ''; ST.rf = 'all'; ST.sel = null; }
+      ST.rep = rep; ST.page = 'rep';
+    } else if (p === 'rep' || p === 'list') ST.page = p;
     render();
     syncNav();
     window.scrollTo(0, 0);
@@ -183,50 +203,409 @@
 
   /* ---------- REPORTS ---------- */
   var REPS = [['payout', 'Policy Payout Details'], ['fy', 'Premiums & Payouts by Year'], ['mat', 'Maturity Report'], ['sum', 'Policy Summary']];
+  var REP_INFO = {
+    payout: 'Annual scheduled policy payouts by calendar year. Blank cells indicate no payout is scheduled for that policy in that year. Click a column heading to sort · click or press Enter on any row to highlight it · hover amounts for exact details.',
+    fy: 'Financial-year (Apr–Mar) policy cashflows for the active client. Net = Regular payouts + Maturity − Premiums due. Click a column heading to sort · click or press Enter on any row to highlight it · hover amounts for exact details.',
+    mat: 'Maturity dates, lump-sum benefits, regular payouts, total benefits, tracked premiums, and net gain per policy. Total benefit = Maturity amount + Regular payouts · Net gain = Total benefit − Premiums. Click a column heading to sort · click any row to highlight it.',
+    sum: 'Portfolio summary across all tracked policies: sum assured, lifecycle status, premium terms, payout schedule, maturity date, premiums paid, and total expected payout. Filter by status · click a column heading to sort · click any row to highlight it.'
+  };
+  var REP_SEARCH_PH = {
+    payout: 'Search year or policy\u2026',
+    fy: 'Search financial year\u2026',
+    mat: 'Search policy, insurer, date\u2026',
+    sum: 'Search policy, insurer, number, status\u2026'
+  };
+  function repSig() {
+    var aid = typeof V.activeClient === 'function' ? V.activeClient() : '';
+    var L = V.list(), t = today(), parts = [aid, t, L.length];
+    for (var i = 0; i < L.length; i++) {
+      var x = L[i], pc = x.paid ? Object.keys(x.paid).length : 0, mc = Array.isArray(x.maturities) ? x.maturities.length : 0;
+      parts.push((x.id || i) + ':' + (x.ma || x.ca || '') + ':' + x.name + ':' + (x.insurer || '') + ':' + (x.no || '') + ':' + (x.sa || 0) + ':' + x.start + ':' + x.yrs + ':' + (x.amt || 0) + ':' + (x.lump || 0) + ':' + mc + ':' + (x.prem ? x.prem.amt + '/' + x.prem.yrs + '/' + x.prem.freq + '/' + x.prem.start : '') + ':' + pc);
+    }
+    return parts.join('|');
+  }
+  function getRepDataset(mode) {
+    var sig = repSig();
+    if (REP_CACHE.sig !== sig) {
+      REP_CACHE.sig = sig;
+      REP_CACHE.data = Object.create(null);
+    }
+    if (REP_CACHE.data[mode]) return REP_CACHE.data[mode];
+    var t = today(), ds = null;
+    if (mode === 'payout') {
+      var M = V.payoutMatrix(), names = M.names;
+      ds = {
+        names: names,
+        rows: M.rows.map(function (r) {
+          var hay = [r.year, r.total, f(r.total)];
+          for (var j = 0; j < names.length; j++) {
+            var nm = names[j], val = r.vals[nm] || 0;
+            if (val > 0) { hay.push(nm, val, f(val)); }
+          }
+          return { rid: String(r.year), year: r.year, vals: r.vals, total: r.total, _hay: hay.join(' ').toLowerCase() };
+        })
+      };
+    } else if (mode === 'fy') {
+      var R = V.byFinancialYear();
+      ds = {
+        rows: R.map(function (r) {
+          return {
+            rid: String(r.fy || r.label), fy: r.fy, label: r.label,
+            premDue: r.premDue, premPaid: r.premPaid, payout: r.payout, lump: r.lump, net: r.net,
+            _hay: [r.label, r.fy, r.premDue, f(r.premDue), r.premPaid, f(r.premPaid), r.payout, f(r.payout), r.lump, f(r.lump), r.net, f(r.net)].join(' ').toLowerCase()
+          };
+        })
+      };
+    } else if (mode === 'mat') {
+      var PM = sorted(), mRows = [];
+      PM.forEach(function (o) {
+        var m = V.maturity(o.x);
+        if (!m) return;
+        var dtFmt = V.fmtDate(m.date);
+        mRows.push({
+          rid: String(o.x.id || o.i), x: o.x, name: o.x.name, insurer: o.x.insurer || '',
+          date: m.date, dateFmt: dtFmt, amount: m.amount, payouts: m.payouts, benefit: m.benefit,
+          premiums: m.hasPremium ? m.premiums : null, net: m.hasPremium ? m.net : null, hasPremium: m.hasPremium,
+          _hay: [o.x.name, o.x.insurer || '', m.date, dtFmt, m.amount, f(m.amount), m.payouts, f(m.payouts), m.benefit, f(m.benefit), m.hasPremium ? m.premiums + ' ' + f(m.premiums) : '', m.hasPremium ? m.net + ' ' + f(m.net) : ''].join(' ').toLowerCase()
+        });
+      });
+      ds = { rows: mRows };
+    } else {
+      var PS = sorted(), counts = {};
+      var sRows = PS.map(function (o) {
+        var x = o.x, T = V.totals(x), m = V.maturity(x), pt = V.premTotals(x), st = V.status(x, t), stLbl = V.STATUS[st] || st;
+        counts[st] = (counts[st] || 0) + 1;
+        var pLine = premLine(x), payStr = x.amt > 0 ? f(x.amt) + ' ' + fl(x.freq).toLowerCase() : '', matDt = m ? m.date : '', matStr = m ? V.fmtDate(m.date) : '', totExp = T.pay + T.lump;
+        return {
+          rid: String(x.id || o.i), idx: o.i, start: x.start || '', x: x, name: x.name, insurer: x.insurer || '', no: x.no || '',
+          sa: +x.sa || 0, status: st, statusLabel: stLbl, premAmt: x.prem ? (+x.prem.amt || 0) : 0, premText: pLine,
+          payAmt: +x.amt || 0, payText: payStr, matDate: matDt, matText: matStr, paidAmt: pt.count ? pt.paid : null, totalExp: totExp,
+          _hay: [x.name, x.insurer || '', x.no || '', x.sa ? x.sa + ' ' + f(x.sa) : '', stLbl, st, pLine, payStr, matDt, matStr, pt.count ? pt.paid + ' ' + f(pt.paid) : '', totExp, f(totExp)].join(' ').toLowerCase()
+        };
+      });
+      ds = { rows: sRows, counts: counts };
+    }
+    REP_CACHE.data[mode] = ds;
+    return ds;
+  }
+  function defaultRepDir(mode, k) {
+    if (mode === 'payout') return k === 'year' ? 1 : -1;
+    if (mode === 'fy') return k === 'fy' ? 1 : -1;
+    if (mode === 'mat') return (k === 'date' || k === 'name' || k === 'insurer') ? 1 : -1;
+    return (k === 'start' || k === 'name' || k === 'insurer' || k === 'no' || k === 'status' || k === 'mat') ? 1 : -1;
+  }
+  function repSortOptions(mode, ds) {
+    if (mode === 'payout') {
+      var opts = [['year', 'Year']];
+      (ds && ds.names || []).forEach(function (nm, idx) { opts.push(['p:' + idx, nm]); });
+      opts.push(['total', 'Total payout']);
+      return opts;
+    }
+    if (mode === 'fy') return [['fy', 'Financial year'], ['premDue', 'Premiums due'], ['premPaid', 'Premiums paid'], ['payout', 'Regular payouts'], ['lump', 'Maturity'], ['net', 'Net']];
+    if (mode === 'mat') return [['date', 'Maturity date'], ['name', 'Policy'], ['insurer', 'Insurer'], ['amount', 'Maturity amount'], ['payouts', 'Regular payouts'], ['benefit', 'Total benefit'], ['premiums', 'Premiums'], ['net', 'Net gain']];
+    return [['start', 'Policy order'], ['name', 'Policy'], ['insurer', 'Insurer'], ['no', 'Policy no.'], ['sa', 'Sum assured'], ['status', 'Status'], ['prem', 'Premium'], ['pay', 'Payout'], ['mat', 'Maturity date'], ['paid', 'Premiums paid'], ['total', 'Total expected']];
+  }
+  function normalizeRepSort(mode, ds) {
+    var st = ST.rs[mode] || (ST.rs[mode] = { k: REP_DEF_SORT[mode].k, d: REP_DEF_SORT[mode].d });
+    var opts = repSortOptions(mode, ds), valid = opts.some(function (o) { return o[0] === st.k; });
+    if (!valid) { st.k = REP_DEF_SORT[mode].k; st.d = REP_DEF_SORT[mode].d; }
+    return st;
+  }
+  function repStatusOptions(ds) {
+    var cnt = (ds && ds.counts) || {}, lab = { paying: 'Paying', payout: 'Payout', upcoming: 'Upcoming', matured: 'Matured' };
+    var out = [['all', 'All statuses (' + ((ds && ds.rows.length) || 0) + ')']];
+    Object.keys(V.STATUS).forEach(function (k) {
+      if (cnt[k]) out.push([k, (lab[k] || V.STATUS[k]) + ' (' + cnt[k] + ')']);
+    });
+    return out;
+  }
+  function pickRep(mode) {
+    var ds = getRepDataset(mode), sort = normalizeRepSort(mode, ds), q = ST.rq.trim().toLowerCase();
+    if (mode === 'sum' && ST.rf !== 'all' && !(ds.counts && ds.counts[ST.rf])) ST.rf = 'all';
+    var rows = ds.rows.filter(function (r) {
+      if (mode === 'sum' && ST.rf !== 'all' && r.status !== ST.rf) return false;
+      return !q || r._hay.indexOf(q) > -1;
+    });
+    var k = sort.k, d = sort.d, pIdx = k.indexOf('p:') === 0 ? +k.slice(2) : -1, pName = pIdx >= 0 && ds.names ? ds.names[pIdx] : '';
+    var cmpVal = function (r) {
+      if (mode === 'payout') return pName ? (r.vals[pName] || 0) : r[k];
+      if (mode === 'fy') return r[k];
+      if (mode === 'mat') {
+        if (k === 'name' || k === 'insurer') return String(r[k] || '').toLowerCase();
+        if (k === 'date') return r.date || '';
+        return r[k];
+      }
+      if (k === 'start') return r.start + '|' + String(r.idx).padStart(4, '0');
+      if (k === 'name' || k === 'insurer' || k === 'no') return String(r[k] || '').toLowerCase();
+      if (k === 'status') return String(r.statusLabel || '').toLowerCase();
+      if (k === 'prem') return r.premAmt;
+      if (k === 'pay') return r.payAmt;
+      if (k === 'mat') return r.matDate || null;
+      if (k === 'paid') return r.paidAmt;
+      if (k === 'total') return r.totalExp;
+      return r[k];
+    };
+    rows.sort(function (a, b) {
+      var av = cmpVal(a), bv = cmpVal(b);
+      if (av == null && bv == null) return 0;
+      if (av == null) return 1;
+      if (bv == null) return -1;
+      if (av === bv) return 0;
+      return (av > bv ? 1 : -1) * d;
+    });
+    return { ds: ds, rows: rows, sort: sort };
+  }
+  function thBtn(sort, key, label, cls, sub) {
+    var dir = sort.k === key ? (sort.d > 0 ? 'ascending' : 'descending') : 'none';
+    var arrow = sort.k === key ? (sort.d > 0 ? ' \u25b2' : ' \u25bc') : '';
+    return '<th' + (cls ? ' class="' + cls + '"' : '') + ' aria-sort="' + dir + '"><button type="button" data-vpsort="' + esc(key) + '">' + label + (sub ? '<span class="rt-sub">' + esc(sub) + '</span>' : '') + arrow + '</button></th>';
+  }
+  function rowAttrs(rid) {
+    var isSel = ST.sel === rid;
+    return ' data-r="' + esc(rid) + '"' + (isSel ? ' class="sel"' : '') + ' tabindex="0" aria-selected="' + isSel + '"';
+  }
+  function amtCell(cls, label, val, bold) {
+    var txt = f(val), inner = bold ? '<b>' + txt + '</b>' : txt;
+    return '<td class="' + cls + '" title="' + esc(label + ': ' + txt) + '">' + inner + '</td>';
+  }
+  function repCardDetailHTML(mode, r) {
+    if (!r) return '';
+    if (mode === 'payout') {
+      var parts = [];
+      (r._names || []).forEach(function (nm) {
+        var v = r.vals[nm] || 0;
+        if (v > 0) parts.push('<dt>' + EN(nm) + '</dt><dd>' + f(v) + '</dd>');
+      });
+      if (!parts.length) parts.push('<dt>Scheduled payouts</dt><dd>None this year</dd>');
+      parts.push('<dt>Total</dt><dd>' + f(r.total) + '</dd>');
+      return parts.join('');
+    }
+    if (mode === 'fy') {
+      return '<dt>Premiums due</dt><dd>' + (r.premDue ? f(r.premDue) : '\u2014') + '</dd>'
+        + '<dt>Premiums paid</dt><dd>' + (r.premPaid ? f(r.premPaid) : '\u2014') + '</dd>'
+        + '<dt>Regular payouts</dt><dd>' + (r.payout ? f(r.payout) : '\u2014') + '</dd>'
+        + '<dt>Maturity</dt><dd>' + (r.lump ? f(r.lump) : '\u2014') + '</dd>'
+        + '<dt>Net (payouts \u2212 premiums)</dt><dd>' + f(r.net) + '</dd>';
+    }
+    if (mode === 'mat') {
+      return '<dt>Insurer</dt><dd>' + (r.insurer ? EN(r.insurer) : '\u2014') + '</dd>'
+        + '<dt>Maturity date</dt><dd>' + esc(r.dateFmt) + '</dd>'
+        + '<dt>Maturity amount</dt><dd>' + (r.amount ? f(r.amount) : '\u2014') + '</dd>'
+        + '<dt>Regular payouts</dt><dd>' + (r.payouts ? f(r.payouts) : '\u2014') + '</dd>'
+        + '<dt>Total benefit</dt><dd>' + f(r.benefit) + '</dd>'
+        + '<dt>Premiums</dt><dd>' + (r.hasPremium ? f(r.premiums) : '\u2014') + '</dd>'
+        + '<dt>Net gain</dt><dd>' + (r.hasPremium ? f(r.net) : '\u2014') + '</dd>';
+    }
+    return '<dt>Insurer</dt><dd>' + (r.insurer ? EN(r.insurer) : '\u2014') + '</dd>'
+      + '<dt>Policy no.</dt><dd>' + (r.no ? EN(r.no) : '\u2014') + '</dd>'
+      + '<dt>Sum assured</dt><dd>' + (r.sa ? f(r.sa) : '\u2014') + '</dd>'
+      + '<dt>Status</dt><dd>' + chip(r.status) + '</dd>'
+      + '<dt>Premium</dt><dd>' + (r.premText ? esc(r.premText) : '\u2014') + '</dd>'
+      + '<dt>Payout</dt><dd>' + (r.payText ? esc(r.payText) : '\u2014') + '</dd>'
+      + '<dt>Maturity</dt><dd>' + (r.matText ? esc(r.matText) : '\u2014') + '</dd>'
+      + '<dt>Premiums paid</dt><dd>' + (r.paidAmt != null ? f(r.paidAmt) : '\u2014') + '</dd>'
+      + '<dt>Total expected</dt><dd>' + f(r.totalExp) + '</dd>';
+  }
+  function repTableHTML(mode, p) {
+    var L = p.rows, ds = p.ds, sort = p.sort;
+    if (mode === 'payout') {
+      var names = ds.names, colTot = names.map(function () { return 0; }), grand = 0;
+      L.forEach(function (r) {
+        grand += r.total;
+        names.forEach(function (n, idx) { colTot[idx] += (r.vals[n] || 0); });
+      });
+      var thead = '<thead><tr>' + thBtn(sort, 'year', 'Year') + names.map(function (n, idx) { return thBtn(sort, 'p:' + idx, EN(n), 'vp-r'); }).join('') + thBtn(sort, 'total', 'Total', 'vp-r') + '</tr></thead>';
+      var tbody = L.map(function (r) {
+        return '<tr' + rowAttrs(r.rid) + '><td><b>' + r.year + '</b></td>'
+          + names.map(function (n) { var v = r.vals[n] || 0; return v ? amtCell('vp-r nw', n + ' (' + r.year + ')', v, false) : '<td class="vp-r nw"></td>'; }).join('')
+          + amtCell('vp-r nw', 'Total (' + r.year + ')', r.total, true) + '</tr>';
+      }).join('')
+        + '<tr class="vr-tot t"><td><b>Total (' + L.length + ')</b></td>'
+        + colTot.map(function (v, idx) { return v ? amtCell('vp-r nw', names[idx] + ' total', v, true) : '<td class="vp-r nw"></td>'; }).join('')
+        + amtCell('vp-r nw', 'Grand total', grand, true) + '</tr>';
+      return '<table class="vp-t" aria-label="Policy payouts by year">' + thead + '<tbody>' + tbody + '</tbody></table>';
+    }
+    if (mode === 'fy') {
+      var tt = { d: 0, p: 0, a: 0, l: 0, n: 0 };
+      L.forEach(function (r) { tt.d += r.premDue; tt.p += r.premPaid; tt.a += r.payout; tt.l += r.lump; tt.n += r.net; });
+      var theadFy = '<thead><tr>' + thBtn(sort, 'fy', 'Financial year') + thBtn(sort, 'premDue', 'Premiums due', 'vp-r') + thBtn(sort, 'premPaid', 'Premiums paid', 'vp-r') + thBtn(sort, 'payout', 'Regular payouts', 'vp-r') + thBtn(sort, 'lump', 'Maturity', 'vp-r') + thBtn(sort, 'net', 'Net', 'vp-r', '(payouts \u2212 premiums)') + '</tr></thead>';
+      var tbodyFy = L.map(function (r) {
+        return '<tr' + rowAttrs(r.rid) + '><td class="nw"><b>' + esc(r.label) + '</b></td>'
+          + (r.premDue ? amtCell('vp-r nw', r.label + ' premiums due', r.premDue, false) : '<td class="vp-r nw"></td>')
+          + (r.premPaid ? amtCell('vp-r nw', r.label + ' premiums paid', r.premPaid, false) : '<td class="vp-r nw"></td>')
+          + (r.payout ? amtCell('vp-r nw', r.label + ' payouts', r.payout, false) : '<td class="vp-r nw"></td>')
+          + (r.lump ? amtCell('vp-r nw', r.label + ' maturity', r.lump, false) : '<td class="vp-r nw"></td>')
+          + amtCell('vp-r nw', r.label + ' net cashflow', r.net, true) + '</tr>';
+      }).join('')
+        + '<tr class="vr-tot t"><td><b>Total (' + L.length + ')</b></td>'
+        + amtCell('vp-r nw', 'Total premiums due', tt.d, true) + amtCell('vp-r nw', 'Total premiums paid', tt.p, true)
+        + amtCell('vp-r nw', 'Total regular payouts', tt.a, true) + amtCell('vp-r nw', 'Total maturity', tt.l, true)
+        + amtCell('vp-r nw', 'Net cashflow', tt.n, true) + '</tr>';
+      return '<table class="vp-t" aria-label="Premiums and payouts by financial year">' + theadFy + '<tbody>' + tbodyFy + '</tbody></table>';
+    }
+    if (mode === 'mat') {
+      var tm = { amount: 0, payouts: 0, benefit: 0, premiums: 0, net: 0, hasPrem: false };
+      L.forEach(function (r) {
+        tm.amount += r.amount; tm.payouts += r.payouts; tm.benefit += r.benefit;
+        if (r.hasPremium) { tm.hasPrem = true; tm.premiums += r.premiums; tm.net += r.net; }
+      });
+      var theadMat = '<thead><tr>' + thBtn(sort, 'name', 'Policy') + thBtn(sort, 'insurer', 'Insurer') + thBtn(sort, 'date', 'Maturity date') + thBtn(sort, 'amount', 'Maturity amount', 'vp-r') + thBtn(sort, 'payouts', 'Regular payouts', 'vp-r') + thBtn(sort, 'benefit', 'Total benefit', 'vp-r') + thBtn(sort, 'premiums', 'Premiums', 'vp-r') + thBtn(sort, 'net', 'Net gain', 'vp-r') + '</tr></thead>';
+      var tbodyMat = L.map(function (r) {
+        return '<tr' + rowAttrs(r.rid) + '><td><b>' + EN(r.name) + '</b></td><td>' + EN(r.insurer) + '</td><td class="nw">' + esc(r.dateFmt) + '</td>'
+          + (r.amount ? amtCell('vp-r nw', r.name + ' maturity amount', r.amount, false) : '<td class="vp-r nw"></td>')
+          + (r.payouts ? amtCell('vp-r nw', r.name + ' regular payouts', r.payouts, false) : '<td class="vp-r nw"></td>')
+          + amtCell('vp-r nw', r.name + ' total benefit', r.benefit, true)
+          + (r.hasPremium ? amtCell('vp-r nw', r.name + ' premiums', r.premiums, false) : '<td class="vp-r nw"></td>')
+          + (r.hasPremium ? amtCell('vp-r nw', r.name + ' net gain', r.net, false) : '<td class="vp-r nw"></td>') + '</tr>';
+      }).join('')
+        + '<tr class="vr-tot t"><td><b>Total (' + L.length + ')</b></td><td></td><td></td>'
+        + amtCell('vp-r nw', 'Total maturity amount', tm.amount, true) + amtCell('vp-r nw', 'Total regular payouts', tm.payouts, true)
+        + amtCell('vp-r nw', 'Total benefit', tm.benefit, true)
+        + (tm.hasPrem ? amtCell('vp-r nw', 'Total premiums', tm.premiums, true) + amtCell('vp-r nw', 'Total net gain', tm.net, true) : '<td class="vp-r nw"></td><td class="vp-r nw"></td>') + '</tr>';
+      return '<table class="vp-t" aria-label="Maturity report">' + theadMat + '<tbody>' + tbodyMat + '</tbody></table>';
+    }
+    var ts = { sa: 0, paid: 0, hasPaid: false, total: 0 };
+    L.forEach(function (r) { ts.sa += r.sa; if (r.paidAmt != null) { ts.hasPaid = true; ts.paid += r.paidAmt; } ts.total += r.totalExp; });
+    var theadSum = '<thead><tr>' + thBtn(sort, 'name', 'Policy') + thBtn(sort, 'insurer', 'Insurer') + thBtn(sort, 'no', 'Policy no.') + thBtn(sort, 'sa', 'Sum assured', 'vp-r') + thBtn(sort, 'status', 'Status') + thBtn(sort, 'prem', 'Premium') + thBtn(sort, 'pay', 'Payout') + thBtn(sort, 'mat', 'Maturity') + thBtn(sort, 'paid', 'Premiums paid', 'vp-r') + thBtn(sort, 'total', 'Total expected', 'vp-r') + '</tr></thead>';
+    var tbodySum = L.map(function (r) {
+      return '<tr' + rowAttrs(r.rid) + '><td data-label="Policy"><b>' + EN(r.name) + '</b></td><td data-label="Insurer">' + EN(r.insurer) + '</td><td data-label="Policy no.">' + EN(r.no) + '</td>'
+        + (r.sa ? amtCell('vp-r nw', r.name + ' sum assured', r.sa, false).replace('<td ', '<td data-label="Sum assured" ') : '<td class="vp-r nw" data-label="Sum assured"></td>')
+        + '<td data-label="Status">' + chip(r.status) + '</td><td data-label="Premium">' + esc(r.premText) + '</td><td data-label="Payout">' + esc(r.payText) + '</td>'
+        + '<td class="nw" data-label="Maturity">' + esc(r.matText) + '</td>'
+        + (r.paidAmt != null ? amtCell('vp-r nw', r.name + ' premiums paid', r.paidAmt, false).replace('<td ', '<td data-label="Premiums paid" ') : '<td class="vp-r nw" data-label="Premiums paid"></td>')
+        + amtCell('vp-r nw', r.name + ' total expected', r.totalExp, true).replace('<td ', '<td data-label="Total expected" ') + '</tr>';
+    }).join('')
+      + '<tr class="vr-tot t"><td><b>Total (' + L.length + ')</b></td><td></td><td></td>'
+      + (ts.sa ? amtCell('vp-r nw', 'Total sum assured', ts.sa, true) : '<td class="vp-r nw"></td>') + '<td></td><td></td><td></td><td></td>'
+      + (ts.hasPaid ? amtCell('vp-r nw', 'Total premiums paid', ts.paid, true) : '<td class="vp-r nw"></td>')
+      + amtCell('vp-r nw', 'Total expected payouts', ts.total, true) + '</tr>';
+    return '<table class="vp-t vp-sumt" aria-label="Policy summary">' + theadSum + '<tbody>' + tbodySum + '</tbody></table>';
+  }
+  function repCardsHTML(mode, p) {
+    var L = p.rows, ds = p.ds, map = Object.create(null), cards = '', totalCard = '';
+    if (mode === 'payout') {
+      var names = ds.names, grand = 0;
+      cards = L.map(function (r) {
+        grand += r.total;
+        var activeCount = 0;
+        for (var j = 0; j < names.length; j++) if ((r.vals[names[j]] || 0) > 0) activeCount++;
+        map[r.rid] = Object.assign({ _names: names }, r);
+        return '<details class="vr-scd' + (ST.sel === r.rid ? ' sel' : '') + '" data-r="' + esc(r.rid) + '"><summary><b>' + r.year + '</b><span>' + plural(activeCount, 'active policy', 'active policies') + '</span><em>' + (r.total ? f(r.total) : '\u2014') + '</em></summary><dl data-lazy-kv="vp"></dl></details>';
+      }).join('');
+      totalCard = '<details class="vr-scd vp-total"><summary><b>Total</b><span>' + plural(L.length, 'year') + '</span><em>' + f(grand) + '</em></summary><dl><dt>Years shown</dt><dd>' + L.length + '</dd><dt>Total payouts</dt><dd>' + f(grand) + '</dd></dl></details>';
+    } else if (mode === 'fy') {
+      var td = 0, tp = 0, ta = 0, tl = 0, tn = 0;
+      cards = L.map(function (r) {
+        td += r.premDue; tp += r.premPaid; ta += r.payout; tl += r.lump; tn += r.net;
+        map[r.rid] = r;
+        return '<details class="vr-scd' + (ST.sel === r.rid ? ' sel' : '') + '" data-r="' + esc(r.rid) + '"><summary><b>' + esc(r.label) + '</b><span>Due ' + f(r.premDue) + ' \u00b7 Back ' + f(r.payout + r.lump) + '</span><em>' + f(r.net) + '</em></summary><dl data-lazy-kv="vp"></dl></details>';
+      }).join('');
+      totalCard = '<details class="vr-scd vp-total"><summary><b>Total</b><span>' + plural(L.length, 'financial year') + '</span><em>' + f(tn) + '</em></summary><dl><dt>Premiums due</dt><dd>' + f(td) + '</dd><dt>Premiums paid</dt><dd>' + f(tp) + '</dd><dt>Regular payouts</dt><dd>' + f(ta) + '</dd><dt>Maturity</dt><dd>' + f(tl) + '</dd><dt>Net cashflow</dt><dd>' + f(tn) + '</dd></dl></details>';
+    } else if (mode === 'mat') {
+      var ma = 0, mp = 0, mb = 0;
+      cards = L.map(function (r) {
+        ma += r.amount; mp += r.payouts; mb += r.benefit;
+        map[r.rid] = r;
+        return '<details class="vr-scd' + (ST.sel === r.rid ? ' sel' : '') + '" data-r="' + esc(r.rid) + '"><summary><b>' + EN(r.name) + '</b><span>' + (r.insurer ? EN(r.insurer) + ' \u00b7 ' : '') + 'Matures ' + esc(r.dateFmt) + '</span><em>' + f(r.benefit) + '</em></summary><dl data-lazy-kv="vp"></dl></details>';
+      }).join('');
+      totalCard = '<details class="vr-scd vp-total"><summary><b>Total</b><span>' + plural(L.length, 'policy', 'policies') + '</span><em>' + f(mb) + '</em></summary><dl><dt>Maturity amount</dt><dd>' + f(ma) + '</dd><dt>Regular payouts</dt><dd>' + f(mp) + '</dd><dt>Total benefit</dt><dd>' + f(mb) + '</dd></dl></details>';
+    } else {
+      var sa = 0, paid = 0, exp = 0;
+      cards = L.map(function (r) {
+        sa += r.sa; if (r.paidAmt != null) paid += r.paidAmt; exp += r.totalExp;
+        map[r.rid] = r;
+        return '<details class="vr-scd' + (ST.sel === r.rid ? ' sel' : '') + '" data-r="' + esc(r.rid) + '"><summary><b>' + EN(r.name) + '</b><span>' + EN(r.insurer || r.no || r.statusLabel) + (r.matText ? ' \u00b7 Matures ' + esc(r.matText) : '') + '</span><em>' + f(r.totalExp) + '</em></summary><dl data-lazy-kv="vp"></dl></details>';
+      }).join('');
+      totalCard = '<details class="vr-scd vp-total"><summary><b>Total</b><span>' + plural(L.length, 'policy', 'policies') + '</span><em>' + f(exp) + '</em></summary><dl>' + (sa ? '<dt>Sum assured</dt><dd>' + f(sa) + '</dd>' : '') + '<dt>Premiums paid</dt><dd>' + f(paid) + '</dd><dt>Total expected</dt><dd>' + f(exp) + '</dd></dl></details>';
+    }
+    REP_LAZY = { mode: mode, map: map };
+    return '<div class="vp-cards">' + cards + totalCard + '</div>';
+  }
   function pRep() {
     if (!V.count()) return empty();
+    var ds = getRepDataset(ST.rep), sort = normalizeRepSort(ST.rep, ds);
+    var title = REPS.filter(function (k) { return k[0] === ST.rep; })[0][1];
+    var infoBtn = typeof window.rptInfo === 'function' ? window.rptInfo(REP_INFO[ST.rep] || '', 'About this table') : '';
     var csvBtn = window.rptCsv
       ? window.rptCsv('csv', 'data-vp="csv"')
       : '<button type="button" id="csv" class="vr-ib vr-ib-csv" data-vp="csv" title="Copy as CSV" aria-label="Copy as CSV"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg></button>';
-    var search = ST.rep === 'payout' ? '<div class="vp-tools"><input id="vp-rq" type="search" placeholder="Search year or policy\u2026" aria-label="Search policy payout report" value="' + esc(ST.rq) + '"></div>' : '';
-    return '<div class="vp-card"><div class="rph2 vp-h" data-rpx><div class="rpt"><h2>' + esc(REPS.filter(function (k) { return k[0] === ST.rep; })[0][1]) + '</h2></div>' + csvBtn + '</div>' + search + '<div id="vpr">' + repHtml() + '</div></div>';
+    var sfHidden = ST.rep === 'sum' ? '' : ' hidden';
+    var sfOpts = ST.rep === 'sum' ? repStatusOptions(ds).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (ST.rf === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') : '<option value="all">All</option>';
+    var sortOpts = repSortOptions(ST.rep, ds).map(function (o) { return '<option value="' + esc(o[0]) + '"' + (sort.k === o[0] ? ' selected' : '') + '>Sort: ' + esc(o[1]) + '</option>'; }).join('');
+    var ctrlBar = '<div class="mp-ctrl-bar vp-ctrl-bar"><div class="tb">'
+      + '<input id="vp-rq" type="search" placeholder="' + esc(REP_SEARCH_PH[ST.rep] || 'Search\u2026') + '" aria-label="Search ' + esc(title) + '" value="' + esc(ST.rq) + '">'
+      + '<select id="vp-rf" aria-label="Filter by status"' + sfHidden + '>' + sfOpts + '</select>'
+      + '<select id="vp-sort" aria-label="Sort by">' + sortOpts + '</select>'
+      + '<button id="vp-dir" type="button" aria-label="Toggle sort direction">' + (sort.d > 0 ? '\u25b2' : '\u25bc') + '</button>'
+      + '</div></div>';
+    return '<div class="card mp-card vp-card"><div class="rph2 vp-h" data-rpx><div class="rpt"><h2>' + esc(title) + '</h2>' + infoBtn + '</div>' + csvBtn + '</div>' + ctrlBar + '<div id="vpr">' + repHtml() + '</div></div>';
   }
-  function repHtml() {
-    var t = today();
-    if (ST.rep === 'payout') {
-      var M = V.payoutMatrix(), names = M.names, q = ST.rq.trim().toLowerCase(), fmt = function (v) { return v ? f(v) : ''; };
-      if (!names.length) return '<div class="em">No policies added yet. Add a policy in the Policies section to see its scheduled payouts here.</div>';
-      var L = M.rows.filter(function (r) { return !q || String(r.year).indexOf(q) > -1 || names.some(function (n) { return n.toLowerCase().indexOf(q) > -1 || String(r.vals[n]).indexOf(q) > -1; }); });
-      if (!L.length) return '<div class="em">No years match your search.</div>';
-      return '<div class="mu" style="margin:0 0 8px">Annual policy payouts by calendar year. Blank cells mean no payout is scheduled for that policy in that year.</div><div class="vp-tw" tabindex="0" role="region" aria-label="Policy payouts by year report"><table class="vp-t" aria-label="Policy payouts by year"><thead><tr><th>Year</th>' + names.map(function (n) { return '<th>' + EN(n) + '</th>'; }).join('') + '<th>Total</th></tr></thead><tbody>'
-        + L.map(function (r) { return '<tr><td><b>' + r.year + '</b></td>' + names.map(function (n) { return '<td class="nw">' + fmt(r.vals[n]) + '</td>'; }).join('') + '<td class="nw"><b>' + fmt(r.total) + '</b></td></tr>'; }).join('') + '</tbody></table></div>';
+  function repHtml(renderMode) {
+    var mode = ST.rep, p = pickRep(mode);
+    if (mode === 'payout' && !p.ds.names.length) { REP_LAZY = null; return '<div class="em">No policies with scheduled payouts yet. Add payouts in the Policies section to see them here.</div>'; }
+    if (!p.rows.length) {
+      REP_LAZY = null;
+      return '<div class="em">' + (ST.rq.trim() || (mode === 'sum' && ST.rf !== 'all') ? 'No rows match your current search or filter.' : 'No records available for this report.') + '</div>';
     }
-    if (ST.rep === 'fy') {
-      var R = V.byFinancialYear(), tt = { d: 0, p: 0, a: 0, l: 0, n: 0 };
-      R.forEach(function (r) { tt.d += r.premDue; tt.p += r.premPaid; tt.a += r.payout; tt.l += r.lump; tt.n += r.net; });
-      return '<div class="vp-tw" tabindex="0" role="region" aria-label="Premiums and payouts by financial year report"><table class="vp-t" aria-label="Premiums and payouts by financial year"><tr><th>Financial year</th><th class="vp-r">Premiums due</th><th class="vp-r">Premiums paid</th><th class="vp-r">Regular payouts</th><th class="vp-r">Maturity</th><th class="vp-r">Net (payouts \u2212 premiums)</th></tr>'
-        + R.map(function (r) { return '<tr><td class="nw"><b>' + esc(r.label) + '</b></td><td class="vp-r nw">' + (r.premDue ? f(r.premDue) : '') + '</td><td class="vp-r nw">' + (r.premPaid ? f(r.premPaid) : '') + '</td><td class="vp-r nw">' + (r.payout ? f(r.payout) : '') + '</td><td class="vp-r nw">' + (r.lump ? f(r.lump) : '') + '</td><td class="vp-r nw"><b>' + f(r.net) + '</b></td></tr>'; }).join('')
-        + '<tr class="t"><td>Total</td><td class="vp-r">' + f(tt.d) + '</td><td class="vp-r">' + f(tt.p) + '</td><td class="vp-r">' + f(tt.a) + '</td><td class="vp-r">' + f(tt.l) + '</td><td class="vp-r">' + f(tt.n) + '</td></tr></table></div>';
-    }
-    var P = sorted();
-    if (ST.rep === 'mat') {
-      return '<div class="vp-tw" tabindex="0" role="region" aria-label="Maturity report table"><table class="vp-t" aria-label="Maturity report"><tr><th>Policy</th><th>Insurer</th><th>Maturity date</th><th class="vp-r">Maturity amount</th><th class="vp-r">Regular payouts</th><th class="vp-r">Total benefit</th><th class="vp-r">Premiums</th><th class="vp-r">Net gain</th></tr>'
-        + P.map(function (o) { var m = V.maturity(o.x); return m ? '<tr><td><b>' + EN(o.x.name) + '</b></td><td>' + EN(o.x.insurer || '') + '</td><td class="nw">' + esc(V.fmtDate(m.date)) + '</td><td class="vp-r nw">' + (m.amount ? f(m.amount) : '') + '</td><td class="vp-r nw">' + (m.payouts ? f(m.payouts) : '') + '</td><td class="vp-r nw"><b>' + f(m.benefit) + '</b></td><td class="vp-r nw">' + (m.hasPremium ? f(m.premiums) : '') + '</td><td class="vp-r nw">' + (m.hasPremium ? f(m.net) : '') + '</td></tr>' : ''; }).join('') + '</table></div>';
-    }
-    return '<div class="vp-tw vp-fit" tabindex="0" role="region" aria-label="Policy summary report table"><table class="vp-t vp-sumt" aria-label="Policy summary"><tr><th>Policy</th><th>Insurer</th><th>Policy no.</th><th class="vp-r">Sum assured</th><th>Status</th><th>Premium</th><th>Payout</th><th>Maturity</th><th class="vp-r">Premiums paid</th><th class="vp-r">Total expected</th></tr>'
-      + P.map(function (o) { var x = o.x, T = V.totals(x), m = V.maturity(x), pt = V.premTotals(x); return '<tr><td data-label="Policy"><b>' + EN(x.name) + '</b></td><td data-label="Insurer">' + EN(x.insurer || '') + '</td><td data-label="Policy no.">' + EN(x.no || '') + '</td><td class="vp-r nw" data-label="Sum assured">' + (x.sa ? f(x.sa) : '') + '</td><td data-label="Status">' + chip(V.status(x, t)) + '</td><td data-label="Premium">' + esc(premLine(x)) + '</td><td data-label="Payout">' + esc(x.amt > 0 ? f(x.amt) + ' ' + fl(x.freq).toLowerCase() : '') + '</td><td class="nw" data-label="Maturity">' + (m ? esc(V.fmtDate(m.date)) : '') + '</td><td class="vp-r nw" data-label="Premiums paid">' + (pt.count ? f(pt.paid) : '') + '</td><td class="vp-r nw" data-label="Total expected"><b>' + f(T.pay + T.lump) + '</b></td></tr>'; }).join('') + '</table></div>';
+    var maxOn = isMaximized(), compact = isCompactViewport();
+    REP_LAST_COMPACT = compact;
+    var skipRc = renderMode === 'table' ? true : renderMode === 'rc' ? false : (maxOn || !compact);
+    var skipTbl = renderMode === 'rc' ? true : renderMode === 'table' ? false : (!maxOn && compact);
+    var tbl = skipTbl ? '' : repTableHTML(mode, p);
+    var cards = skipRc ? '' : repCardsHTML(mode, p);
+    var wrapCls = mode === 'sum' ? 'class="vp-tw vp-fit" tabindex="0" role="region"' : 'class="vp-tw" tabindex="0" role="region"';
+    var wrapAria = mode === 'payout' ? 'Policy payouts by year report' : mode === 'fy' ? 'Premiums and payouts by financial year report' : mode === 'mat' ? 'Maturity report table' : 'Policy summary report table';
+    return '<div ' + wrapCls + ' aria-label="' + wrapAria + '">' + tbl + cards + '</div>';
   }
+  function syncRepControls() {
+    if (typeof document === 'undefined' || !document.getElementById) return;
+    var ds = getRepDataset(ST.rep), sort = normalizeRepSort(ST.rep, ds);
+    var s = $$('vp-sort'); if (s && s.value !== sort.k) s.value = sort.k;
+    var d = $$('vp-dir'); if (d) d.textContent = sort.d > 0 ? '\u25b2' : '\u25bc';
+    var fEl = $$('vp-rf');
+    if (fEl) {
+      fEl.hidden = ST.rep !== 'sum';
+      if (ST.rep === 'sum' && fEl.value !== ST.rf) fEl.value = ST.rf;
+    }
+  }
+  function updateRepInPlace() {
+    syncRepControls();
+    var el = $$('vpr');
+    if (!el) return;
+    el.innerHTML = repHtml();
+    if (typeof window.vrReportFit === 'function') window.vrReportFit(false);
+  }
+  function toggleRepSelection(rid) {
+    ST.sel = ST.sel === rid ? null : rid;
+    var el = $$('vpr'); if (!el || !el.querySelectorAll) return;
+    var nodes = el.querySelectorAll('[data-r]');
+    for (var i = 0; i < nodes.length; i++) {
+      var n = nodes[i], on = ST.sel != null && n.getAttribute('data-r') === ST.sel;
+      if (n.classList) n.classList.toggle('sel', on);
+      if (n.tagName === 'TR') n.setAttribute('aria-selected', String(on));
+    }
+  }
+  window.vpHydratePart = function (part) {
+    var el = $$('vpr'); if (!el || !el.querySelector) return;
+    var tw = el.querySelector('.vp-tw'); if (!tw) return;
+    var mode = ST.rep, p = pickRep(mode);
+    if (!p.rows.length) return;
+    if (part === 'table' && !tw.querySelector('table.vp-t')) {
+      tw.insertAdjacentHTML('afterbegin', repTableHTML(mode, p));
+    } else if (part === 'rc' && !tw.querySelector('.vp-cards')) {
+      tw.insertAdjacentHTML('beforeend', repCardsHTML(mode, p));
+    }
+  };
   function repCsv() {
-    var t = today();
-    if (ST.rep === 'payout') {
-      var M = V.payoutMatrix(), names = M.names;
+    var mode = ST.rep, p = pickRep(mode), L = p.rows;
+    if (mode === 'payout') {
+      var names = p.ds.names;
       if (!names.length) return toCsv([['Year', 'Total']]);
-      return toCsv([['Year'].concat(names, ['Total'])].concat(M.rows.map(function (r) { return [r.year].concat(names.map(function (n) { return r.vals[n] || ''; }), [r.total || '']); })));
+      return toCsv([['Year'].concat(names, ['Total'])].concat(L.map(function (r) { return [r.year].concat(names.map(function (n) { return r.vals[n] || ''; }), [r.total || '']); })));
     }
-    if (ST.rep === 'fy') return toCsv([['Financial year', 'Premiums due', 'Premiums paid', 'Regular payouts', 'Maturity', 'Net']].concat(V.byFinancialYear().map(function (r) { return [r.label, r.premDue, r.premPaid, r.payout, r.lump, r.net]; })));
-    var P = sorted();
-    if (ST.rep === 'mat') return toCsv([['Policy', 'Insurer', 'Maturity date', 'Maturity amount', 'Regular payouts', 'Total benefit', 'Premiums', 'Net gain']].concat(P.map(function (o) { var m = V.maturity(o.x); return m ? [o.x.name, o.x.insurer || '', m.date, m.amount, m.payouts, m.benefit, m.hasPremium ? m.premiums : '', m.hasPremium ? m.net : ''] : null; }).filter(Boolean)));
-    return toCsv([['Policy', 'Insurer', 'Policy no.', 'Sum assured', 'Status', 'Premium', 'Payout', 'Maturity date', 'Premiums paid', 'Total expected']].concat(P.map(function (o) { var x = o.x, T = V.totals(x), m = V.maturity(x), pt = V.premTotals(x); return [x.name, x.insurer || '', x.no || '', x.sa || '', V.STATUS[V.status(x, t)], premLine(x), x.amt > 0 ? x.amt + ' ' + fl(x.freq).toLowerCase() : '', m ? m.date : '', pt.count ? pt.paid : '', T.pay + T.lump]; })));
+    if (mode === 'fy') return toCsv([['Financial year', 'Premiums due', 'Premiums paid', 'Regular payouts', 'Maturity', 'Net']].concat(L.map(function (r) { return [r.label, r.premDue, r.premPaid, r.payout, r.lump, r.net]; })));
+    if (mode === 'mat') return toCsv([['Policy', 'Insurer', 'Maturity date', 'Maturity amount', 'Regular payouts', 'Total benefit', 'Premiums', 'Net gain']].concat(L.map(function (r) { return [r.name, r.insurer, r.date, r.amount, r.payouts, r.benefit, r.hasPremium ? r.premiums : '', r.hasPremium ? r.net : '']; })));
+    return toCsv([['Policy', 'Insurer', 'Policy no.', 'Sum assured', 'Status', 'Premium', 'Payout', 'Maturity date', 'Premiums paid', 'Total expected']].concat(L.map(function (r) { return [r.name, r.insurer, r.no, r.sa || '', r.statusLabel, r.premText, r.payText, r.matDate, r.paidAmt != null ? r.paidAmt : '', r.totalExp]; })));
   }
 
   /* ---------- add / edit form ---------- */
@@ -393,31 +772,78 @@
       case 'gtog': ST.gc[b.dataset.g] = !ST.gc[b.dataset.g]; listRefresh(); { var gVal = String(b.dataset.g || ''); var gEsc = typeof CSS !== 'undefined' && typeof CSS.escape === 'function' ? CSS.escape(gVal) : gVal.replace(/[^a-zA-Z0-9_-]/g, '\\$&'); var nb = document.querySelector('[data-vp="gtog"][data-g="' + gEsc + '"]'); if (nb) nb.focus(); } break;
       case 'paid': if (V.setPaid(i, b.dataset.d, b.dataset.v === '1')) { refresh(); redrawPremDlg(); } break;
       case 'paidall': { var n = V.markPaidUpTo(i, today()); toast(n ? plural(n, 'premium') + ' marked as paid' : 'Nothing to mark'); refresh(); redrawPremDlg(); break; }
-      case 'rtype': ST.rep = b.dataset.t; refresh(); break;
+      case 'rtype': if (ST.rep !== b.dataset.t) { ST.rq = ''; ST.rf = 'all'; ST.sel = null; } ST.rep = b.dataset.t; refresh(); break;
       case 'csv': text(REPS.filter(function (k) { return k[0] === ST.rep; })[0][1] + ' CSV', repCsv()); break;
     }
   }
+  document.addEventListener('vr:policies', invalidateRepCache);
   document.addEventListener('click', function (e) {
     Array.prototype.forEach.call(document.querySelectorAll('.vp-more[open]'), function (d) { if (!d.contains(e.target)) d.open = false; });
-    var b = e.target.closest && e.target.closest('[data-vp],[data-vpp],[data-vpc]'); if (!b) return;
-    var mn = b.closest && b.closest('.vp-more'); if (mn) mn.open = false;
-    if (b.dataset.vpc === 'delete') { deleteActiveClient(); return; }
-    if (b.dataset.vpc) { clientForm(b.dataset.vpc); return; }
-    if (b.dataset.vpp) { if (typeof UI !== 'undefined' && UI.tab === TAB) go(b.dataset.vpp); return; }
-    act(b.dataset.vp, b);
+    var sortBtn = e.target.closest && e.target.closest('[data-vpsort]');
+    if (sortBtn) {
+      var k = sortBtn.dataset.vpsort, cur = ST.rs[ST.rep] || (ST.rs[ST.rep] = { k: REP_DEF_SORT[ST.rep].k, d: REP_DEF_SORT[ST.rep].d });
+      if (cur.k === k) cur.d = -cur.d;
+      else { cur.k = k; cur.d = defaultRepDir(ST.rep, k); }
+      updateRepInPlace();
+      return;
+    }
+    var dirBtn = e.target.closest && e.target.closest('#vp-dir');
+    if (dirBtn) {
+      var curS = ST.rs[ST.rep] || (ST.rs[ST.rep] = { k: REP_DEF_SORT[ST.rep].k, d: REP_DEF_SORT[ST.rep].d });
+      curS.d = -curS.d;
+      updateRepInPlace();
+      return;
+    }
+    var b = e.target.closest && e.target.closest('[data-vp],[data-vpp],[data-vpc]');
+    if (b) {
+      var mn = b.closest && b.closest('.vp-more'); if (mn) mn.open = false;
+      if (b.dataset.vpc === 'delete') { deleteActiveClient(); return; }
+      if (b.dataset.vpc) { clientForm(b.dataset.vpc); return; }
+      if (b.dataset.vpp) { if (typeof UI !== 'undefined' && UI.tab === TAB) go(b.dataset.vpp); return; }
+      act(b.dataset.vp, b);
+      return;
+    }
+    var tr = e.target.closest && e.target.closest('#vpr table.vp-t tbody tr[data-r]');
+    if (tr && !(e.target.closest && e.target.closest('button'))) { toggleRepSelection(tr.getAttribute('data-r')); return; }
+    var sm = e.target.closest && e.target.closest('#vpr .vp-cards details.vr-scd[data-r] > summary');
+    if (sm && sm.parentNode) { toggleRepSelection(sm.parentNode.getAttribute('data-r')); }
   });
+  document.addEventListener('keydown', function (e) {
+    if (e.key !== 'Enter' && e.key !== ' ') return;
+    var tr = e.target && e.target.closest && e.target.closest('#vpr table.vp-t tbody tr[data-r]');
+    if (!tr || e.target !== tr) return;
+    e.preventDefault();
+    toggleRepSelection(tr.getAttribute('data-r'));
+  });
+  document.addEventListener('toggle', function (e) {
+    var d = e.target;
+    if (!d || d.tagName !== 'DETAILS' || !d.open || !d.classList || !d.classList.contains('vr-scd')) return;
+    var dl = d.querySelector && d.querySelector('dl[data-lazy-kv="vp"]');
+    if (!dl || !REP_LAZY || !REP_LAZY.map) return;
+    var item = REP_LAZY.map[d.getAttribute('data-r')];
+    if (!item) return;
+    delete dl.dataset.lazyKv;
+    dl.innerHTML = repCardDetailHTML(REP_LAZY.mode, item);
+  }, true);
   document.addEventListener('input', function (e) {
     var t = e.target; if (!t || !t.id) return;
     if (t.id === 'vp-q') { ST.q = t.value; listRefresh(); }
-    else if (t.id === 'vp-rq') { ST.rq = t.value; var el = $$('vpr'); if (el) el.innerHTML = repHtml(); }
+    else if (t.id === 'vp-rq') { ST.rq = t.value; updateRepInPlace(); }
   });
   document.addEventListener('change', function (e) {
     var t = e.target; if (!t) return;
-    if (t.dataset && t.dataset.vpset) { V.setUsedBy(t.dataset.vpset, t.checked); toast((t.dataset.vpset === 'goal' ? 'Goal Planner' : 'Retirement Planner') + (t.checked ? ' now uses your policy data' : ' no longer uses your policy data')); render(); return; }
-    if (t.id === 'vp-client') { if (V.selectClient(t.value)) render(); return; }
+    if (t.id === 'vp-rf') { ST.rf = t.value; updateRepInPlace(); return; }
+    if (t.id === 'vp-sort') {
+      var cur = ST.rs[ST.rep] || (ST.rs[ST.rep] = { k: REP_DEF_SORT[ST.rep].k, d: REP_DEF_SORT[ST.rep].d });
+      cur.k = t.value; cur.d = defaultRepDir(ST.rep, t.value);
+      updateRepInPlace();
+      return;
+    }
+    if (t.dataset && t.dataset.vpset) { V.setUsedBy(t.dataset.vpset, t.checked); toast((t.dataset.vpset === 'goal' ? 'Goal Planner' : 'Retirement Planner') + (t.checked ? ' now uses your policy data' : ' no longer uses your policy data')); invalidateRepCache(); render(); return; }
+    if (t.id === 'vp-client') { if (V.selectClient(t.value)) { invalidateRepCache(); ST.sel = null; render(); } return; }
     if (t.dataset && t.dataset.vpclient) {
       var selected = Array.from(document.querySelectorAll('[data-vpclient="' + t.dataset.vpclient + '"]:checked')).map(function (x) { return x.value; });
-      V.setClients(t.dataset.vpclient, selected); render(); return;
+      V.setClients(t.dataset.vpclient, selected); invalidateRepCache(); render(); return;
     }
   });
 
@@ -431,7 +857,16 @@
     pg.style.setProperty('--vp-h', Math.max(300, window.innerHeight - top - navH - 10) + 'px');
   }
   (function () {
-    var t = 0, run = function () { cancelAnimationFrame(t); t = requestAnimationFrame(fit); };
+    var t = 0, run = function () {
+      cancelAnimationFrame(t);
+      t = requestAnimationFrame(function () {
+        if (ST.page === 'rep' && $$('vpr')) {
+          var nowCompact = isCompactViewport();
+          if (REP_LAST_COMPACT !== null && nowCompact !== REP_LAST_COMPACT) updateRepInPlace();
+        }
+        fit();
+      });
+    };
     var attach = function () { var m = document.getElementById('m'); if (m && window.MutationObserver) new MutationObserver(run).observe(m, { childList: true }); run(); };
     window.addEventListener('resize', run); window.addEventListener('orientationchange', run);
     if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach); else attach();
@@ -439,8 +874,10 @@
   window.VRMODULES = (window.VRMODULES || []).concat([{ tab: TAB, label: 'Policies', bar: bar, page: page, nav: nav }]);
   window.VRPolicyUI = {
     open: function (p, rep) {
-      if (rep && REPS.some(function (k) { return k[0] === rep; })) { ST.rep = rep; ST.page = 'rep'; }
-      else if (p === 'rep') ST.page = 'rep';
+      if (rep && REPS.some(function (k) { return k[0] === rep; })) {
+        if (ST.rep !== rep) { ST.rq = ''; ST.rf = 'all'; ST.sel = null; }
+        ST.rep = rep; ST.page = 'rep';
+      } else if (p === 'rep') ST.page = 'rep';
       else if (p === 'list') ST.page = 'list';
       if (typeof UI !== 'undefined' && UI.tab === TAB && $$('vp-pg')) {
         refresh();

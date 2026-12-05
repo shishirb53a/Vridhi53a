@@ -830,5 +830,264 @@ test('Stress Test Scenarios & Engine notes follow Monthly Portfolio Projection g
   assert.ok(appJs.includes('[data-st-csv]'), 'app.js allows read-only click on [data-st-csv]');
 });
 
+test('Policy Reports follow Monthly Portfolio Projection guidelines without regressions', () => {
+  const vm = require('vm');
+  const polUiJs = fs.readFileSync(path.join(ROOT, 'modules/policy/policy-ui.js'), 'utf8');
+  const polFitCss = fs.readFileSync(path.join(ROOT, 'modules/policy/policy-fit.css'), 'utf8');
+  const dragJs = fs.readFileSync(path.join(ROOT, 'modules/app-shell/input-drag-init.js'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'modules/app-core/app.js'), 'utf8');
+
+  const listeners = { click: [], input: [], change: [], keydown: [], toggle: [] };
+  let maxActive = false;
+  let renderCalls = 0;
+  let payoutMatrixCalls = 0;
+  let byFyCalls = 0;
+  let maturityCalls = 0;
+  let lastCsv = null;
+
+  const vpSortEl = { value: 'year' };
+  const vpDirEl = { textContent: '▲' };
+  const vpRfEl = { hidden: true, value: 'all' };
+  const rowNodeA = {
+    tagName: 'TR',
+    _attrs: { 'data-r': '2026', 'aria-selected': 'false' },
+    _cls: new Set(),
+    getAttribute(a) { return this._attrs[a] || null; },
+    setAttribute(a, v) { this._attrs[a] = String(v); },
+    classList: { toggle(c, on) { if (on) rowNodeA._cls.add(c); else rowNodeA._cls.delete(c); } }
+  };
+  const vprEl = {
+    innerHTML: '',
+    querySelectorAll: () => [rowNodeA],
+    querySelector: () => null
+  };
+  const vpPgEl = {
+    innerHTML: '',
+    classList: { toggle() {} },
+    querySelector: () => null,
+    getBoundingClientRect: () => ({ top: 0 }),
+    style: { setProperty() {}, removeProperty() {} }
+  };
+
+  const policies = [
+    {
+      id: 'p1', name: 'Jeevan Anand', insurer: 'LIC', no: '1001', sa: 500000,
+      amt: 25000, freq: 'yearly', start: '2026-06-01', yrs: 5, lump: 100000,
+      prem: { amt: 15000, freq: 'yearly', start: '2020-06-01', yrs: 10 },
+      paid: { '2020-06-01': 1 }
+    },
+    {
+      id: 'p2', name: 'Wealth Shield', insurer: 'HDFC Life', no: '2002', sa: 1000000,
+      amt: 0, freq: 'yearly', start: '2028-04-01', yrs: 5, lump: 300000,
+      prem: { amt: 20000, freq: 'yearly', start: '2028-04-01', yrs: 5 },
+      paid: {}
+    }
+  ];
+
+  const VRPolicy = {
+    MAX: 40,
+    FREQ: [['yearly', 'Yearly'], ['monthly', 'Monthly']],
+    FREQ_NAME: { yearly: 'Yearly', monthly: 'Monthly', single: 'Single premium' },
+    STATUS: { paying: 'Paying premiums', payout: 'Paying out', upcoming: 'Upcoming', matured: 'Matured' },
+    todayISO: () => '2026-06-15',
+    pDate: d => {
+      const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(d || ''));
+      return m ? { y: +m[1], mo: +m[2], d: +m[3] } : null;
+    },
+    fmtDate: d => String(d || ''),
+    fyLabel: y => `FY ${y}-${String(y + 1).slice(-2)}`,
+    clients: () => [{ id: 'c1', name: 'Asha', active: true, policies, share: {} }],
+    activeClient: () => 'c1',
+    list: () => policies,
+    count: () => policies.length,
+    summary: () => ({ payRegular: 125000, payLump: 400000, annualPremium: 35000, premPaid: 15000, premTotal: 250000, nextPayout: null, nextMaturity: null }),
+    totals: x => ({ pay: (x.amt || 0) * (x.yrs || 1), lump: x.lump || 0, count: x.amt > 0 ? x.yrs : 0 }),
+    premTotals: x => ({ total: x.prem ? x.prem.amt * x.prem.yrs : 0, paid: x.id === 'p1' ? 15000 : 0, remaining: 100000, overdue: 0, count: x.prem ? x.prem.yrs : 0 }),
+    status: x => (x.id === 'p1' ? 'paying' : 'upcoming'),
+    schedule: () => [],
+    premSchedule: () => [],
+    maturity: x => {
+      maturityCalls++;
+      return {
+        date: x.id === 'p1' ? '2031-06-01' : '2033-04-01',
+        amount: x.lump || 0,
+        payouts: x.id === 'p1' ? 125000 : 0,
+        benefit: (x.lump || 0) + (x.id === 'p1' ? 125000 : 0),
+        hasPremium: true,
+        premiums: 150000,
+        net: (x.lump || 0) - 25000
+      };
+    },
+    payoutMatrix: () => {
+      payoutMatrixCalls++;
+      return {
+        names: ['Jeevan Anand'],
+        rows: [
+          { year: 2026, vals: { 'Jeevan Anand': 25000 }, total: 25000 },
+          { year: 2027, vals: { 'Jeevan Anand': 25000 }, total: 25000 }
+        ]
+      };
+    },
+    byFinancialYear: () => {
+      byFyCalls++;
+      return [
+        { fy: 2026, label: 'FY 2026-27', premDue: 15000, premPaid: 15000, payout: 25000, lump: 0, net: 10000 },
+        { fy: 2027, label: 'FY 2027-28', premDue: 15000, premPaid: 0, payout: 25000, lump: 0, net: 10000 }
+      ];
+    },
+    plannerClients: () => [],
+    usedBy: () => false
+  };
+
+  let lastHtml = '';
+  const ctx = {
+    innerWidth: 1280,
+    pageYOffset: 0,
+    UI: { tab: 'Policies' },
+    VRPolicy,
+    document: {
+      readyState: 'complete',
+      addEventListener(name, fn) { if (listeners[name]) listeners[name].push(fn); },
+      getElementById(id) {
+        if (id === 'm') return { classList: { contains: c => c === 'vr-rmax' && maxActive } };
+        if (id === 'vp-pg') return vpPgEl;
+        if (id === 'vpr') return vprEl;
+        if (id === 'vp-sort') return vpSortEl;
+        if (id === 'vp-dir') return vpDirEl;
+        if (id === 'vp-rf') return vpRfEl;
+        return null;
+      },
+      querySelector: () => null,
+      querySelectorAll: () => []
+    },
+    scrollTo() {},
+    addEventListener() {},
+    requestAnimationFrame() { return 0; },
+    cancelAnimationFrame() {},
+    render() { renderCalls++; vpPgEl.innerHTML = ctx.VRMODULES[0].page(); },
+    esc: v => String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])),
+    escn: v => String(v == null ? '' : v),
+    f: v => '₹ ' + Math.round(v),
+    rptInfo: (txt, lbl) => '<button type="button" class="rpi" aria-label="' + lbl + '">i</button>',
+    rptCsv: (id, ex) => '<button type="button" id="' + id + '" class="vr-ib vr-ib-csv" ' + (ex || '') + '></button>',
+    text: (title, content) => { lastCsv = { title, content }; },
+    toast() {},
+    setTab(t) { ctx.UI.tab = t; ctx.render(); }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(polUiJs, ctx);
+
+  // 1. Desktop rendering across all 4 Policy Reports
+  ctx.window.VRPolicyUI.open('rep', 'payout');
+  assert.ok(vpPgEl.innerHTML.includes('class="card mp-card vp-card"'), 'Policy Payout Details uses .card.mp-card.vp-card shell');
+  assert.ok(vpPgEl.innerHTML.includes('class="rph2 vp-h" data-rpx'), 'Policy report uses .rph2[data-rpx] statement header');
+  assert.ok(vpPgEl.innerHTML.includes('class="mp-ctrl-bar vp-ctrl-bar"') && vpPgEl.innerHTML.includes('id="vp-rq"') && vpPgEl.innerHTML.includes('id="vp-sort"') && vpPgEl.innerHTML.includes('id="vp-dir"'),
+    'Policy report consolidates search, status filter, sort dropdown, and direction button in .mp-ctrl-bar.vp-ctrl-bar');
+  assert.ok(vpPgEl.innerHTML.includes('<select id="vp-rf" aria-label="Filter by status" hidden>'), 'Status filter #vp-rf stays hidden on Policy Payout Details');
+  assert.ok(vpPgEl.innerHTML.includes('<table class="vp-t"') && vpPgEl.innerHTML.includes('data-vpsort="year"') && vpPgEl.innerHTML.includes('class="vr-tot t"') && vpPgEl.innerHTML.includes('title="'),
+    'Payout report renders sortable table.vp-t, .vr-tot total row, and exact-rupee hover tooltips');
+  assert.ok(vpPgEl.innerHTML.includes('data-r="2026"') && vpPgEl.innerHTML.includes('tabindex="0"') && vpPgEl.innerHTML.includes('aria-selected="false"') && !vpPgEl.innerHTML.includes('<div class="vp-cards">'),
+    'Desktop (> 1040px) includes row selection attributes and skips mobile cards');
+
+  // 2. Memoized dataset caching & surgical #vpr updates
+  const renderBeforeSearch = renderCalls;
+  const matrixCallsBefore = payoutMatrixCalls;
+  listeners.input.forEach(fn => fn({ target: { id: 'vp-rq', value: '2027' } }));
+  assert.strictEqual(renderCalls, renderBeforeSearch, 'Search keystroke updates #vpr in place without full render()');
+  assert.strictEqual(payoutMatrixCalls, matrixCallsBefore, 'Search keystroke reuses memoized payoutMatrix dataset without recomputing');
+  assert.ok(vprEl.innerHTML.includes('2027') && !vprEl.innerHTML.includes('data-r="2026"'), 'Search filters payout years accurately');
+
+  listeners.input.forEach(fn => fn({ target: { id: 'vp-rq', value: '' } }));
+  const makeClosableTarget = sel => ({
+    dataset: sel === '[data-vpsort]' ? { vpsort: 'total' } : {},
+    closest: q => (q === sel ? { dataset: sel === '[data-vpsort]' ? { vpsort: 'total' } : {} } : null)
+  });
+  listeners.click.forEach(fn => fn({ target: makeClosableTarget('[data-vpsort]') }));
+  listeners.click.forEach(fn => fn({ target: makeClosableTarget('#vp-dir') }));
+  assert.strictEqual(renderCalls, renderBeforeSearch, 'Header sort and direction toggle update #vpr without render()');
+  assert.strictEqual(payoutMatrixCalls, matrixCallsBefore, 'Sorting reuses memoized payoutMatrix dataset');
+
+  // Row selection highlight toggle
+  const rowTarget = {
+    closest: q => (q === '#vpr table.vp-t tbody tr[data-r]' ? rowNodeA : null)
+  };
+  listeners.click.forEach(fn => fn({ target: rowTarget }));
+  assert.ok(rowNodeA._cls.has('sel') && rowNodeA._attrs['aria-selected'] === 'true', 'Clicking a report table row toggles .sel and aria-selected');
+
+  // Other 3 reports: fy, mat, sum
+  ctx.window.VRPolicyUI.open('rep', 'fy');
+  assert.ok(vpPgEl.innerHTML.includes('Premiums &amp; Payouts by Year') && vpPgEl.innerHTML.includes('FY 2026-27') && vpPgEl.innerHTML.includes('class="rt-sub"'),
+    'Premiums & Payouts by Year renders institutional header, .rt-sub net subtitle, and FY rows');
+
+  ctx.window.VRPolicyUI.open('rep', 'mat');
+  assert.ok(vpPgEl.innerHTML.includes('Maturity Report') && vpPgEl.innerHTML.includes('Jeevan Anand') && vpPgEl.innerHTML.includes('data-vpsort="benefit"'),
+    'Maturity Report renders sortable benefit table');
+
+  ctx.window.VRPolicyUI.open('rep', 'sum');
+  assert.ok(vpPgEl.innerHTML.includes('Policy Summary') && !vpPgEl.innerHTML.includes('id="vp-rf" aria-label="Filter by status" hidden>'),
+    'Policy Summary reveals #vp-rf status filter inside .vp-ctrl-bar');
+  const renderBeforeFilter = renderCalls;
+  listeners.change.forEach(fn => fn({ target: { id: 'vp-rf', value: 'paying' } }));
+  assert.strictEqual(renderCalls, renderBeforeFilter, 'Status filter updates Policy Summary surgically without full render()');
+  assert.ok(vprEl.innerHTML.includes('Jeevan Anand') && !vprEl.innerHTML.includes('Wealth Shield'), 'Status filter isolates Paying policies');
+
+  // CSV export across Policy reports
+  listeners.click.forEach(fn => fn({
+    target: { closest: q => (q === '[data-vp],[data-vpp],[data-vpc]' ? { dataset: { vp: 'csv' }, closest: () => null } : null) }
+  }));
+  assert.ok(lastCsv && lastCsv.content.includes('Jeevan Anand'), 'Copy as CSV exports filtered Policy Summary rows');
+
+  // 3. Mobile/tablet (<= 1040px): lazy cards only + stateless toggle hydration + Maximize restore
+  ctx.innerWidth = 420;
+  for (const m of ['payout', 'fy', 'mat', 'sum']) {
+    ctx.window.VRPolicyUI.open('rep', m);
+    assert.ok(!vpPgEl.innerHTML.includes('<table class="vp-t"') && vpPgEl.innerHTML.includes('<div class="vp-cards">') && vpPgEl.innerHTML.includes('data-lazy-kv="vp"') && vpPgEl.innerHTML.includes('vr-scd vp-total'),
+      `Narrow viewport (<= 1040px) renders lazy .vr-scd cards + .vp-total and skips table for ${m}`);
+  }
+
+  ctx.window.VRPolicyUI.open('rep', 'sum');
+  const dlEl = { dataset: { lazyKv: 'vp' }, innerHTML: '' };
+  const detailsEl = {
+    tagName: 'DETAILS',
+    open: true,
+    getAttribute: a => (a === 'data-r' ? 'p1' : null),
+    classList: { contains: c => c === 'vr-scd' },
+    querySelector: sel => (sel === 'dl[data-lazy-kv="vp"]' ? dlEl : null)
+  };
+  listeners.toggle.forEach(fn => fn({ target: detailsEl }));
+  assert.ok(dlEl.innerHTML.includes('<dt>Insurer</dt><dd>LIC</dd>') && dlEl.innerHTML.includes('<dt>Total expected</dt>') && !dlEl.dataset.lazyKv,
+    'Opening a mobile Policy report .vr-scd card lazily hydrates its details and clears data-lazy-kv');
+
+  // Maximize mode on narrow viewport restores desktop table
+  maxActive = true;
+  ctx.window.VRPolicyUI.open('rep', 'payout');
+  assert.ok(vpPgEl.innerHTML.includes('<table class="vp-t"') && !vpPgEl.innerHTML.includes('<div class="vp-cards">'),
+    'Maximized 1-page view forces table rendering on narrow viewports');
+
+  // Lazy hydration bridge vpHydratePart
+  let hydratedTarget = '';
+  const mockTw = {
+    querySelector: () => null,
+    insertAdjacentHTML(pos, htmlStr) { hydratedTarget = pos + ':' + htmlStr; }
+  };
+  vprEl.querySelector = sel => (sel === '.vp-tw' ? mockTw : null);
+  ctx.window.vpHydratePart('rc');
+  assert.ok(hydratedTarget.includes('<div class="vp-cards">'), 'vpHydratePart("rc") hydrates mobile cards when restoring from Maximize');
+  hydratedTarget = '';
+  ctx.window.vpHydratePart('table');
+  assert.ok(hydratedTarget.includes('<table class="vp-t"'), 'vpHydratePart("table") hydrates desktop table when maximizing from mobile');
+
+  // 4. CSS tokens, custom Table Colour sovereignty, and app integrations
+  assert.ok(maxJs.includes('vpHydratePart'), 'report-maximize.js integrates vpHydratePart on Maximize/Restore');
+  assert.ok(dragJs.includes('table.rt,table.vp-t'), 'input-drag-init.js extends drag-to-pan selection guard to table.vp-t');
+  assert.ok(appJs.includes('[data-vpsort]') && appJs.includes('#vp-dir'), 'app.js allows read-only clicks on [data-vpsort] and #vp-dir');
+  assert.ok(polFitCss.includes(':not([data-utcol="custom"])') && polFitCss.includes('.vp-ctrl-bar') && polFitCss.includes('tr.vr-tot'),
+    'policy-fit.css guards custom Table Colour and styles .vp-ctrl-bar and .vr-tot');
+  assert.ok(css.includes('.mp-card.vp-card .vp-ctrl-bar #vp-rq') && css.includes('.vp-cards .vr-scd.vp-total') && css.includes('#vpr .vp-cards'),
+    'financial-statement.css styles Policy Reports control bar, cards, totals, and <= 1040px breakpoint');
+});
+
 console.log(`All ${passed} financial-statement report tests passed.`);
+
 
