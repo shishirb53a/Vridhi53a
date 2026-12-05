@@ -318,4 +318,115 @@ test('Interest & Income Statement enforces viewport-aware rendering, tooltips, c
     'report-columns.js maps Year end balance to close for Interest & Income mobile card reordering');
 });
 
+test('Annual Savings Schedule follows Monthly Portfolio Projection guidelines without regressions', () => {
+  const vm = require('vm');
+  const savJs = fs.readFileSync(path.join(ROOT, 'modules/annual-savings/annual-savings.js'), 'utf8');
+  const selJs = fs.readFileSync(path.join(ROOT, 'modules/reports/report-selection.js'), 'utf8');
+  const retCss = fs.readFileSync(path.join(ROOT, 'modules/reports/retirement-row.css'), 'utf8');
+  const toggleListeners = [];
+  let maxActive = false;
+  let calcCalls = 0;
+  let fyInfoCalls = 0;
+
+  const assets = [
+    { id: 1, name: 'Index Fund', type: 'fund', cat: 'Equity', add: 12000, madd: 1000, fi: { act: true, yp: true, n: 12 } },
+    { id: 2, name: 'PPF', type: 'fund', cat: 'Retirement', add: 0, madd: 500, fi: { act: true, yp: false, n: 12 } }
+  ];
+  const calcResult = {
+    ri: 1,
+    rows: [
+      { age: [30], add: 0 },
+      { age: [31], add: 30000 },
+      { age: [32], add: 30000 }
+    ]
+  };
+  const ctx = {
+    S: { start: 2026, lang: 'en', assets, members: [{ name: 'Self' }] },
+    CATS: ['Equity', 'Retirement'],
+    UI: { tab: 'Reports', rv: 'sav', rk: 'a', rq: '', rd: 1, sel: null, rsel: null, rcl: null },
+    innerWidth: 1280,
+    document: {
+      addEventListener(name, fn) { if (name === 'toggle') toggleListeners.push(fn); },
+      getElementById(id) {
+        if (id === 'm') return { classList: { contains: c => c === 'vr-rmax' && maxActive } };
+        return null;
+      }
+    },
+    repSel: () => ({ idx: [0, 1], none: false, all: true, min: false }),
+    repNone: () => '<div class="em">None</div>',
+    calc: () => { calcCalls++; return calcResult; },
+    vrReportCalc: () => { calcCalls++; return calcResult; },
+    fyInfo: asset => { fyInfoCalls++; return asset.fi; },
+    f: v => '₹ ' + String(v),
+    rf: v => String(v),
+    esc: v => String(v || ''),
+    escn: v => String(v || ''),
+    rsDrops: () => '<div class="msds">DROPS</div>',
+    gppClientSelectHTML: () => '<div class="vr-rpt-client"><select class="vr-rpt-client-sel"></select></div>',
+    rptInfo: () => '<button class="rpi">i</button>',
+    rptCsv: id => '<button id="' + id + '" class="vr-ib vr-ib-csv"></button>',
+    RCOLS: { catOrder: c => c }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(savJs, ctx);
+
+  // Outer card, header with client selector, consolidated .mp-ctrl-bar, summary strip, and #rr.mw
+  const pageHtml = ctx.window.repSav();
+  assert.ok(pageHtml.includes('class="card mp-card vr-savpg"'), 'Annual Savings Schedule uses .card.mp-card shell');
+  assert.ok(pageHtml.includes('class="vr-rpt-client"'), 'Annual Savings Schedule includes inline client selector in .rph2');
+  assert.ok(pageHtml.includes('<div class="mp-ctrl-bar"><div class="msds">DROPS</div><div class="tb">'), 'Annual Savings Schedule unifies filters and toolbar inside .mp-ctrl-bar');
+  assert.ok(pageHtml.includes('<div class="rsum" aria-label="Savings summary">'), 'Annual Savings Schedule preserves the summary strip');
+  assert.ok(pageHtml.includes('<div id="rr" class="mw">'), 'Annual Savings Schedule uses bounded #rr.mw viewport');
+
+  // Memoized data(): repSav() + repSavRows() computes fyInfo() only once (2 rows * 2 assets = 4 calls)
+  const fyCallsAfterInitial = fyInfoCalls;
+  assert.strictEqual(fyCallsAfterInitial, 4, 'repSav() + repSavRows() memoizes data() without duplicate fyInfo() work');
+
+  // Desktop (> 1040px): table only, row click selection attributes, no mobile cards
+  assert.ok(pageHtml.includes('<table class="rt rs"') && !pageHtml.includes('<div class="vr-sc">'),
+    'Desktop (> 1040px) renders table only and skips mobile cards');
+  assert.ok(pageHtml.includes('data-r="1"') && pageHtml.includes('tabindex="0"') && pageHtml.includes('aria-selected="false"'),
+    'Annual Savings table rows support click and keyboard selection highlight');
+
+  // Search filtering uses memoized haystacks with zero extra fyInfo() calls
+  ctx.UI.rq = '2026';
+  const filteredHtml = ctx.window.repSavRows();
+  assert.ok(filteredHtml.includes('FY 2026-27') && !filteredHtml.includes('FY 2027-28'), 'Search filters FY rows accurately');
+  assert.strictEqual(fyInfoCalls, fyCallsAfterInitial, 'Search keystrokes reuse memoized dataset without recomputing fyInfo()');
+  ctx.UI.rq = '';
+
+  // Mobile (<= 1040px): lazy cards only, stateless toggle hydration
+  ctx.innerWidth = 420;
+  const mobHtml = ctx.window.repSavRows();
+  assert.ok(!mobHtml.includes('<table class="rt rs"') && mobHtml.includes('<div class="vr-sc">') && mobHtml.includes('data-lazy-kv="sav"'),
+    'Mobile/tablet (<= 1040px) renders lazy .vr-scd cards only and skips desktop table');
+
+  const dlEl = { dataset: { lazyKv: 'sav' }, innerHTML: '' };
+  const detailsEl = {
+    tagName: 'DETAILS',
+    open: true,
+    dataset: { r: '1' },
+    classList: { contains: c => c === 'vr-scd' },
+    querySelector: sel => (sel === 'dl[data-lazy-kv="sav"]' ? dlEl : null)
+  };
+  toggleListeners.forEach(fn => fn({ target: detailsEl }));
+  assert.ok(dlEl.innerHTML.includes('<dt>Equity</dt><dd>24000</dd>') && dlEl.innerHTML.includes('<dt>Retirement</dt><dd>6000</dd>') && !dlEl.dataset.lazyKv,
+    'Opening a mobile .vr-scd card lazily hydrates its category breakdown and clears data-lazy-kv');
+
+  // Maximized mode on narrow viewport restores desktop table
+  maxActive = true;
+  const maxHtml = ctx.window.repSavRows();
+  assert.ok(maxHtml.includes('<table class="rt rs"') && !maxHtml.includes('<div class="vr-sc">'),
+    'Maximized 1-page view forces table rendering on narrow viewports');
+
+  // Surgical filter update support in report-selection.js & CSS guards
+  assert.ok(selJs.includes("UI.rv!=='sav'") && selJs.includes('vrSyncSavChrome'),
+    'report-selection.js supports surgical in-place filter updates for Annual Savings Schedule');
+  assert.ok(retCss.includes('tr.vr-ret:not(.sel)') && retCss.includes('details.vr-scd.vr-ret:not(.sel)'),
+    'retirement-row.css allows selected accent highlight on Annual Savings retirement row and card');
+  assert.ok(css.includes('.mp-card.vr-savpg .mp-ctrl-bar .msd[data-msd="cols"]') && css.includes('@media (max-width: 1040px)'),
+    'financial-statement.css hides cols picker in .vr-savpg and aligns .vr-sc cards to <= 1040px');
+});
+
 console.log(`All ${passed} financial-statement report tests passed.`);

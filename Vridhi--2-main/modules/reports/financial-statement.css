@@ -644,6 +644,10 @@ html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] {
   min-width: 118px;
 }
 
+html body #m .mp-card.vr-savpg .mp-ctrl-bar .msd[data-msd="cols"] {
+  display: none !important;
+}
+
 html body #m .mp-card .mp-ctrl-bar #rsf,
 html body #m .hz-report-card .hz-ctrl-bar #hzs {
   order: 5;
@@ -1197,7 +1201,8 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .st-mcard,
   .ent-cards .vr-scd,
   .vod-cards .vr-scd,
-  #rr .rc details.yc:not(.a):not(.sel)
+  #rr .rc details.yc:not(.a):not(.sel),
+  #rr .vr-sc .vr-scd:not(.vr-ret):not(.sel)
 ) {
   background: var(--ds-surface) !important;
   border: 1px solid var(--ds-border) !important;
@@ -1205,7 +1210,10 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   box-shadow: var(--ds-sh-xs) !important;
 }
 
-html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body #rr .rc details.yc.sel {
+html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
+  #rr .rc details.yc.sel,
+  #rr .vr-sc details.vr-scd.sel
+) {
   background: var(--ds-accent-soft) !important;
   border: 1px solid var(--ds-accent) !important;
   border-radius: var(--ds-r-box) !important;
@@ -1219,9 +1227,95 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .vod-cards .vr-scd summary > em,
   #rr .rc details.yc summary,
   #rr .rc details.yc .kv b,
+  #rr .vr-sc .vr-scd summary > em,
+  #rr .vr-sc .vr-scd dd,
   table.rt.rs td
 ) {
   font-variant-numeric: tabular-nums lining-nums !important;
+}
+
+/* Annual Savings Schedule: align card breakpoint with Monthly Projection (<= 1040px, fixes 721-1040px tablet gap) */
+@media (max-width: 1040px) {
+  html body main#m:not(.vr-rmax) .vr-savpg #rr.mw:has(.vr-sc) {
+    max-height: none !important;
+    overflow: visible !important;
+    border: 0 !important;
+    background: transparent !important;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-sc {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd {
+    padding: 0 12px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd.vr-tc {
+    padding: 12px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd summary {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 8px;
+    padding: 12px 0;
+    cursor: pointer;
+    list-style: none;
+    min-height: 44px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd summary b {
+    font-size: 15px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd summary span {
+    grid-column: 1;
+    font-size: 12px;
+    color: var(--mu);
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd summary em {
+    grid-column: 2;
+    grid-row: 1 / 3;
+    align-self: center;
+    font-style: normal;
+    font-weight: 700;
+    text-align: right;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd dl {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 6px 12px;
+    margin: 0 0 12px;
+    padding-top: 8px;
+    border-top: 1px solid var(--ds-border, var(--bd));
+    font-size: 13.5px;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd.vr-tc dl {
+    border-top: 0;
+    margin: 8px 0 0;
+    padding-top: 0;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd dt {
+    color: var(--mu);
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd dd {
+    margin: 0;
+    text-align: right;
+    font-weight: 600;
+  }
+
+  html body main#m:not(.vr-rmax) .vr-savpg .vr-scd p.rtg {
+    display: inline-block;
+    margin: 0 0 12px;
+  }
 }
 
 @media (max-width: 720px) {

@@ -589,7 +589,7 @@ function toggle(){
  if(typeof document!=='undefined'){
   var m=document.getElementById('m'),rr=document.getElementById('rr');
   if(m&&rr&&!document.getElementById('ap-mob-host')){
-   var hasTbl=hasChildClass(rr,'TABLE','rt'),hasRc=hasChildClass(rr,'DIV','rc');
+   var hasTbl=hasChildClass(rr,'TABLE','rt'),hasRc=hasChildClass(rr,'DIV','rc')||hasChildClass(rr,'DIV','vr-sc');
    if(!pref&&isCompactViewport()&&hasTbl&&!hasRc){
     hydrateReportPart(rr,'rc');
    }else if(pref&&!hasTbl&&hasRc){
