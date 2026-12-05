@@ -23,6 +23,8 @@
   const MON = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
   const IC_MAX = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
   const IC_MIN = '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>';
+  const IC_CSV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg>';
+  const IC_CHK = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M20 6 9 17l-5-5"/></svg>';
   const IC_PDF = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M12 18v-6"/><path d="m9 15 3 3 3-3"/></svg>';
   const IC_CHEV = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
 
@@ -269,10 +271,71 @@
       engMax: false
     };
 
+    let scenLazyMap = null, engLazyMap = null, lastCompact = null;
+    const isCompactViewport = () => typeof window !== "undefined" && typeof window.innerWidth === "number" && window.innerWidth <= 768;
+    const csvCell = v => { const s = String(v == null ? "" : v); return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+    function copyCsvText(btn, txt) {
+      const done = () => {
+        const prev = btn.innerHTML, pt = btn.title;
+        btn.innerHTML = IC_CHK; btn.title = "Copied";
+        if (typeof toast === "function") toast("Copied as CSV");
+        setTimeout(() => { btn.innerHTML = prev; btn.title = pt || "Copy as CSV"; }, 1500);
+      };
+      const fb = () => {
+        if (typeof document === "undefined" || !document.createElement) return;
+        const a = document.createElement("textarea");
+        a.value = txt; a.style.cssText = "position:fixed;opacity:0";
+        document.body.appendChild(a); a.select();
+        try { document.execCommand("copy"); done(); } catch (x) { /* ignore */ }
+        a.remove();
+      };
+      if (typeof navigator !== "undefined" && navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(txt).then(done, fb);
+      } else fb();
+    }
+    function buildScenCsv(R) {
+      const cols = activeCols(), showSno = !!st.cols.sno, rows = filteredRows(R);
+      const head = (showSno ? ["S.No"] : []).concat(["Scenario"], cols.list.map(c => c[1])).map(csvCell).join(",");
+      const body = rows.map(r => (showSno ? [r.no] : []).concat([scenLabel(r)], cols.list.map(c => cellVal(r, c[0], R))).map(csvCell).join(","));
+      return [head].concat(body).join("\r\n");
+    }
+    function buildEngCsv(R) {
+      const idx = engActiveScenIdx(R), rows = idx.length ? engFilteredRows(R, idx) : [];
+      const detailCols = ENG_DETAIL_COLS.filter(c => !!st.engCols[c[0]]);
+      const head = ["Year"].concat(detailCols.map(c => c[1]), idx.map(i => `S${i + 1} (${scenLabel(R.rows[i])})`)).map(csvCell).join(",");
+      const body = rows.map(e => [e.year].concat(
+        detailCols.map(c => c[0] === "age" ? e.age : c[0] === "kids" ? Math.round(e.kids) : c[0] === "lumpInc" ? Math.round(e.lumpIncome) : Math.round(e.lumpPrincipal)),
+        idx.map(i => Math.round(e.balances[i]))
+      ).map(csvCell).join(","));
+      return [head].concat(body).join("\r\n");
+    }
     function compute() {
       const b = ST.fromPlanner(P.inputs(st.client));
       st.issues = b.ok ? null : b.issues;
       st.result = b.ok ? ST.run(b, P.settings(st.client)) : null;
+      if (st.result) {
+        const R = st.result;
+        R.rows.forEach((r, i) => {
+          r.no = i + 1;
+          const ok = r.survival >= R.base.planYears;
+          r._ok = ok;
+          r._hay = [
+            r.no, r.name, yrs(r.survival), ok ? "covers plan" : "falls short",
+            r.never ? "never runs out" : (r.runsAtAge.toFixed(1) + " " + MON[r.runsOn.m - 1] + "-" + r.runsOn.y),
+            inr(r.monthly), inr(r.corpus), inr(r.investable),
+            r.left == null ? "runs out first" : inr(r.left)
+          ].join(" ").toLowerCase();
+        });
+        R.engine.forEach(e => {
+          e._hayBase = [
+            "year " + e.year, e.year,
+            "age " + e.age, e.age,
+            e.year === R.base.planYears ? "plan end" : "",
+            inr(e.kids), inr(e.lumpIncome), inr(e.lumpPrincipal)
+          ].join(" ").toLowerCase();
+          e._hayBal = e.balances.map(v => inr(v).toLowerCase());
+        });
+      }
       st.dirty = false;
     }
     const sec = (t, n, extra) => `<div class="st-tile${extra ? " " + extra : ""}"><small>${esc(t)}</small><b>${esc(n[0])}</b><span>${esc(n[1])}</span></div>`;
@@ -397,16 +460,17 @@
       }
     }
     function filteredRows(R) {
-      const all = R.rows.map((r, i) => { r.no = i + 1; return r; });
+      const all = R.rows;
       const q = st.rq.trim().toLowerCase();
       const selSet = st.scens;
-      const rows = all.filter(r => {
-        const ok = r.survival >= R.base.planYears;
+      const rows = all.filter((r, i) => {
+        if (r.no == null) r.no = i + 1;
+        const ok = r._ok != null ? r._ok : r.survival >= R.base.planYears;
         if (ok && !st.outcomes.ok) return false;
         if (!ok && !st.outcomes.short) return false;
         if (selSet && !selSet[r.no]) return false;
         if (q) {
-          const hay = [
+          const hay = r._hay || [
             r.no, r.name, yrs(r.survival), ok ? "covers plan" : "falls short",
             r.never ? "never runs out" : (r.runsAtAge.toFixed(1) + " " + MON[r.runsOn.m - 1] + "-" + r.runsOn.y),
             inr(r.monthly), inr(r.corpus), inr(r.investable),
@@ -469,36 +533,54 @@
       const tipEl = tip ? infoBtn(tip, `How ${label} is calculated`) : "";
       return `<th data-st-colk="${k}"${extraCls ? ` class="${extraCls}"` : ""} aria-sort="${ariaSort}"><div class="st-thw"><button type="button" data-st-rk="${k}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(label)}${arrow}</button>${tipEl}</div>${colResizer("scen", k, label)}</th>`;
     }
+    function scenCardKV(r, cols, showSno, R) {
+      const kvCols = cols.list.filter(c => c[0] !== "surv");
+      const snoKV = showSno ? `<span title="${esc(COL_TIPS.sno)}">S.No ${infoBtn(COL_TIPS.sno, "How S.No is calculated")}</span><b>${r.no}</b>` : "";
+      return snoKV + kvCols.map(c => `<span title="${esc(COL_TIPS[c[0]] || "")}">${esc(c[1])}${COL_TIPS[c[0]] ? " " + infoBtn(COL_TIPS[c[0]], `How ${c[1]} is calculated`) : ""}</span><b>${esc(cellVal(r, c[0], R))}</b>`).join("");
+    }
     function scenRowsHTML(R) {
       const cols = activeCols();
       const showSno = !!st.cols.sno;
       const rows = filteredRows(R);
       const noneSelected = (!st.outcomes.ok && !st.outcomes.short) || (st.scens && Object.keys(st.scens).every(k => !st.scens[k]));
       if (noneSelected) {
+        scenLazyMap = null;
         return `<div class="em st-empty-box">Please select at least one scenario or outcome.</div>`;
       }
       if (!rows.length) {
+        scenLazyMap = null;
         return `<div class="em st-empty-box">No scenarios match your search.</div>`;
       }
-      const colKeys = (showSno ? ["no"] : []).concat(["name"], cols.list.map(c => c[0]));
-      const colgroup = `<colgroup>${colKeys.map(k => `<col data-st-colk="${k}">`).join("")}</colgroup>`;
-      const head = `<thead><tr>${showSno ? thBtn("no", "S.No", "st-sno-col") : ""}${thBtn("name", "Scenario", "st-sc-col")}${cols.list.map((c, idx) => thBtn(c[0], c[1], idx === cols.splitAt ? "st-sep" : "")).join("")}</tr></thead>`;
-      const body = rows.map(r => {
-        const cls = [r.no === 1 ? "st-base" : "", st.selRow === r.no ? "st-sel" : ""].filter(Boolean).join(" ");
-        return `<tr data-st-r="${r.no}"${cls ? ` class="${cls}"` : ""} tabindex="0" aria-selected="${st.selRow === r.no}">${showSno ? `<td class="st-sno-col">${r.no}</td>` : ""}<td class="st-sc-col">${esc(scenLabel(r))}</td>${cols.list.map((c, idx) => cell(r, c, R, idx === cols.splitAt)).join("")}</tr>`;
-      }).join("");
-      const mobCards = rows.map(r => {
-        const ok = r.survival >= R.base.planYears, w = Math.min(100, r.survival / ST.MAXY * 100);
-        const selCls = st.selRow === r.no ? " st-sel" : "";
-        const kvCols = cols.list.filter(c => c[0] !== "surv");
-        const snoKV = showSno ? `<span title="${esc(COL_TIPS.sno)}">S.No ${infoBtn(COL_TIPS.sno, "How S.No is calculated")}</span><b>${r.no}</b>` : "";
-        const kvHTML = snoKV + kvCols.map(c => `<span title="${esc(COL_TIPS[c[0]] || "")}">${esc(c[1])}${COL_TIPS[c[0]] ? " " + infoBtn(COL_TIPS[c[0]], `How ${c[1]} is calculated`) : ""}</span><b>${esc(cellVal(r, c[0], R))}</b>`).join("");
-        return `<article class="st-mcard${selCls}" data-st-r="${r.no}"><div class="st-mhead"><strong>${esc(scenLabel(r))}</strong><span class="st-ch ${ok ? "ok" : "bad"}">${ok ? "Covers plan" : "Falls short"}</span></div>` +
-          (st.cols.surv ? `<div class="st-msurv" title="${esc(COL_TIPS.surv)}"><b>${yrs(r.survival)}</b><span class="st-mb" aria-hidden="true"><i style="width:${w}%;background:${ok ? "var(--ok,#167d68)" : "var(--er,#c92a2a)"}"></i></span></div>` : "") +
-          (kvHTML ? `<div class="st-mkv">${kvHTML}</div>` : "") +
-          `</article>`;
-      }).join("");
-      return `<div class="st-wrap" tabindex="-1"><table class="st-t st-ts${showSno ? " has-sno" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
+      const compact = isCompactViewport();
+      lastCompact = compact;
+      const skipRc = st.max || !compact;
+      const skipTbl = !st.max && compact;
+      let tblHTML = "";
+      if (!skipTbl) {
+        const colKeys = (showSno ? ["no"] : []).concat(["name"], cols.list.map(c => c[0]));
+        const colgroup = `<colgroup>${colKeys.map(k => `<col data-st-colk="${k}">`).join("")}</colgroup>`;
+        const head = `<thead><tr>${showSno ? thBtn("no", "S.No", "st-sno-col") : ""}${thBtn("name", "Scenario", "st-sc-col")}${cols.list.map((c, idx) => thBtn(c[0], c[1], idx === cols.splitAt ? "st-sep" : "")).join("")}</tr></thead>`;
+        const body = rows.map(r => {
+          const cls = [r.no === 1 ? "st-base" : "", st.selRow === r.no ? "st-sel" : ""].filter(Boolean).join(" ");
+          return `<tr data-st-r="${r.no}"${cls ? ` class="${cls}"` : ""} tabindex="0" aria-selected="${st.selRow === r.no}">${showSno ? `<td class="st-sno-col">${r.no}</td>` : ""}<td class="st-sc-col">${esc(scenLabel(r))}</td>${cols.list.map((c, idx) => cell(r, c, R, idx === cols.splitAt)).join("")}</tr>`;
+        }).join("");
+        tblHTML = `<div class="st-wrap" tabindex="-1"><table class="st-t st-ts${showSno ? " has-sno" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div>`;
+      }
+      let cardsHTML = "";
+      if (!skipRc) {
+        const map = Object.create(null);
+        const mobCards = rows.map(r => {
+          const ok = r.survival >= R.base.planYears, w = Math.min(100, r.survival / ST.MAXY * 100);
+          const selCls = st.selRow === r.no ? " st-sel" : "";
+          map[r.no] = { row: r, cols, showSno, R };
+          return `<details class="st-mcard vr-scd${selCls}" data-st-r="${r.no}"><summary class="st-mhead"><div><strong>${esc(scenLabel(r))}</strong>${st.cols.surv ? `<div class="st-msurv" title="${esc(COL_TIPS.surv)}"><b>${yrs(r.survival)}</b><span class="st-mb" aria-hidden="true"><i style="width:${w}%;background:${ok ? "var(--ok,#167d68)" : "var(--er,#c92a2a)"}"></i></span></div>` : ""}</div><span class="st-ch ${ok ? "ok" : "bad"}">${ok ? "Covers plan" : "Falls short"}</span></summary><div class="st-mkv" data-lazy-kv="st-scen"></div></details>`;
+        }).join("");
+        scenLazyMap = map;
+        cardsHTML = `<div class="st-mcards">${mobCards}</div>`;
+      } else {
+        scenLazyMap = null;
+      }
+      return tblHTML + cardsHTML;
     }
     function msdBox(key, title, summaryText, actionsHTML, bodyHTML) {
       const open = st.msd === key;
@@ -546,15 +628,15 @@
       const extraClass = (st.max ? " st-max" : "") + (cols.hasStart ? " st-wide-cols" : "");
       const hasCustomW = Object.keys(wMap("scen")).length > 0;
       const wResetBtn = `<button type="button" class="st-btn st-wreset-btn" data-st-wreset${hasCustomW ? "" : " hidden"} title="Restore default column widths">Reset widths</button>`;
-      const pdfBtn = st.max ? `<button type="button" class="st-btn st-pdf-btn vr-ib vr-ib-pdf" data-st-pdf="scen" title="Export to PDF" aria-label="Export to PDF">${IC_PDF}</button>` : "";
+      const csvBtn = `<button type="button" class="st-btn st-csv-btn vr-ib vr-ib-csv" data-st-csv="scen" title="Copy as CSV" aria-label="Copy as CSV">${IC_CSV}</button>`;
+      const pdfBtn = `<button type="button" class="st-btn st-pdf-btn vr-ib vr-ib-pdf" data-st-pdf="scen" title="Export to PDF" aria-label="Export to PDF">${IC_PDF}</button>`;
       const maxBtn = `<button type="button" class="st-btn st-max-btn vr-ib vr-ib-max" data-st-max aria-pressed="${st.max}" title="${st.max ? "Restore (Esc)" : "Maximize"}" aria-label="${st.max ? "Restore report" : "Maximize report"}">${st.max ? IC_MIN : IC_MAX}</button>`;
       const aboutTip = `Each scenario runs up to 70 years. Base Case matches the live Retirement Planner · Click a row to highlight it · Drag column header edges to resize (double-click to auto-fit) · Use Outcome, Scenarios, and Columns dropdowns to filter or customize columns.`;
       const sortOpts = SORT_OPTS.map(([k, lbl]) => `<option value="${k}"${st.sortKey === k ? " selected" : ""}>Sort: ${esc(lbl)}</option>`).join("");
-      return `<div class="st-main"><div class="st-card st-scen-card${extraClass}">` +
-        `<div class="rph2 st-scen-head"><div class="rpt"><h2>How long does the corpus last under each condition?</h2>${infoBtn(aboutTip, "About this table")}</div><div class="st-scen-actions">${wResetBtn}${pdfBtn}${maxBtn}</div></div>` +
+      return `<div class="st-main"><div class="card mp-card st-card st-scen-card${extraClass}">` +
+        `<div class="rph2 st-scen-head" data-rpx><div class="rpt"><h2>How long does the corpus last under each condition?</h2>${infoBtn(aboutTip, "About this table")}</div><div class="st-scen-actions">${wResetBtn}${csvBtn}${pdfBtn}${maxBtn}</div></div>` +
         `<p class="st-note st-scen-sub" id="st-scen-sub">${esc(clientName)} · <span data-st-count>${rows.length} of 14 scenarios shown</span> · ${R.summary.fullPlan} of 14 cover the ${R.base.planYears}-year plan.</p>` +
-        scenDrops(R) +
-        `<div class="tb st-tb-bar"><input id="st-rq" type="search" placeholder="Search scenario, survival, age, amount…" aria-label="Search scenarios" value="${esc(st.rq)}"><select id="st-rsf" aria-label="Sort by">${sortOpts}</select><button type="button" id="st-rsd" aria-label="Toggle sort direction" title="Toggle sort direction">${st.sortDir > 0 ? "▲" : "▼"}</button></div>` +
+        `<div class="mp-ctrl-bar st-ctrl-bar">${scenDrops(R)}<div class="tb st-tb-bar"><input id="st-rq" type="search" placeholder="Search scenario, survival, age, amount…" aria-label="Search scenarios" value="${esc(st.rq)}"><select id="st-rsf" aria-label="Sort by">${sortOpts}</select><button type="button" id="st-rsd" aria-label="Toggle sort direction" title="Toggle sort direction">${st.sortDir > 0 ? "▲" : "▼"}</button></div></div>` +
         `<div id="st-rr">${scenRowsHTML(R)}</div>` +
         `</div></div>`;
     }
@@ -600,6 +682,13 @@
       const activeSet = new Set(idx);
       const rows = R.engine.filter(e => {
         if (!q) return true;
+        if (e._hayBase && e._hayBase.includes(q)) return true;
+        if (e._hayBal) {
+          for (let j = 0; j < idx.length; j++) {
+            if (e._hayBal[idx[j]] && e._hayBal[idx[j]].includes(q)) return true;
+          }
+          return false;
+        }
         const parts = [
           "year " + e.year, e.year,
           "age " + e.age, e.age,
@@ -629,50 +718,74 @@
       const tipEl = tip ? infoBtn(tip, `How ${label} is calculated`) : "";
       return `<th data-st-colk="${k}"${extraCls ? ` class="${extraCls}"` : ""} aria-sort="${ariaSort}"><div class="st-thw"><button type="button" data-st-eng-rk="${k}"${tip ? ` title="${esc(tip)}"` : ""}>${esc(label)}${arrow}</button>${tipEl}</div>${colResizer("eng", k, label)}</th>`;
     }
+    function engCardKV(e, detailCols, idx, R) {
+      const detKV = detailCols.map(c => {
+        const val = c[0] === "age" ? String(e.age) : c[0] === "kids" ? inr(e.kids) : c[0] === "lumpInc" ? inr(e.lumpIncome) : inr(e.lumpPrincipal);
+        return `<span title="${esc(ENG_TIPS[c[0]])}">${esc(c[1])} ${infoBtn(ENG_TIPS[c[0]], `How ${c[1]} is calculated`)}</span><b>${esc(val)}</b>`;
+      }).join("");
+      const scKV = idx.map(i => {
+        const tip = engScenTip(R.rows[i], i);
+        const negCls = e.balances[i] < 0 ? ' class="neg"' : "";
+        return `<span title="${esc(tip)}">S${i + 1} · ${esc(scenLabel(R.rows[i]))} ${infoBtn(tip, `How S${i + 1} is calculated`)}</span><b${negCls}>${esc(inr(e.balances[i]))}</b>`;
+      }).join("");
+      return detKV + scKV;
+    }
     function engineTableHTML(R, preIdx, preRows) {
       const idx = preIdx || engActiveScenIdx(R);
       const noneSelected = (!st.engOutcomes.ok && !st.engOutcomes.short) || (st.engScens && Object.keys(st.engScens).every(k => !st.engScens[k])) || !idx.length;
       if (noneSelected) {
+        engLazyMap = null;
         return `<div class="em st-empty-box">Please select at least one scenario or outcome.</div>`;
       }
       const engRows = preRows || engFilteredRows(R, idx);
       if (!engRows.length) {
+        engLazyMap = null;
         return `<div class="em st-empty-box">No years match your search.</div>`;
       }
       const showAge = !!st.engCols.age;
       const detailCols = ENG_DETAIL_COLS.filter(c => !!st.engCols[c[0]]);
-      const colKeys = ["year"].concat(detailCols.map(c => c[0]), idx.map(i => `s${i + 1}`));
-      const colgroup = `<colgroup>${colKeys.map(k => `<col data-st-colk="${k}">`).join("")}</colgroup>`;
-      const head = `<thead><tr>${engThBtn("year", "Year", ENG_TIPS.year, "st-ey-col")}${detailCols.map(c => engThBtn(c[0], c[1], ENG_TIPS[c[0]], c[0] === "age" ? "st-ea-col" : "")).join("")}${idx.map((i, pos) => engThBtn(`s${i + 1}`, `S${i + 1}`, engScenTip(R.rows[i], i), pos === 0 ? "st-sep" : "")).join("")}</tr></thead>`;
-      const body = engRows.map(e => {
-        const cls = [e.year === R.base.planYears ? "st-base" : "", st.engSelRow === e.year ? "st-sel" : ""].filter(Boolean).join(" ");
-        const detCells = detailCols.map(c => {
-          if (c[0] === "age") return `<td class="st-ea-col">${e.age}</td>`;
-          if (c[0] === "kids") return `<td>${inr(e.kids)}</td>`;
-          if (c[0] === "lumpInc") return `<td>${inr(e.lumpIncome)}</td>`;
-          return `<td>${inr(e.lumpPrincipal)}</td>`;
+      const compact = isCompactViewport();
+      lastCompact = compact;
+      const skipRc = st.engMax || !compact;
+      const skipTbl = !st.engMax && compact;
+      let tblHTML = "";
+      if (!skipTbl) {
+        const colKeys = ["year"].concat(detailCols.map(c => c[0]), idx.map(i => `s${i + 1}`));
+        const colgroup = `<colgroup>${colKeys.map(k => `<col data-st-colk="${k}">`).join("")}</colgroup>`;
+        const head = `<thead><tr>${engThBtn("year", "Year", ENG_TIPS.year, "st-ey-col")}${detailCols.map(c => engThBtn(c[0], c[1], ENG_TIPS[c[0]], c[0] === "age" ? "st-ea-col" : "")).join("")}${idx.map((i, pos) => engThBtn(`s${i + 1}`, `S${i + 1}`, engScenTip(R.rows[i], i), pos === 0 ? "st-sep" : "")).join("")}</tr></thead>`;
+        const body = engRows.map(e => {
+          const cls = [e.year === R.base.planYears ? "st-base" : "", st.engSelRow === e.year ? "st-sel" : ""].filter(Boolean).join(" ");
+          const detCells = detailCols.map(c => {
+            if (c[0] === "age") return `<td class="st-ea-col">${e.age}</td>`;
+            if (c[0] === "kids") return `<td>${inr(e.kids)}</td>`;
+            if (c[0] === "lumpInc") return `<td>${inr(e.lumpIncome)}</td>`;
+            return `<td>${inr(e.lumpPrincipal)}</td>`;
+          }).join("");
+          const scCells = idx.map((i, pos) => {
+            const tdCls = [e.balances[i] < 0 ? "neg" : "", pos === 0 ? "st-sep" : ""].filter(Boolean).join(" ");
+            return `<td${tdCls ? ` class="${tdCls}"` : ""}>${inr(e.balances[i])}</td>`;
+          }).join("");
+          return `<tr data-st-er="${e.year}"${cls ? ` class="${cls}"` : ""} tabindex="0" aria-selected="${st.engSelRow === e.year}"><td class="st-ey-col">${e.year}</td>${detCells}${scCells}</tr>`;
         }).join("");
-        const scCells = idx.map((i, pos) => {
-          const tdCls = [e.balances[i] < 0 ? "neg" : "", pos === 0 ? "st-sep" : ""].filter(Boolean).join(" ");
-          return `<td${tdCls ? ` class="${tdCls}"` : ""}>${inr(e.balances[i])}</td>`;
+        tblHTML = `<div class="st-wrap st-short" tabindex="-1"><table class="st-t st-te${showAge ? " has-age" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div>`;
+      }
+      let cardsHTML = "";
+      if (!skipRc) {
+        const map = Object.create(null);
+        const firstIdx = idx[0];
+        const mobCards = engRows.map(e => {
+          const selCls = st.engSelRow === e.year ? " st-sel" : "";
+          const isPlanEnd = e.year === R.base.planYears;
+          const firstBal = firstIdx != null ? e.balances[firstIdx] : null;
+          map[e.year] = { e, detailCols, idx, R };
+          return `<details class="st-mcard vr-scd${selCls}" data-st-er="${e.year}"><summary class="st-mhead"><div><strong>Year ${e.year}${showAge ? ` · Age ${e.age}` : ""}</strong>${firstBal != null ? `<span class="st-msub">S${firstIdx + 1}: <b${firstBal < 0 ? ' class="neg"' : ""}>${esc(inr(firstBal))}</b></span>` : ""}</div><span class="st-ch ${isPlanEnd ? "ok" : ""}">${isPlanEnd ? "Plan end" : `Year ${e.year}`}</span></summary><div class="st-mkv" data-lazy-kv="st-eng"></div></details>`;
         }).join("");
-        return `<tr data-st-er="${e.year}"${cls ? ` class="${cls}"` : ""} tabindex="0" aria-selected="${st.engSelRow === e.year}"><td class="st-ey-col">${e.year}</td>${detCells}${scCells}</tr>`;
-      }).join("");
-      const mobCards = engRows.map(e => {
-        const selCls = st.engSelRow === e.year ? " st-sel" : "";
-        const isPlanEnd = e.year === R.base.planYears;
-        const detKV = detailCols.map(c => {
-          const val = c[0] === "age" ? String(e.age) : c[0] === "kids" ? inr(e.kids) : c[0] === "lumpInc" ? inr(e.lumpIncome) : inr(e.lumpPrincipal);
-          return `<span title="${esc(ENG_TIPS[c[0]])}">${esc(c[1])} ${infoBtn(ENG_TIPS[c[0]], `How ${c[1]} is calculated`)}</span><b>${esc(val)}</b>`;
-        }).join("");
-        const scKV = idx.map(i => {
-          const tip = engScenTip(R.rows[i], i);
-          const negCls = e.balances[i] < 0 ? ' class="neg"' : "";
-          return `<span title="${esc(tip)}">S${i + 1} · ${esc(scenLabel(R.rows[i]))} ${infoBtn(tip, `How S${i + 1} is calculated`)}</span><b${negCls}>${esc(inr(e.balances[i]))}</b>`;
-        }).join("");
-        return `<article class="st-mcard${selCls}" data-st-er="${e.year}"><div class="st-mhead"><strong>Year ${e.year}${showAge ? ` · Age ${e.age}` : ""}</strong><span class="st-ch ${isPlanEnd ? "ok" : ""}">${isPlanEnd ? "Plan end" : `Year ${e.year}`}</span></div><div class="st-mkv">${detKV}${scKV}</div></article>`;
-      }).join("");
-      return `<div class="st-wrap st-short" tabindex="-1"><table class="st-t st-te${showAge ? " has-age" : ""}">${colgroup}${head}<tbody>${body}</tbody></table></div><div class="st-mcards">${mobCards}</div>`;
+        engLazyMap = map;
+        cardsHTML = `<div class="st-mcards">${mobCards}</div>`;
+      } else {
+        engLazyMap = null;
+      }
+      return tblHTML + cardsHTML;
     }
     function engDrops(R) {
       const allRows = R.rows.map((r, i) => { r.no = i + 1; return r; });
@@ -702,15 +815,7 @@
 
       return `<div class="msds">${msdBox("eng-out", "Outcome", outSummary, outAct, outBody)}${msdBox("eng-scen", "Scenarios", scenSummary, scenAct, scenBody)}${msdBox("eng-cols", "Columns", colsSummary, colsAct, colsBody)}</div>`;
     }
-    function engine(R) {
-      const idx = engActiveScenIdx(R);
-      const rows = idx.length ? engFilteredRows(R, idx) : [];
-      const clientName = (P.clients().find(c => c.id === st.client) || {}).name || "Active plan";
-      const hasEngW = Object.keys(wMap("eng")).length > 0;
-      const engWResetBtn = `<button type="button" class="st-btn st-wreset-btn" data-st-eng-wreset${hasEngW ? "" : " hidden"} title="Restore default column widths">Reset widths</button>`;
-      const engPdfBtn = st.engMax ? `<button type="button" class="st-btn st-pdf-btn vr-ib vr-ib-pdf" data-st-pdf="eng" title="Export to PDF" aria-label="Export to PDF">${IC_PDF}</button>` : "";
-      const maxBtn = `<button type="button" class="st-btn st-max-btn vr-ib vr-ib-max" data-st-eng-max aria-pressed="${st.engMax}" title="${st.engMax ? "Restore (Esc)" : "Maximize"}" aria-label="${st.engMax ? "Restore report" : "Maximize report"}">${st.engMax ? IC_MIN : IC_MAX}</button>`;
-      const aboutTip = "Year-by-year closing balances for all 14 scenarios over 70 years. Use Outcome, Scenarios, and Columns dropdowns to pick columns, drag column edges to resize (double-click to auto-fit), click any header to sort, or click a row to highlight that year.";
+    function engSortOptsHTML(R, idx) {
       const sortOpts = [
         ["year", "Year"],
         ["age", "Your age"],
@@ -719,16 +824,27 @@
         ["lumpPrin", "Lump-sum principal back"]
       ].concat(idx.map(i => [`s${i + 1}`, `S${i + 1} (${scenLabel(R.rows[i])})`]));
       const activeSortKey = sortOpts.some(o => o[0] === st.engSortKey) ? st.engSortKey : "year";
-      const sortOptHTML = sortOpts.map(([k, lbl]) => `<option value="${k}"${activeSortKey === k ? " selected" : ""}>Sort: ${esc(lbl)}</option>`).join("");
-      return `<div class="st-main"><div class="st-card st-eng-card${st.engMax ? " st-max st-wide-cols" : ""}">` +
-        `<div class="rph2 st-scen-head"><div class="rpt"><h2>Year-by-year money balance for each scenario</h2>${infoBtn(aboutTip, "About this table")}</div><div class="st-scen-actions">${engWResetBtn}${engPdfBtn}${maxBtn}</div></div>` +
+      return sortOpts.map(([k, lbl]) => `<option value="${k}"${activeSortKey === k ? " selected" : ""}>Sort: ${esc(lbl)}</option>`).join("");
+    }
+    function engine(R) {
+      const idx = engActiveScenIdx(R);
+      const rows = idx.length ? engFilteredRows(R, idx) : [];
+      const clientName = (P.clients().find(c => c.id === st.client) || {}).name || "Active plan";
+      const hasEngW = Object.keys(wMap("eng")).length > 0;
+      const engWResetBtn = `<button type="button" class="st-btn st-wreset-btn" data-st-eng-wreset${hasEngW ? "" : " hidden"} title="Restore default column widths">Reset widths</button>`;
+      const engCsvBtn = `<button type="button" class="st-btn st-csv-btn vr-ib vr-ib-csv" data-st-csv="eng" title="Copy as CSV" aria-label="Copy as CSV">${IC_CSV}</button>`;
+      const engPdfBtn = `<button type="button" class="st-btn st-pdf-btn vr-ib vr-ib-pdf" data-st-pdf="eng" title="Export to PDF" aria-label="Export to PDF">${IC_PDF}</button>`;
+      const maxBtn = `<button type="button" class="st-btn st-max-btn vr-ib vr-ib-max" data-st-eng-max aria-pressed="${st.engMax}" title="${st.engMax ? "Restore (Esc)" : "Maximize"}" aria-label="${st.engMax ? "Restore report" : "Maximize report"}">${st.engMax ? IC_MIN : IC_MAX}</button>`;
+      const aboutTip = "Year-by-year closing balances for all 14 scenarios over 70 years. Use Outcome, Scenarios, and Columns dropdowns to pick columns, drag column edges to resize (double-click to auto-fit), click any header to sort, or click a row to highlight that year.";
+      const sortOptHTML = engSortOptsHTML(R, idx);
+      return `<div class="st-main"><div class="card mp-card st-card st-eng-card${st.engMax ? " st-max st-wide-cols" : ""}">` +
+        `<div class="rph2 st-scen-head" data-rpx><div class="rpt"><h2>Year-by-year money balance for each scenario</h2>${infoBtn(aboutTip, "About this table")}</div><div class="st-scen-actions">${engWResetBtn}${engCsvBtn}${engPdfBtn}${maxBtn}</div></div>` +
         `<p class="st-note st-scen-sub">${esc(clientName)} · <span data-st-eng-count>${rows.length} of ${R.engine.length} years shown</span> · Plan horizon: ${R.base.planYears} yrs (age ${R.base.age + R.base.planYears}) · Negative balance = money has run out.</p>` +
-        engDrops(R) +
-        `<div class="tb st-tb-bar"><input id="st-eng-q" type="search" placeholder="Search year, age, amount…" aria-label="Search calculation engine" value="${esc(st.engQ)}"><select id="st-eng-rsf" aria-label="Sort by">${sortOptHTML}</select><button type="button" id="st-eng-rsd" aria-label="Toggle sort direction" title="Toggle sort direction">${st.engSortDir > 0 ? "▲" : "▼"}</button></div>` +
+        `<div class="mp-ctrl-bar st-ctrl-bar">${engDrops(R)}<div class="tb st-tb-bar"><input id="st-eng-q" type="search" placeholder="Search year, age, amount…" aria-label="Search calculation engine" value="${esc(st.engQ)}"><select id="st-eng-rsf" aria-label="Sort by">${sortOptHTML}</select><button type="button" id="st-eng-rsd" aria-label="Toggle sort direction" title="Toggle sort direction">${st.engSortDir > 0 ? "▲" : "▼"}</button></div></div>` +
         `<div id="st-eng-rr">${engineTableHTML(R, idx, rows)}</div>` +
         `</div></div>`;
     }
-    const notes = () => `<section class="st-card st-notes-card" aria-label="Notes: how the numbers are worked out"><div class="rph2 st-scen-head"><div class="rpt"><h2>Notes: how the numbers are worked out</h2></div></div><ul class="st-notes-list">${NOTES.map(n => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
+    const notes = () => `<section class="card mp-card st-card st-notes-card" aria-label="Notes: how the numbers are worked out"><div class="rph2 st-scen-head"><div class="rpt"><h2>Notes: how the numbers are worked out</h2></div></div><ul class="st-notes-list">${NOTES.map(n => `<li>${esc(n)}</li>`).join("")}</ul></section>`;
 
     function panel(id, content) {
       return `<div id="st-panel-${id}" class="st-panel" role="tabpanel" aria-labelledby="st-tab-${id}" data-st-panel="${id}"${st.tab === id ? "" : " hidden"}>${content}</div>`;
@@ -777,6 +893,13 @@
       const b2 = host.querySelector("[data-st-eng-wreset]");
       if (b2) b2.hidden = Object.keys(wMap("eng")).length === 0;
     }
+    function focusWithinHost(refocusSel) {
+      if (!refocusSel) return;
+      const el = host.querySelector(refocusSel);
+      if (el && el.focus && !(el.closest && el.closest("[hidden]"))) {
+        try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
+      }
+    }
     function updateScenBody() {
       const R = st.result; if (!R) return;
       const rr = host.querySelector("#st-rr");
@@ -796,6 +919,37 @@
       if (cnt) cnt.textContent = `${engRows.length} of ${R.engine.length} years shown`;
       applyAllTableWidths();
       if (st.engMax) fitMaxTable();
+    }
+    function syncScenChrome(refocusSel) {
+      const R = st.result; if (!R) return;
+      const card = host.querySelector(".st-scen-card");
+      const oldMsds = card && card.querySelector(".st-ctrl-bar .msds");
+      if (!oldMsds || typeof document.createElement !== "function" || typeof oldMsds.replaceWith !== "function") {
+        render(refocusSel, { recompute: false });
+        return;
+      }
+      if (card.classList) card.classList.toggle("st-wide-cols", activeCols().hasStart);
+      const tmp = document.createElement("div");
+      tmp.innerHTML = scenDrops(R);
+      if (tmp.firstElementChild) oldMsds.replaceWith(tmp.firstElementChild);
+      updateScenBody();
+      focusWithinHost(refocusSel);
+    }
+    function syncEngChrome(refocusSel) {
+      const R = st.result; if (!R) return;
+      const card = host.querySelector(".st-eng-card");
+      const oldMsds = card && card.querySelector(".st-ctrl-bar .msds");
+      if (!oldMsds || typeof document.createElement !== "function" || typeof oldMsds.replaceWith !== "function") {
+        render(refocusSel, { recompute: false });
+        return;
+      }
+      const tmp = document.createElement("div");
+      tmp.innerHTML = engDrops(R);
+      if (tmp.firstElementChild) oldMsds.replaceWith(tmp.firstElementChild);
+      const sf = host.querySelector("#st-eng-rsf");
+      if (sf) sf.innerHTML = engSortOptsHTML(R, engActiveScenIdx(R));
+      updateEngBody();
+      focusWithinHost(refocusSel);
     }
     function switchTab(id) {
       if (!TABS.some(t => t[0] === id)) return;
@@ -837,15 +991,15 @@
     function toggleMax(next) {
       st.max = typeof next === "boolean" ? next : !st.max;
       if (st.max) st.engMax = false;
-      render(st.max ? ".st-scen-card.st-max .st-wrap" : "[data-st-max]");
+      render(st.max ? ".st-scen-card.st-max .st-wrap" : "[data-st-max]", { recompute: false });
     }
     function toggleEngMax(next) {
       st.engMax = typeof next === "boolean" ? next : !st.engMax;
       if (st.engMax) st.max = false;
-      render(st.engMax ? ".st-eng-card.st-max .st-wrap" : "[data-st-eng-max]");
+      render(st.engMax ? ".st-eng-card.st-max .st-wrap" : "[data-st-eng-max]", { recompute: false });
     }
-    function render(refocusSel) {
-      compute();
+    function render(refocusSel, opts) {
+      if (!st.result || !opts || opts.recompute !== false) compute();
       const R = st.result;
       if (!R) { st.max = false; st.engMax = false; }
       const body = R
@@ -861,12 +1015,7 @@
         fitMaxTable();
         if (typeof requestAnimationFrame === "function") requestAnimationFrame(fitMaxTable);
       }
-      if (refocusSel) {
-        const el = host.querySelector(refocusSel);
-        if (el && el.focus && !(el.closest && el.closest("[hidden]"))) {
-          try { el.focus({ preventScroll: true }); } catch (err) { el.focus(); }
-        }
-      }
+      focusWithinHost(refocusSel);
     }
     function readSettings() {
       const o = {};
@@ -895,6 +1044,7 @@
     }
 
     let resizeDrag = null, justResizedUntil = 0, lastPointerDownTs = 0;
+    let panDrag = null, justPannedUntil = 0;
     const clampW = w => Math.max(MIN_COL_W, Math.min(MAX_COL_W, Math.round(w)));
     const eventClientX = e => {
       if (typeof e.clientX === "number" && !Number.isNaN(e.clientX)) return e.clientX;
@@ -964,9 +1114,32 @@
       if ((d.mode === "scen" && st.max) || (d.mode === "eng" && st.engMax)) fitMaxTable();
       if (d.moved) justResizedUntil = Date.now() + 250;
     }
+    function startPan(e) {
+      if (resizeDrag || (typeof e.button === "number" && e.button !== 0)) return;
+      if (closestEl(e.target, "[data-st-resize], button, input, select, textarea, a, .rpi")) return;
+      const wrap = closestEl(e.target, ".st-wrap");
+      if (!wrap || wrap.scrollWidth <= wrap.clientWidth + 2) return;
+      panDrag = { wrap, startX: e.clientX, startLeft: wrap.scrollLeft, moved: false };
+    }
+    function movePan(e) {
+      if (!panDrag) return;
+      const dx = e.clientX - panDrag.startX;
+      if (!panDrag.moved && Math.abs(dx) > 4) {
+        panDrag.moved = true;
+        if (panDrag.wrap.classList) panDrag.wrap.classList.add("drag");
+      }
+      if (panDrag.moved) panDrag.wrap.scrollLeft = panDrag.startLeft - dx;
+    }
+    function endPan() {
+      if (!panDrag) return;
+      const d = panDrag;
+      panDrag = null;
+      if (d.wrap && d.wrap.classList) d.wrap.classList.remove("drag");
+      if (d.moved) justPannedUntil = Date.now() + 200;
+    }
 
     host.addEventListener("pointerdown", startResize);
-    host.addEventListener("mousedown", startResize);
+    host.addEventListener("mousedown", e => { startResize(e); startPan(e); });
     host.addEventListener("dblclick", e => {
       const resizer = closestEl(e.target, "[data-st-resize]");
       if (!resizer) return;
@@ -994,6 +1167,21 @@
       justResizedUntil = Date.now() + 250;
     });
 
+    host.addEventListener("toggle", e => {
+      const det = e.target;
+      if (!det || det.tagName !== "DETAILS" || !det.open) return;
+      const kv = det.querySelector("[data-lazy-kv]");
+      if (!kv || kv.childNodes.length) return;
+      const mode = kv.getAttribute("data-lazy-kv");
+      if (mode === "st-scen" && scenLazyMap) {
+        const item = scenLazyMap[det.getAttribute("data-st-r")];
+        if (item) kv.innerHTML = scenCardKV(item.row, item.cols, item.showSno, item.R);
+      } else if (mode === "st-eng" && engLazyMap) {
+        const item = engLazyMap[det.getAttribute("data-st-er")];
+        if (item) kv.innerHTML = engCardKV(item.e, item.detailCols, item.idx, item.R);
+      }
+    }, true);
+
     host.addEventListener("click", e => {
       if (e.target.closest("[data-st-resize]")) return;
       const wResetBtn = e.target.closest("[data-st-wreset]");
@@ -1001,6 +1189,13 @@
       const engWResetBtn = e.target.closest("[data-st-eng-wreset]");
       if (engWResetBtn) { if (st.engMax) st.engWidthsMax = {}; else st.engWidths = {}; saveWidths(wKey("eng"), wMap("eng")); updateEngBody(); return; }
       if (Date.now() < justResizedUntil && e.target.closest("th")) return;
+      const csvBtn = e.target.closest("[data-st-csv]");
+      if (csvBtn) {
+        const mode = csvBtn.getAttribute("data-st-csv");
+        const csv = mode === "eng" ? buildEngCsv(st.result) : buildScenCsv(st.result);
+        copyCsvText(csvBtn, csv);
+        return;
+      }
       const pdfBtn = e.target.closest("[data-st-pdf]");
       if (pdfBtn) {
         const mode = pdfBtn.getAttribute("data-st-pdf");
@@ -1034,21 +1229,21 @@
           else st.cols = defaultCols();
           saveCols(st.cols);
           st.msd = "cols";
-          render(`[data-st-msda="${act}"]`);
+          syncScenChrome(`[data-st-msda="${act}"]`);
           return;
         }
         if (parts[0] === "out") {
           const v = parts[1] === "all";
           st.outcomes = { ok: v, short: v };
           st.msd = "out";
-          render(`[data-st-msda="${act}"]`);
+          syncScenChrome(`[data-st-msda="${act}"]`);
           return;
         }
         if (parts[0] === "scen") {
           if (parts[1] === "all") st.scens = null;
           else st.scens = {};
           st.msd = "scen";
-          render(`[data-st-msda="${act}"]`);
+          syncScenChrome(`[data-st-msda="${act}"]`);
           return;
         }
         if (parts[0] === "eng-cols") {
@@ -1056,21 +1251,21 @@
           else st.engCols = defaultEngCols();
           saveEngCols(st.engCols);
           st.msd = "eng-cols";
-          render(`[data-st-msda="${act}"]`);
+          syncEngChrome(`[data-st-msda="${act}"]`);
           return;
         }
         if (parts[0] === "eng-out") {
           const v = parts[1] === "all";
           st.engOutcomes = { ok: v, short: v };
           st.msd = "eng-out";
-          render(`[data-st-msda="${act}"]`);
+          syncEngChrome(`[data-st-msda="${act}"]`);
           return;
         }
         if (parts[0] === "eng-scen") {
           if (parts[1] === "all") st.engScens = null;
           else st.engScens = {};
           st.msd = "eng-scen";
-          render(`[data-st-msda="${act}"]`);
+          syncEngChrome(`[data-st-msda="${act}"]`);
           return;
         }
       }
@@ -1111,13 +1306,14 @@
         updateEngBody();
         return;
       }
+      if (Date.now() < justPannedUntil) return;
       const rowEl = e.target.closest("#st-rr [data-st-r]");
-      if (rowEl && !e.target.closest("button")) {
+      if (rowEl && !e.target.closest("button,.rpi")) {
         selectRow(Number(rowEl.getAttribute("data-st-r")));
         return;
       }
       const engRowEl = e.target.closest("#st-eng-rr [data-st-er]");
-      if (engRowEl && !e.target.closest("button")) {
+      if (engRowEl && !e.target.closest("button,.rpi")) {
         selectEngRow(Number(engRowEl.getAttribute("data-st-er")));
         return;
       }
@@ -1140,12 +1336,12 @@
         st.cols[c] = !!t.checked;
         saveCols(st.cols);
         st.msd = "cols";
-        render(`[data-st-col="${c}"]`);
+        syncScenChrome(`[data-st-col="${c}"]`);
       } else if (t.matches("[data-st-out]")) {
         const k = t.getAttribute("data-st-out");
         st.outcomes[k] = !!t.checked;
         st.msd = "out";
-        render(`[data-st-out="${k}"]`);
+        syncScenChrome(`[data-st-out="${k}"]`);
       } else if (t.matches("[data-st-sc]")) {
         const no = Number(t.getAttribute("data-st-sc"));
         if (!st.scens) {
@@ -1157,18 +1353,18 @@
         for (let i = 1; i <= 14; i++) { if (!st.scens[i]) { allOn = false; break; } }
         if (allOn) st.scens = null;
         st.msd = "scen";
-        render(`[data-st-sc="${no}"]`);
+        syncScenChrome(`[data-st-sc="${no}"]`);
       } else if (t.matches("[data-st-eng-col]")) {
         const c = t.getAttribute("data-st-eng-col");
         st.engCols[c] = !!t.checked;
         saveEngCols(st.engCols);
         st.msd = "eng-cols";
-        render(`[data-st-eng-col="${c}"]`);
+        syncEngChrome(`[data-st-eng-col="${c}"]`);
       } else if (t.matches("[data-st-eng-out]")) {
         const k = t.getAttribute("data-st-eng-out");
         st.engOutcomes[k] = !!t.checked;
         st.msd = "eng-out";
-        render(`[data-st-eng-out="${k}"]`);
+        syncEngChrome(`[data-st-eng-out="${k}"]`);
       } else if (t.matches("[data-st-eng-sc]")) {
         const no = Number(t.getAttribute("data-st-eng-sc"));
         if (!st.engScens) {
@@ -1180,7 +1376,7 @@
         for (let i = 1; i <= 14; i++) { if (!st.engScens[i]) { allOn = false; break; } }
         if (allOn) st.engScens = null;
         st.msd = "eng-scen";
-        render(`[data-st-eng-sc="${no}"]`);
+        syncEngChrome(`[data-st-eng-sc="${no}"]`);
       }
     });
     host.addEventListener("input", e => {
@@ -1268,38 +1464,51 @@
         scrollTableByKey(e);
       }
     };
-    const onWinResize = () => { if ((st.max || st.engMax) && host.isConnected) fitMaxTable(); };
+    const onWinResize = () => {
+      if (!host.isConnected) return;
+      if (lastCompact !== null && isCompactViewport() !== lastCompact) {
+        updateScenBody();
+        updateEngBody();
+      }
+      if (st.max || st.engMax) fitMaxTable();
+    };
     if (document.addEventListener) {
       document.addEventListener("pointermove", moveResize);
       document.addEventListener("mousemove", moveResize);
+      document.addEventListener("mousemove", movePan);
       document.addEventListener("pointerup", endResize);
       document.addEventListener("pointercancel", endResize);
       document.addEventListener("mouseup", endResize);
+      document.addEventListener("mouseup", endPan);
       document.addEventListener("click", onDocClick);
       document.addEventListener("keydown", onDocKeydown);
     }
     if (typeof window !== "undefined" && window.addEventListener) {
       window.addEventListener("blur", endResize);
+      window.addEventListener("blur", endPan);
       window.addEventListener("resize", onWinResize);
     }
     document.__stDestroy = () => {
       if (document.removeEventListener) {
         document.removeEventListener("pointermove", moveResize);
         document.removeEventListener("mousemove", moveResize);
+        document.removeEventListener("mousemove", movePan);
         document.removeEventListener("pointerup", endResize);
         document.removeEventListener("pointercancel", endResize);
         document.removeEventListener("mouseup", endResize);
+        document.removeEventListener("mouseup", endPan);
         document.removeEventListener("click", onDocClick);
         document.removeEventListener("keydown", onDocKeydown);
       }
       if (typeof window !== "undefined" && window.removeEventListener) {
         window.removeEventListener("blur", endResize);
+        window.removeEventListener("blur", endPan);
         window.removeEventListener("resize", onWinResize);
       }
       if (document.__stDestroy) document.__stDestroy = null;
     };
     render();
-    return { refresh: render, state: st, switchTab, toggleMax, toggleEngMax, fitMaxTable, applyAllTableWidths };
+    return { refresh: () => render(), state: st, switchTab, toggleMax, toggleEngMax, fitMaxTable, applyAllTableWidths };
   }
 
   /* Register Stress Test as a top-level module (Modules dropdown > Stress Test) and mount into [data-st-host]. */

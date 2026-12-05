@@ -618,6 +618,7 @@ html body #m .hz-report-card .hz-ctrl-bar .msds .msd-t {
 html body #m .mp-card .mp-ctrl-bar #rq,
 html body #m .mp-card.vr-entpg .ent-ctrl-bar #entq,
 html body #m .mp-card.vod-page .vod-ctrl-bar #vod-q,
+html body #m .mp-card .st-ctrl-bar :is(#st-rq, #st-eng-q),
 html body #m .hz-report-card .hz-ctrl-bar #hzq {
   order: 1;
   flex: 1.45 1 180px;
@@ -628,6 +629,7 @@ html body #m .hz-report-card .hz-ctrl-bar #hzq {
 
 html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cls"],
 html body #m .mp-card.vr-entpg .ent-ctrl-bar #entc,
+html body #m .mp-card .st-ctrl-bar .msd:is([data-st-msd="out"], [data-st-msd="eng-out"]),
 html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzmsd="phase"] {
   order: 2;
   flex: 0.95 1 132px;
@@ -636,13 +638,15 @@ html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzmsd="phase"] {
 
 html body #m .mp-card .mp-ctrl-bar .msd[data-msd="hold"],
 html body #m .mp-card.vr-entpg .ent-ctrl-bar #entr,
+html body #m .mp-card .st-ctrl-bar .msd:is([data-st-msd="scen"], [data-st-msd="eng-scen"]),
 html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] {
   order: 3;
   flex: 1.05 1 136px;
   min-width: 118px;
 }
 
-html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] {
+html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"],
+html body #m .mp-card .st-ctrl-bar .msd:is([data-st-msd="cols"], [data-st-msd="eng-cols"]) {
   order: 4;
   flex: 1 1 136px;
   min-width: 118px;
@@ -655,11 +659,12 @@ html body #m .mp-card.vr-savpg .mp-ctrl-bar .msd[data-msd="cols"] {
 html body #m .mp-card .mp-ctrl-bar #rsf,
 html body #m .mp-card.vr-entpg .ent-ctrl-bar #ents,
 html body #m .mp-card.vod-page .vod-ctrl-bar #vod-s,
+html body #m .mp-card .st-ctrl-bar :is(#st-rsf, #st-eng-rsf),
 html body #m .hz-report-card .hz-ctrl-bar #hzs {
   order: 5;
   flex: 0.85 1 122px;
   min-width: 105px;
-  max-width: 180px !important;
+  max-width: 185px !important;
   width: auto !important;
 }
 
@@ -676,6 +681,7 @@ html body #m .hz-report-card .hz-ctrl-bar #fzs {
 html body #m .mp-card .mp-ctrl-bar button#rsd,
 html body #m .mp-card.vr-entpg .ent-ctrl-bar button#entd,
 html body #m .mp-card.vod-page .vod-ctrl-bar button#vod-d,
+html body #m .mp-card .st-ctrl-bar :is(button#st-rsd, button#st-eng-rsd),
 html body #m .hz-report-card .hz-ctrl-bar button#hzd {
   order: 7;
   flex: 0 0 36px !important;
@@ -700,6 +706,7 @@ html body #m .hz-report-card .hz-ctrl-bar button#hzd {
 html body #m .mp-card .mp-ctrl-bar button#rsd:hover:not(:disabled),
 html body #m .mp-card.vr-entpg .ent-ctrl-bar button#entd:hover:not(:disabled),
 html body #m .mp-card.vod-page .vod-ctrl-bar button#vod-d:hover:not(:disabled),
+html body #m .mp-card .st-ctrl-bar :is(button#st-rsd, button#st-eng-rsd):hover:not(:disabled),
 html body #m .hz-report-card .hz-ctrl-bar button#hzd:hover:not(:disabled) {
   border-color: var(--ds-border-strong, var(--ac)) !important;
   background: var(--ds-surface-2, var(--hv)) !important;
@@ -708,6 +715,7 @@ html body #m .hz-report-card .hz-ctrl-bar button#hzd:hover:not(:disabled) {
 html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs),
 html body #m .mp-card.vr-entpg .ent-ctrl-bar :is(input#entq, select#entc, select#entr, select#ents),
 html body #m .mp-card.vod-page .vod-ctrl-bar :is(input#vod-q, select#vod-s),
+html body #m .mp-card .st-ctrl-bar :is(input#st-rq, input#st-eng-q, select#st-rsf, select#st-eng-rsf),
 html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs) {
   height: 36px !important;
   min-height: 36px !important;
@@ -725,6 +733,7 @@ html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs,
 html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
 html body #m .mp-card.vr-entpg .ent-ctrl-bar :is(select#entc, select#entr, select#ents),
 html body #m .mp-card.vod-page .vod-ctrl-bar select#vod-s,
+html body #m .mp-card .st-ctrl-bar :is(select#st-rsf, select#st-eng-rsf),
 html body #m .hz-report-card .hz-ctrl-bar :is(select#hzp, select#hzs, select#fzs) {
   font-weight: 600 !important;
   text-overflow: ellipsis;
@@ -733,6 +742,7 @@ html body #m .hz-report-card .hz-ctrl-bar :is(select#hzp, select#hzs, select#fzs
 html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):hover,
 html body #m .mp-card.vr-entpg .ent-ctrl-bar :is(input#entq, select#entc, select#entr, select#ents):hover,
 html body #m .mp-card.vod-page .vod-ctrl-bar :is(input#vod-q, select#vod-s):hover,
+html body #m .mp-card .st-ctrl-bar :is(input#st-rq, input#st-eng-q, select#st-rsf, select#st-eng-rsf):hover,
 html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs):hover {
   border-color: var(--ds-border-strong, var(--ac)) !important;
 }
@@ -740,6 +750,7 @@ html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs,
 html body #m .mp-card .mp-ctrl-bar :is(input#rq, select#rsf, select#fzs):focus,
 html body #m .mp-card.vr-entpg .ent-ctrl-bar :is(input#entq, select#entc, select#entr, select#ents):focus,
 html body #m .mp-card.vod-page .vod-ctrl-bar :is(input#vod-q, select#vod-s):focus,
+html body #m .mp-card .st-ctrl-bar :is(input#st-rq, input#st-eng-q, select#st-rsf, select#st-eng-rsf):focus,
 html body #m .hz-report-card .hz-ctrl-bar :is(input#hzq, select#hzp, select#hzs, select#fzs):focus {
   border-color: var(--ds-accent, var(--ac)) !important;
   box-shadow: 0 0 0 3px var(--ds-ring, color-mix(in srgb, var(--ac) 22%, transparent)) !important;
@@ -784,9 +795,15 @@ html body #m .hz-report-card .hz-ctrl-bar .msd-p {
 }
 
 html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p,
+html body #m .mp-card .st-ctrl-bar .msd:is([data-st-msd="cols"], [data-st-msd="eng-cols"]) .msd-p,
 html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] .msd-p {
   left: auto;
   right: 0;
+}
+
+html body #m .st-root :is(.st-scen-card, .st-eng-card).st-max .st-ctrl-bar {
+  margin-bottom: 8px;
+  padding: 8px 10px;
 }
 
 /* --------------------------------------------------------------------------
@@ -1120,6 +1137,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   button#fh-hx,
   button#fh-close,
   #vp-pg .vp-h[data-rpx] button.vr-ib,
+  .st-root .st-scen-actions button.st-csv-btn,
   .st-root .st-scen-actions button.st-pdf-btn,
   .st-root .st-scen-actions button.st-max-btn,
   .hyd .hyh button.hy-pdf,
@@ -1277,7 +1295,8 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   #rr .rc details.yc.sel,
   #rr .vr-sc details.vr-scd.sel,
   .ent-cards details.vr-scd.sel,
-  .vod-cards details.vr-scd.sel
+  .vod-cards details.vr-scd.sel,
+  .st-mcards details.st-mcard.st-sel
 ) {
   background: var(--ds-accent-soft) !important;
   border: 1px solid var(--ds-accent) !important;
@@ -1487,6 +1506,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   html body #m .mp-card .mp-ctrl-bar #rq,
   html body #m .mp-card.vr-entpg .ent-ctrl-bar #entq,
   html body #m .mp-card.vod-page .vod-ctrl-bar #vod-q,
+  html body #m .mp-card .st-ctrl-bar :is(#st-rq, #st-eng-q),
   html body #m .hz-report-card .hz-ctrl-bar #hzq {
     flex: 1 1 240px;
     min-width: 190px;
@@ -1502,6 +1522,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
   html body #m .mp-card.vr-entpg .ent-ctrl-bar select#ents,
   html body #m .mp-card.vod-page .vod-ctrl-bar select#vod-s,
+  html body #m .mp-card .st-ctrl-bar :is(select#st-rsf, select#st-eng-rsf),
   html body #m .hz-report-card .hz-ctrl-bar :is(select#hzs, select#fzs) {
     flex: 1 1 135px;
     max-width: none !important;
@@ -1518,6 +1539,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   html body #m .mp-card .mp-ctrl-bar #rq,
   html body #m .mp-card.vr-entpg .ent-ctrl-bar #entq,
   html body #m .mp-card.vod-page .vod-ctrl-bar #vod-q,
+  html body #m .mp-card .st-ctrl-bar :is(#st-rq, #st-eng-q),
   html body #m .hz-report-card .hz-ctrl-bar #hzq {
     flex: 1 1 100%;
     min-width: 0;
@@ -1541,6 +1563,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   }
 
   html body #m .mp-card .mp-ctrl-bar .msd[data-msd="cols"] .msd-p,
+  html body #m .mp-card .st-ctrl-bar .msd:is([data-st-msd="cols"], [data-st-msd="eng-cols"]) .msd-p,
   html body #m .hz-report-card .hz-ctrl-bar .msd[data-hzcols] .msd-p {
     left: 0;
     right: auto;
@@ -1549,6 +1572,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   html body #m .mp-card .mp-ctrl-bar :is(select#rsf, select#fzs),
   html body #m .mp-card.vr-entpg .ent-ctrl-bar select#ents,
   html body #m .mp-card.vod-page .vod-ctrl-bar select#vod-s,
+  html body #m .mp-card .st-ctrl-bar :is(select#st-rsf, select#st-eng-rsf),
   html body #m .hz-report-card .hz-ctrl-bar :is(select#hzs, select#fzs) {
     flex: 1 1 calc(50% - 28px);
     min-width: 0;
@@ -1559,6 +1583,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   html body #m .mp-card .mp-ctrl-bar button#rsd,
   html body #m .mp-card.vr-entpg .ent-ctrl-bar button#entd,
   html body #m .mp-card.vod-page .vod-ctrl-bar button#vod-d,
+  html body #m .mp-card .st-ctrl-bar :is(button#st-rsd, button#st-eng-rsd),
   html body #m .hz-report-card .hz-ctrl-bar button#hzd {
     flex: 0 0 40px !important;
     width: 40px !important;
@@ -1715,6 +1740,8 @@ html body #m .hd-top-right {
   html body #m .mp-card .mp-ctrl-bar,
   html body #m .mp-card .vod-toolbar,
   html body #m .hz-report-card .hz-ctrl-bar,
+  html body #m .st-root .st-bar,
+  html body #m .st-root .st-bnav,
   html body #m .vr-rpt-client {
     display: none !important;
   }

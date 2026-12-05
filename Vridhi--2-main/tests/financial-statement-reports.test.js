@@ -649,5 +649,186 @@ test('Value on Date follows Monthly Portfolio Projection guidelines without regr
     'financial-statement.css styles Value on Date control bar, <= 1040px cards, and print hiding');
 });
 
+test('Stress Test Scenarios & Engine notes follow Monthly Portfolio Projection guidelines without regressions', () => {
+  const vm = require('vm');
+  const fhEngJs = fs.readFileSync(path.join(ROOT, 'modules/retirement-planner/engine.js'), 'utf8');
+  const engJs = fs.readFileSync(path.join(ROOT, 'modules/stress-test/engine.js'), 'utf8');
+  const uiJs = fs.readFileSync(path.join(ROOT, 'modules/stress-test/ui.js'), 'utf8');
+  const stCss = fs.readFileSync(path.join(ROOT, 'modules/stress-test/stress-test.css'), 'utf8');
+  const appJs = fs.readFileSync(path.join(ROOT, 'modules/app-core/app.js'), 'utf8');
+
+  let runCalls = 0;
+  let copiedCsv = [];
+  const hostListeners = {};
+  let scenRR = { innerHTML: '' };
+  let engRR = { innerHTML: '' };
+  let scenCount = { textContent: '' };
+  let engCount = { textContent: '' };
+  let host = {
+    innerHTML: '',
+    firstChild: null,
+    isConnected: true,
+    addEventListener(name, fn) { hostListeners[name] = fn; },
+    querySelector(sel) {
+      if (sel === '#st-rr') return scenRR;
+      if (sel === '#st-eng-rr') return engRR;
+      if (sel === '[data-st-count]') return scenCount;
+      if (sel === '[data-st-eng-count]') return engCount;
+      return null;
+    },
+    querySelectorAll() { return []; }
+  };
+
+  const ctx = {
+    console,
+    Math,
+    Date,
+    Number,
+    String,
+    Array,
+    Object,
+    Set,
+    Map,
+    RegExp,
+    Error,
+    JSON,
+    Intl,
+    isFinite,
+    parseFloat,
+    setTimeout(fn) { return 0; },
+    clearTimeout() {},
+    requestAnimationFrame() {},
+    innerWidth: 1280,
+    MutationObserver: class { observe() {} },
+    localStorage: { getItem() { return null; }, setItem() {}, removeItem() {} },
+    navigator: { clipboard: { writeText(txt) { copiedCsv.push(txt); return Promise.resolve(); } } },
+    document: {
+      documentElement: {},
+      body: { classList: { add() {}, remove() {} } },
+      getElementById() { return null; },
+      querySelector() { return null; },
+      addEventListener() {},
+      removeEventListener() {}
+    }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(fhEngJs, ctx);
+  vm.runInContext(engJs, ctx);
+  const origRun = ctx.window.StressTest.run;
+  ctx.window.StressTest.run = function () {
+    runCalls++;
+    return origRun.apply(this, arguments);
+  };
+  vm.runInContext(uiJs, ctx);
+
+  const inp = Object.assign(ctx.window.FreedomHorizon.defaults(), {
+    age: 50, children: 0, until: 80, corpus: 40000000, roi: 9, preOn: '0',
+    houseFund: 0, buffer: 2000000, bufferRoi: 6, monthly: 150000,
+    houseInflation: 6, reduceAge: 60, reducePercent: 0, incomeOn: '0', lumpCount: '0'
+  });
+  const provider = {
+    clients: () => [{ id: 'c1', name: 'Test Client' }],
+    activeId: () => 'c1',
+    inputs: () => inp,
+    settings: () => ctx.window.StressTest.defaultSettings(),
+    saveSettings() {}
+  };
+
+  const api = ctx.window.StressTestUI.mount(host, provider);
+  assert.strictEqual(runCalls, 1, 'Initial mount runs StressTestEngine.run() exactly once');
+
+  // Desktop (> 768px): .card.mp-card, .rph2[data-rpx], single-line .mp-ctrl-bar.st-ctrl-bar, CSV/PDF/Max icon buttons, table only
+  assert.ok(host.innerHTML.includes('class="card mp-card st-card st-scen-card"'), 'Scenarios uses .card.mp-card shell');
+  assert.ok(host.innerHTML.includes('class="card mp-card st-card st-eng-card"'), 'Engine uses .card.mp-card shell');
+  assert.ok(host.innerHTML.includes('class="card mp-card st-card st-notes-card"'), 'Notes uses .card.mp-card shell');
+  assert.ok(host.innerHTML.includes('data-st-csv="scen"') && host.innerHTML.includes('data-st-csv="eng"'),
+    'Both Scenarios and Engine headers include icon-only Copy as CSV buttons');
+  assert.ok(host.innerHTML.includes('data-st-pdf="scen"') && host.innerHTML.includes('data-st-pdf="eng"'),
+    'Both Scenarios and Engine headers include always-visible icon-only Export to PDF buttons');
+  assert.ok(!host.innerHTML.includes('Export CSV'), 'Icon-only Copy as CSV button does not reintroduce removed Export CSV text');
+  assert.strictEqual((host.innerHTML.match(/class="mp-ctrl-bar st-ctrl-bar"/g) || []).length, 2,
+    'Both Scenarios and Engine consolidate filters, search, and sort into one .mp-ctrl-bar.st-ctrl-bar');
+  assert.ok(host.innerHTML.includes('<table class="st-t st-ts') && host.innerHTML.includes('<table class="st-t st-te'),
+    'Desktop (> 768px) renders Scenarios and Engine tables');
+  assert.ok(!host.innerHTML.includes('<div class="st-mcards">'),
+    'Desktop (> 768px) skips hidden mobile cards to halve initial DOM work');
+
+  // Maximize/Restore & Search reuse cached simulation result without re-running StressTestEngine.run()
+  api.toggleMax(true);
+  api.toggleMax(false);
+  api.toggleEngMax(true);
+  api.toggleEngMax(false);
+  assert.strictEqual(runCalls, 1, 'Maximize/Restore toggles reuse cached result without recomputing 14x70 simulation');
+
+  hostListeners.input({ target: { id: 'st-rq', value: 'Base' } });
+  assert.strictEqual(runCalls, 1, 'Scenarios search uses precomputed haystacks with zero engine recomputation');
+  assert.ok(scenRR.innerHTML.includes('Base Case') && scenCount.textContent.startsWith('1 of 14'),
+    'Scenarios search filters accurately using precomputed haystack');
+  hostListeners.input({ target: { id: 'st-rq', value: '' } });
+
+  hostListeners.input({ target: { id: 'st-eng-q', value: 'plan end' } });
+  assert.strictEqual(runCalls, 1, 'Engine search uses precomputed haystacks with zero engine recomputation');
+  assert.ok(engRR.innerHTML.includes('data-st-er="30"') && engCount.textContent.startsWith('1 of 70'),
+    'Engine search finds plan end year accurately using precomputed haystack');
+  hostListeners.input({ target: { id: 'st-eng-q', value: '' } });
+
+  // Copy as CSV for both Scenarios and Engine
+  const makeCsvBtn = mode => ({
+    innerHTML: '',
+    dataset: {},
+    getAttribute: a => (a === 'data-st-csv' ? mode : null),
+    closest: sel => (sel === '[data-st-csv]' ? makeCsvBtn(mode) : null)
+  });
+  hostListeners.click({ target: { closest: sel => (sel === '[data-st-csv]' ? makeCsvBtn('scen') : null) } });
+  hostListeners.click({ target: { closest: sel => (sel === '[data-st-csv]' ? makeCsvBtn('eng') : null) } });
+  assert.strictEqual(copiedCsv.length, 2, 'Clicking Copy as CSV copies CSV for Scenarios and Engine');
+  assert.ok(copiedCsv[0].includes('Scenario') && copiedCsv[0].includes('Base Case'), 'Scenarios CSV includes headers and Base Case row');
+  assert.ok(copiedCsv[1].includes('Year') && copiedCsv[1].includes('S1'), 'Engine CSV includes Year and scenario balance columns');
+
+  // Mobile (<= 768px): lazy <details class="st-mcard vr-scd"> only + stateless toggle hydration
+  ctx.innerWidth = 420;
+  api.toggleMax(false);
+  assert.ok(!host.innerHTML.includes('<table class="st-t') && host.innerHTML.includes('data-lazy-kv="st-scen"') && host.innerHTML.includes('data-lazy-kv="st-eng"'),
+    'Mobile (<= 768px) renders lazy <details class="st-mcard vr-scd"> cards only and skips desktop tables');
+
+  const scenKv = { childNodes: [], innerHTML: '', getAttribute: a => (a === 'data-lazy-kv' ? 'st-scen' : null) };
+  hostListeners.toggle({
+    target: {
+      tagName: 'DETAILS',
+      open: true,
+      getAttribute: a => (a === 'data-st-r' ? '1' : null),
+      querySelector: sel => (sel === '[data-lazy-kv]' ? scenKv : null)
+    }
+  });
+  assert.ok(scenKv.innerHTML.includes('Runs out at age') && scenKv.innerHTML.includes('Investment return'),
+    'Opening a mobile Scenarios card lazily hydrates its detail grid');
+
+  const engKv = { childNodes: [], innerHTML: '', getAttribute: a => (a === 'data-lazy-kv' ? 'st-eng' : null) };
+  hostListeners.toggle({
+    target: {
+      tagName: 'DETAILS',
+      open: true,
+      getAttribute: a => (a === 'data-st-er' ? '1' : null),
+      querySelector: sel => (sel === '[data-lazy-kv]' ? engKv : null)
+    }
+  });
+  assert.ok(engKv.innerHTML.includes('S1 · Base Case') && engKv.innerHTML.includes('Your age'),
+    'Opening a mobile Engine card lazily hydrates its year breakdown');
+
+  // Maximized mode on mobile restores table view
+  api.toggleMax(true);
+  assert.ok(host.innerHTML.includes('<table class="st-t st-ts'), 'Maximized Scenarios view forces table on narrow viewport');
+  api.toggleMax(false);
+
+  // CSS tokens, zero-pill, custom table colour sovereignty, and read-only control allowlist
+  assert.ok(!/border-radius:\s*99px/.test(stCss), 'stress-test.css removes pill button radius on .msd-a');
+  assert.ok(!/#0f172a/i.test(stCss), 'stress-test.css removes hardcoded hex shadow');
+  assert.ok(stCss.includes('html:not([data-utcol="custom"])'), 'stress-test.css guards default table fills for custom Table Colour sovereignty');
+  assert.ok(css.includes('.mp-card .st-ctrl-bar') && css.includes('.st-csv-btn') && css.includes('.st-mcards details.st-mcard.st-sel'),
+    'financial-statement.css styles Stress Test control bar, CSV icon button, and selected mobile cards');
+  assert.ok(appJs.includes('[data-st-csv]'), 'app.js allows read-only click on [data-st-csv]');
+});
+
 console.log(`All ${passed} financial-statement report tests passed.`);
 
