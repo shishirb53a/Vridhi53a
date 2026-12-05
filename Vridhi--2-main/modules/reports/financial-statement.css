@@ -1406,10 +1406,11 @@ html body #m select.vr-rpt-client-sel:focus-visible {
   outline-offset: 2px !important;
 }
 
-/* Goal Planner page-header containers hosting .vr-rpt-client */
+/* Goal Planner & Retirement Planner page-header containers hosting .vr-rpt-client */
 html body #m .hp-head-right select.vr-rpt-client-sel,
 html body #m #dsh .dz-hero .dz-hr select.vr-rpt-client-sel,
-html body #m .gp-family-head select.vr-rpt-client-sel {
+html body #m .gp-family-head select.vr-rpt-client-sel,
+html body #m .rp-ban .rp-ban-client select.vr-rpt-client-sel {
   height: 36px !important;
   min-height: 36px !important;
 }
@@ -1435,14 +1436,16 @@ html body #m .hd-top-right {
 @media (max-width: 720px) {
   html body #m #dsh .dz-hero .dz-hr .vr-rpt-client,
   html body #m .gp-profile-banner .gp-pb-acts .vr-rpt-client,
-  html body #m .gp-family-head .vr-rpt-client {
+  html body #m .gp-family-head .vr-rpt-client,
+  html body #m .rp-ban .rp-ban-client .vr-rpt-client {
     flex: 1 1 100%;
     width: 100%;
   }
 
   html body #m #dsh .dz-hero .dz-hr select.vr-rpt-client-sel,
   html body #m .gp-profile-banner .gp-pb-acts select.vr-rpt-client-sel,
-  html body #m .gp-family-head select.vr-rpt-client-sel {
+  html body #m .gp-family-head select.vr-rpt-client-sel,
+  html body #m .rp-ban .rp-ban-client select.vr-rpt-client-sel {
     flex: 1 1 auto;
     min-width: 0;
     max-width: none;

@@ -254,6 +254,7 @@ assert.ok(
     confirmBox: () => {},
     rptInfo: () => '<button type="button" class="rpi">i</button>',
     rptCsv: id => `<button type="button" id="${id}" class="vr-ib vr-ib-csv"></button>`,
+    vrWelcome: () => '<div class="vr-welcome">Start your retirement plan</div>',
     localStorage: { getItem: () => null, setItem() {} },
     addEventListener() {},
     scrollTo() {}
@@ -319,6 +320,47 @@ assert.ok(
   hasInlineReportClient = false;
   ctx.fhpBar();
   assert.strictEqual(fhpEl.hidden, false, 'Header #fhp becomes visible when empty state has no inline report selector');
+
+  // --- Retirement Planner -> Planner screen (RPUI.tab === 'status') ---
+  ctx.RPUI.tab = 'status';
+  portal.__fhpLazy = false;
+  const statusEmpty = ctx.fhPage();
+  assert.ok(statusEmpty.includes('class="rp-ban-client"><div class="vr-rpt-client">'), 'Planner screen renders inline client dropdown in .rp-ban-client even for incomplete client');
+  assert.ok(statusEmpty.includes('<option value="empty" selected>Empty Plan</option>'), 'Incomplete client is selected in Planner dropdown');
+  assert.strictEqual(portal.__fhpLazy, true, 'fhpClientSelectHTML keeps #fhp-drawer-portal lazy on Planner render');
+
+  hasInlineReportClient = true;
+  ctx.fhpBar();
+  assert.strictEqual(fhpEl.hidden, true, 'Header #fhp stays hidden on Planner screen (no duplicate client dropdown)');
+
+  const savesBeforeStatus = saves, rendersBeforeStatus = renders;
+  // Switch from incomplete client -> Alpha directly on Planner screen
+  listeners.change.forEach(fn => fn({ target: { value: 'alpha', matches: sel => sel === '[data-fhp-report-client]' } }));
+  assert.strictEqual(S.fhp.active, 'alpha', 'Switched to Alpha on Planner screen');
+  assert.strictEqual(ctx.RPUI.tab, 'status', 'Stays on Planner screen (RPUI.tab === status)');
+  assert.strictEqual(saves, savesBeforeStatus + 1, 'Calls save() once on Planner client switch');
+  assert.strictEqual(renders, rendersBeforeStatus + 1, 'Calls render() once on Planner client switch');
+
+  const statusAlpha = ctx.fhPage();
+  assert.ok(statusAlpha.includes('<option value="alpha" selected>Alpha</option>'), 'Planner dropdown selects Alpha');
+  assert.ok(statusAlpha.includes('Age 48') && statusAlpha.includes('retiring at 55'), 'Planner banner refreshes for Alpha');
+
+  // No-op when selecting already active client on Planner screen
+  listeners.change.forEach(fn => fn({ target: { value: 'alpha', matches: sel => sel === '[data-fhp-report-client]' } }));
+  assert.strictEqual(saves, savesBeforeStatus + 1, 'No-op selection does not call save()');
+  assert.strictEqual(renders, rendersBeforeStatus + 1, 'No-op selection does not call render()');
+
+  // Read-only viewer switches Alpha -> Beta on Planner screen without calling save()
+  ctx.VR_PROD = true;
+  ctx.VRSB = {};
+  ctx.VR_ACCESS = { permissions: ['read_data'] };
+  ctx.__vrReportCalcCache = { stale: true };
+  listeners.change.forEach(fn => fn({ target: { value: 'beta', matches: sel => sel === '[data-fhp-report-client]' } }));
+  assert.strictEqual(S.fhp.active, 'beta', 'Read-only viewer switches to Beta on Planner screen');
+  assert.strictEqual(ctx.RPUI.tab, 'status', 'Read-only switch stays on Planner screen');
+  assert.strictEqual(saves, savesBeforeStatus + 1, 'Read-only switch does not call save()');
+  assert.strictEqual(renders, rendersBeforeStatus + 2, 'Read-only switch re-renders Planner screen');
+  assert.strictEqual(ctx.__vrReportCalcCache, null, 'Read-only switch clears calculation cache');
 }
 
-console.log('Report client selector works across Monthly Portfolio Projection and Retirement Planner Year-by-year');
+console.log('Inline client selector works across Goal Planner (Dashboard, Holdings, Family Info, Monthly Projection) and Retirement Planner (Planner, Year-by-year)');

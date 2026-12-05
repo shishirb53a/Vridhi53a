@@ -596,8 +596,9 @@ function buildValidPlan(FHE, overrides) {
     policies: []
   });
 
-  // Trigger Add Person from Drawer trigger + drawer Add person button (as when on planner dashboard)
-  env.ctx.RPUI.tab = 'status';
+  // Trigger Add Person from Clients page drawer trigger + drawer Add person button
+  env.ctx.RPUI.tab = 'report';
+  env.ctx.RPUI.rv = 'clients';
   env.ctx.render();
   env.mainEl.querySelector('[data-fhp-drawer-trigger]').click();
   const portal = env.doc.getElementById('fhp-drawer-portal');
@@ -635,9 +636,11 @@ function buildValidPlan(FHE, overrides) {
   assert.ok(!env.mainEl.innerHTML.includes('Start Your Retirement Plan'), 'Welcome CTA is replaced by completed dashboard');
   assert.ok(env.mainEl.innerHTML.includes('Age 40'), 'Hero banner reflects Meera entered age');
 
-  // Switch back to existing client Shishir -> opens dashboard directly WITHOUT opening pop-up
-  env.mainEl.querySelector('[data-fhp-drawer-trigger]').click();
-  portal.querySelector('[data-fhp="switch:shishir"]').click();
+  // Switch back to existing client Shishir directly via Planner inline client dropdown -> opens dashboard directly WITHOUT opening pop-up
+  const clientSel = env.mainEl.querySelector('[data-fhp-report-client]');
+  assert.ok(clientSel, 'Planner banner renders inline client dropdown');
+  clientSel.value = 'shishir';
+  clientSel.dispatchEvent({ type: 'change', target: clientSel });
   assert.strictEqual(env.ctx.S.fhp.active, 'shishir', 'Switches back to existing client Shishir');
   assert.strictEqual(env.dg.open, false, 'Existing client with saved plan does NOT open setup pop-up');
   assert.ok(env.mainEl.innerHTML.includes('id="rptv"') && env.mainEl.innerHTML.includes('id="rpt-sxp"'), 'Existing client renders Retirement Planner dashboard directly');

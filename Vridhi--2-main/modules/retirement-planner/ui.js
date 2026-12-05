@@ -3088,6 +3088,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
   function fhpClientSelectHTML() {
     const clients = fhpList();
     if (!clients.length) return "";
+    fhpEnsurePortalLazy(true);
     const opts = clients.map(p => `<option value="${esc(p.id)}"${p.active ? " selected" : ""}>${esc(fhpDisplayName(p.name))}</option>`).join("");
     return `<div class="vr-rpt-client"><label class="vr-rpt-client-l" for="vr-rpt-fhp-client">${esc(fhpTr("Client"))}</label><select id="vr-rpt-fhp-client" class="vr-rpt-client-sel" data-fhp-report-client aria-label="${esc(fhpTr("Client"))}">${opts}</select></div>`;
   }
@@ -3415,7 +3416,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const nm = String(name || "").trim(); if (!nm) return "";
     const ini = nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => Array.from(w)[0].toUpperCase()).join("");
     const sub = (bits || []).filter(Boolean), eb = "Retirement plan prepared for";
-    return `<header class="rp-ban" aria-label="${eb} ${esc(nm)}"><div class="dz-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div class="fhp-ht"><span class="fhp-eb">${eb}</span><div class="dz-nr"><h2 class="fhp-nm sm">${esc(nm)}</h2>${sub.length ? `<span class="fhp-sub">${sub.join(" \u00b7 ")}</span>` : ""}</div></div></div><div class="rp-ban-client">${fhpBarHTML(true)}</div></header>`;
+    return `<header class="rp-ban" aria-label="${eb} ${esc(nm)}"><div class="dz-who"><span class="fhp-av sm" aria-hidden="true">${esc(ini)}</span><div class="fhp-ht"><span class="fhp-eb">${eb}</span><div class="dz-nr"><h2 class="fhp-nm sm">${esc(nm)}</h2>${sub.length ? `<span class="fhp-sub">${sub.join(" \u00b7 ")}</span>` : ""}</div></div></div><div class="rp-ban-client">${fhpClientSelectHTML()}</div></header>`;
   }
   function clientHero(name, v) {
     const bits = [];

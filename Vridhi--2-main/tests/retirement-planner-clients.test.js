@@ -317,9 +317,9 @@ function dispatch(listeners, type, evt) {
 
   // A. Lazy portal check on normal plan Status render
   const statusHtml = context.fhPage();
-  assert.ok(statusHtml.includes('data-fhp-drawer-trigger'), 'Banner renders client drawer trigger button');
-  assert.ok(statusHtml.includes('class="client-trigger fhp-client-trigger"'), 'Trigger uses .fhp-client-trigger without .gpp-client-trigger');
-  assert.ok(statusHtml.includes('Shishir Major'), 'Trigger formats underscore client name nicely');
+  assert.ok(statusHtml.includes('data-fhp-report-client'), 'Banner renders inline client select dropdown');
+  assert.ok(statusHtml.includes('id="vr-rpt-fhp-client"') && !statusHtml.includes('gpp-client-trigger'), 'Banner uses Retirement Planner inline client dropdown without .gpp-client-trigger');
+  assert.ok(statusHtml.includes('Shishir Major'), 'Dropdown formats underscore client name nicely');
   assert.strictEqual(env.portal.__fhpLazy, true, 'Drawer portal stays lazy before first open');
   assert.strictEqual(calcCount, 1, 'Normal plan load calculates only the active client (never O(N) all clients)');
 
