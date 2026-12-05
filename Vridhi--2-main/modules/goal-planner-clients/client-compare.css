@@ -403,3 +403,119 @@ html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-grid b.is
   html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-kebab>summary{width:36px;height:36px;min-height:36px}
 }
 
+/* Goal Planner Clients (#gpp-drawer) & Retirement Planner Clients (.rp-clients-page, .fhp-inline-clients, #fhp-drawer):
+   Portfolio Holdings Table & CRUD UI/UX Standard.
+   Guarded with :not([data-utcol="custom"]) so Settings -> Appearance -> Table Colour stays sovereign. */
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head{border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-card,14px);background:var(--ds-surface,var(--card));box-shadow:var(--ds-sh-xs,0 1px 2px rgba(15,23,42,.03))}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-icon{border:0;border-radius:var(--ds-r-box,10px);background:var(--ds-accent,var(--ac));color:var(--ds-accent-on,var(--ac2,#fff));box-shadow:0 2px 8px -3px color-mix(in srgb,var(--ds-accent,var(--ac)) 60%,transparent)}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-copy h2{font-weight:800;letter-spacing:-.02em;line-height:1.2;color:var(--tx)}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-copy p{margin:2px 0 0;font-size:12px;font-weight:500;line-height:1.25;color:var(--mu)}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-left .gpp-add-client{display:inline-flex;align-items:center;justify-content:center;gap:6px;border:1px solid var(--ds-accent,var(--ac));border-radius:var(--ds-r-ctl,8px);background:var(--ds-accent,var(--ac));color:var(--ds-accent-on,var(--ac2,#fff));font-weight:700;line-height:1.15;transition:transform .12s ease,filter .15s ease}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-left .gpp-add-client:hover{filter:brightness(1.06)}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-left .gpp-add-client>span{font-size:16px;line-height:1}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-right .dz-client{border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-ctl,8px);background:var(--ds-surface-2,color-mix(in srgb,var(--bg) 55%,var(--card)));box-shadow:var(--ds-sh-xs,none);transition:border-color .15s ease,background-color .15s ease}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-right .dz-client:hover,
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-right .dz-client:focus-within{border-color:var(--ds-accent,var(--ac));background:var(--ds-surface,var(--card))}
+html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-right .dz-client-l{font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+
+html body #fhp-drawer .gpp-drawer-header{background:var(--ds-surface,var(--card));border-bottom:1px solid var(--ds-border,var(--bd))}
+html body #fhp-drawer .gpp-drawer-header h2{font-size:19px;font-weight:800;letter-spacing:-.02em;color:var(--tx)}
+html body #fhp-drawer .gpp-drawer-footer{background:var(--ds-surface,var(--card));border-top:1px solid var(--ds-border,var(--bd))}
+html body #fhp-drawer .fhp-drawer-footer-row .gpp-add-client{min-height:38px;border:1px solid var(--ds-accent,var(--ac));border-radius:var(--ds-r-ctl,8px);background:var(--ds-accent,var(--ac));color:var(--ds-accent-on,var(--ac2,#fff));font-size:13px;font-weight:700}
+html body #fhp-drawer .fhp-drawer-footer-row .fhp-sample-btn{min-height:38px;border-radius:var(--ds-r-ctl,8px);border-color:var(--ds-border,var(--bd));background:var(--ds-surface,var(--card));font-size:13px;font-weight:600}
+
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-status,
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-name .fhp-chip,
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-best-tag{border-radius:var(--ds-r-sm,6px);font-size:11px;font-weight:650;min-height:22px;padding:2px 8px;line-height:1.3;letter-spacing:.01em}
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-menu button{display:flex;align-items:center;gap:8px;min-height:36px;padding:7px 10px;border-radius:var(--ds-r-sm,6px);font-size:13px;font-weight:550}
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-menu button svg{display:block;flex:none;width:15px;height:15px;color:var(--mu)}
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-menu button:hover svg{color:var(--ds-accent,var(--ac))}
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act-icon svg,
+html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-kebab>summary svg{display:block;flex:none;width:16px;height:16px}
+
+@media (min-width:901px){
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head{padding:14px 20px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-icon{width:38px;height:38px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-icon svg{width:20px;height:20px;max-width:20px;max-height:20px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-copy h2{font-size:19px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-left .gpp-add-client{min-height:36px;height:36px;padding:0 16px;font-size:13px;box-shadow:0 4px 12px -6px color-mix(in srgb,var(--ds-accent,var(--ac)) 75%,transparent),0 1px 2px rgba(15,23,42,.12)}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-right .dz-client{height:36px;padding:0 12px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-main-card{padding:0;border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-card,14px);background:var(--ds-surface,var(--card));box-shadow:var(--ds-sh-card,0 1px 3px rgba(15,23,42,.04));overflow:visible}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-main-card:has(.gpp-compare){padding:16px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-toolbar{padding:14px 18px;margin-bottom:0;gap:10px;border-bottom:1px solid var(--ds-border,var(--bd));background:var(--ds-surface,var(--card));border-radius:var(--ds-r-card,14px) var(--ds-r-card,14px) 0 0}
+  html body #fhp-drawer .gpp-toolbar{padding:12px 14px;margin-bottom:12px;gap:10px;border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-box,10px);background:var(--ds-surface-2,color-mix(in srgb,var(--bg) 55%,var(--card)))}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-toolbar .gpp-search{flex:0 1 310px;min-width:210px;max-width:320px;min-height:36px;height:36px;padding:0 11px;gap:8px;border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-ctl,8px);background:var(--ds-surface,var(--card));box-shadow:var(--ds-sh-xs,none)}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-toolbar .gpp-search svg{width:15px;height:15px}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-toolbar .gpp-search input{min-height:34px;height:34px;font-size:13px}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-toolbar .gpp-search:focus-within{border-color:var(--ds-accent,var(--ac));box-shadow:0 0 0 3px var(--ds-ring,color-mix(in srgb,var(--ac) 16%,transparent))}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-tb-right{gap:8px}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-tb-right .gpp-sel-hint{font-size:12.5px;color:var(--mu)}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-tb-right .gpp-act,
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-tb-right .gpp-compare-btn{min-height:36px;height:36px;padding:0 14px;border-radius:var(--ds-r-ctl,8px);font-size:12.5px;font-weight:600}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-tb-right .gpp-compare-btn svg{width:15px;height:15px}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-table-wrap{border:0;border-radius:0 0 var(--ds-r-card,14px) var(--ds-r-card,14px);overflow-x:auto}
+  html body #fhp-drawer .gpp-table-wrap{border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-box,10px);background:var(--ds-surface,var(--card));overflow-x:auto}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table{width:100%;border-collapse:separate;border-spacing:0;font-size:13px}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table thead th{height:42px;padding:10px 16px;text-align:left;font-size:12px;font-weight:600;letter-spacing:0;text-transform:none;vertical-align:middle}
+  html:not([data-utcol="custom"]) body #gpp-drawer .gpp-table thead th,
+  html:not([data-utcol="custom"]) body :is(#fhp-drawer,.fhp-inline-clients) .gpp-table thead th{background:var(--ds-tbl-hd-bg,color-mix(in srgb,var(--bg) 55%,var(--card)));color:var(--ds-tbl-hd-tx,color-mix(in srgb,var(--tx) 76%,var(--mu)));border-bottom:1px solid var(--ds-border,var(--bd))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table th.gpp-c-sel,
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td.gpp-c-sel{width:46px;padding-left:14px;padding-right:8px;text-align:center}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table th.num,
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td.num{text-align:left;font-variant-numeric:tabular-nums lining-nums}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td.num,
+  html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-table td.gpp-c-lasts{font-weight:600;color:var(--tx);font-variant-numeric:tabular-nums lining-nums;white-space:nowrap}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table th.gpp-c-act-hd,
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td.gpp-c-act{text-align:center;width:152px;white-space:nowrap}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td{padding:13px 16px;font-size:13px;line-height:1.4;color:var(--tx);vertical-align:middle}
+  html[data-dens="compact"] body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td{padding:8px 12px}
+  html[data-dens="roomy"] body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td{padding:16px 18px}
+  html:not([data-utcol="custom"]) body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table td{border-bottom:1px solid var(--ds-border-subtle,color-mix(in srgb,var(--bd) 80%,transparent))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table tbody tr:last-child td{border-bottom:0}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-table tbody tr:last-child td:first-child{border-bottom-left-radius:var(--ds-r-card,14px)}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-table tbody tr:last-child td:last-child{border-bottom-right-radius:var(--ds-r-card,14px)}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-name :is(.gpp-client-select,.fhp-plan-link){min-height:28px;padding:0;font-size:13.5px;font-weight:600;color:var(--tx)}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-name :is(.gpp-client-select,.fhp-plan-link):hover{color:var(--ds-accent,var(--ac))!important;text-decoration:underline;text-underline-offset:3px}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-prog-wrap{display:grid;grid-template-columns:46px minmax(72px,1fr);align-items:center;gap:8px}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-pct{font-size:13px;font-weight:700;font-variant-numeric:tabular-nums lining-nums}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-progress{height:6px;border-radius:var(--ds-r-sm,4px)}
+  html:not([data-utcol="custom"]) body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-row:hover td{background:color-mix(in srgb,var(--ds-accent,var(--ac)) 4%,var(--ds-surface,var(--card)))}
+  html:not([data-utcol="custom"]) body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-row.is-selected td{background:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 10%,var(--card)))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-row.is-active td:first-child{box-shadow:inset 3px 0 0 var(--ds-accent,var(--ac))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-acts{display:inline-flex;align-items:center;justify-content:center;gap:4px;flex-wrap:nowrap}
+  html body #gpp-drawer .gpp-c-act .gpp-act.gpp-act-icon,
+  html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act.gpp-act-icon,
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-kebab>summary{display:inline-flex;align-items:center;justify-content:center;flex:0 0 30px;width:30px;height:30px;min-width:30px;min-height:30px;padding:0;border:1px solid transparent;border-radius:var(--ds-r-ctl,8px);background:transparent;color:var(--mu);box-shadow:none;cursor:pointer;transition:background-color .12s ease,border-color .12s ease,color .12s ease}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act.gpp-act-icon:hover:not(:disabled),
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-kebab>summary:hover{color:var(--tx);background:var(--ds-surface-2,color-mix(in srgb,var(--tx) 6%,transparent));border-color:var(--ds-border,var(--bd))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act.gpp-act-icon[aria-expanded=true],
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-kebab[open]>summary{color:var(--ds-accent,var(--ac));background:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 12%,var(--card)));border-color:var(--ds-accent-border,var(--ac))}
+  html body #gpp-drawer .gpp-c-act .gpp-act-del.gpp-act-icon,
+  html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act-del.gpp-act-icon{color:var(--ds-err,var(--er,var(--cmp-bad)))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act-del.gpp-act-icon:hover:not(:disabled){color:var(--ds-err,var(--er,var(--cmp-bad)));background:color-mix(in srgb,var(--ds-err,var(--er,var(--cmp-bad))) 10%,transparent);border-color:color-mix(in srgb,var(--ds-err,var(--er,var(--cmp-bad))) 35%,var(--ds-border,var(--bd)))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act-del.gpp-act-icon:disabled{opacity:.38;cursor:not-allowed}
+  html:not([data-utcol="custom"]) body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-row td{background:var(--ds-surface-2,color-mix(in srgb,var(--bg) 35%,var(--card)));padding:12px 18px 12px 46px;box-shadow:inset 3px 0 0 var(--ds-accent-border,var(--ac))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 18px}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-grid small{font-size:11px;font-weight:600;color:var(--mu)}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-grid b{margin-top:2px;font-size:13px;font-weight:700;font-variant-numeric:tabular-nums lining-nums}
+  html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page) .gpp-none{margin:0;padding:28px 20px;font-size:13px}
+}
+@media (prefers-reduced-motion:no-preference){
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row td{transition:background-color .12s ease}
+}
+@media (max-width:900px){
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act.gpp-act-icon{display:inline-flex;align-items:center;justify-content:center;padding:0;min-height:36px;height:36px;border:1px solid var(--ds-border,var(--bd));border-radius:var(--ds-r-ctl,8px);background:var(--ds-surface-2,var(--card));color:var(--tx)}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act.gpp-act-icon svg,
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-kebab>summary svg{width:17px;height:17px}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act.gpp-act-icon[aria-expanded=true]{border-color:var(--ds-accent-border,var(--ac));background:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 12%,var(--card)));color:var(--ds-accent,var(--ac))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act-del.gpp-act-icon{color:var(--ds-err,var(--er,var(--cmp-bad)));border-color:color-mix(in srgb,var(--ds-err,var(--er,var(--cmp-bad))) 30%,var(--ds-border,var(--bd)))}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-act-del.gpp-act-icon:disabled{opacity:.4}
+  html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-acts .gpp-kebab>summary{display:inline-flex;align-items:center;justify-content:center;border:1px solid var(--ds-border,var(--bd));background:var(--ds-surface-2,var(--card));color:var(--tx)}
+}
+@media (max-width:720px){
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head{border-radius:var(--ds-r-box,10px);box-shadow:var(--ds-sh-card,none)}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-icon{width:34px;height:34px;border-radius:var(--ds-r-ctl,8px)}
+  html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-icon svg{width:18px;height:18px;max-width:18px;max-height:18px}
+}
+
+

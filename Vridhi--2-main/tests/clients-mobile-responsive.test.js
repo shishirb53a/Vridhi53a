@@ -287,6 +287,19 @@ test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansi
   ctxObj.gppOpenDrawer();
   assert.ok(portalEl.innerHTML.includes('gpp-mob-rph2') && portalEl.innerHTML.includes('data-gpp="mflt"'),
     'Drawer markup includes mobile statement header and Filters toggle');
+  assert.ok(portalEl.innerHTML.includes('class="gpp-act gpp-act-icon" data-gpp="det:asha"') &&
+    portalEl.innerHTML.includes('class="gpp-act gpp-act-icon" data-gpp="ren:asha"') &&
+    portalEl.innerHTML.includes('class="gpp-act gpp-act-del gpp-act-icon" data-gpp="del:asha"') &&
+    portalEl.innerHTML.includes('aria-label="Details Asha"') &&
+    portalEl.innerHTML.includes('aria-label="Edit Asha"') &&
+    portalEl.innerHTML.includes('aria-label="Delete Asha"') &&
+    portalEl.innerHTML.includes('class="gpp-c-act-hd"') &&
+    portalEl.innerHTML.includes('viewBox="0 0 24 24" width="18" height="18"'),
+    'Goal Planner Client table uses Portfolio Holdings-style crisp SVG icon buttons with accessible labels');
+  assert.ok(compareCss.includes('html:not([data-utcol="custom"]) body #gpp-drawer .gpp-table thead th') &&
+    compareCss.includes('html body #gpp-drawer .gpp-c-act .gpp-act.gpp-act-icon') &&
+    compareCss.includes('html body #gpp-drawer .gpp-c-act .gpp-act-del.gpp-act-icon'),
+    'client-compare.css styles #gpp-drawer with Portfolio Holdings table rhythm, SVG icon controls, and Table Colour sovereignty');
   assert.ok(!portalEl.innerHTML.includes('gpp-main-card vf-open'),
     'Mobile toolbar starts collapsed when no search/selection is active');
   assert.strictEqual(addBtn.focused, true, 'Opening on mobile with collapsed filters focuses Add CTA instead of hidden search');
@@ -313,6 +326,7 @@ test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansi
   listeners.click({ target: detBtnAsha });
   assert.strictEqual(rowAsha.classList.contains('is-expanded'), true, 'Expanding Details marks row .is-expanded');
   assert.strictEqual(detBtnAsha.attrs['aria-expanded'], 'true', 'Details button reflects expanded state');
+  assert.strictEqual(detBtnAsha.attrs.title, 'Hide details', 'Details icon button updates tooltip when expanded');
   assert.ok(detailRowEl && detailInsertedHtml.includes('gpp-detail-grid') && detailInsertedHtml.includes('class="is-ok"'),
     'Details row is lazily inserted in place with semantic gap class');
   assert.strictEqual(calcs, calcsAfterOpen, 'Lazy detail expansion hits METRICS_CACHE with 0 extra calc() calls');
@@ -322,6 +336,7 @@ test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansi
   // Collapse Details lazily in-place
   listeners.click({ target: detBtnAsha });
   assert.strictEqual(rowAsha.classList.contains('is-expanded'), false, 'Collapsing Details removes .is-expanded');
+  assert.strictEqual(detBtnAsha.attrs.title, 'Details', 'Details icon button restores tooltip when collapsed');
   assert.strictEqual(detailRowEl, null, 'Collapsing Details removes the detail row in place');
   assert.strictEqual(calcs, calcsAfterOpen, 'Collapsing Details executes 0 calc() calls');
 });
@@ -554,6 +569,19 @@ test('Retirement Planner Clients mobile filter toggle, surgical selection reveal
   const pageHtml = ctxObj.fhPage();
   assert.ok(pageHtml.includes('class="gpp-main-card"') && pageHtml.includes('gpp-mob-rph2') && pageHtml.includes('data-fhp="mflt"') && !pageHtml.includes('gpp-toolbar vf-open'),
     'Inline RP Clients page renders compact mobile statement bar with collapsed toolbar');
+  assert.ok(pageHtml.includes('class="gpp-act gpp-act-icon" data-fhp="det:shishir"') &&
+    pageHtml.includes('class="gpp-act gpp-act-icon" data-fhp="ren:shishir"') &&
+    pageHtml.includes('class="gpp-act gpp-act-del gpp-act-icon" data-fhp="del:shishir" disabled') &&
+    pageHtml.includes('aria-label="Details Shishir"') &&
+    pageHtml.includes('aria-label="Rename Shishir"') &&
+    pageHtml.includes('aria-label="Delete Shishir"') &&
+    pageHtml.includes('class="gpp-c-act-hd"') &&
+    pageHtml.includes('viewBox="0 0 24 24" width="18" height="18"'),
+    'Retirement Planner Client table uses Portfolio Holdings-style crisp SVG icon buttons with accessible labels');
+  assert.ok(compareCss.includes('html:not([data-utcol="custom"]) body :is(#fhp-drawer,.fhp-inline-clients) .gpp-table thead th') &&
+    compareCss.includes('html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act.gpp-act-icon') &&
+    compareCss.includes('html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-c-act .gpp-act-del.gpp-act-icon'),
+    'client-compare.css styles Retirement Planner Clients with Portfolio Holdings table rhythm, SVG icon controls, and Table Colour sovereignty');
   assert.strictEqual(calcs, calcsAfterOpen, 'Inline RP Clients reuses FHP_METRICS_CACHE with 0 extra FHE.calculate calls');
 
   // Toggle mobile Filters button in-place -> 0 calc, 0 save, 0 render, syncs both inline and drawer
@@ -581,6 +609,7 @@ test('Retirement Planner Clients mobile filter toggle, surgical selection reveal
   fire('click', { target: inlineDetBtn });
   assert.strictEqual(inlineRow.classList.contains('is-expanded'), true, 'Expanding RP Details marks row .is-expanded');
   assert.strictEqual(inlineDetBtn.attrs['aria-expanded'], 'true', 'RP Details button reflects expanded state');
+  assert.strictEqual(inlineDetBtn.attrs.title, 'Hide details', 'RP Details icon button updates tooltip when expanded');
   assert.ok(inlineDetailRow && inlineDetailHtml.includes('gpp-detail-grid') && /class="is-(ok|bad)"/.test(inlineDetailHtml),
     'RP Details row is lazily inserted in place with semantic Surplus/Shortfall class');
   assert.strictEqual(calcs, calcsAfterOpen, 'RP lazy detail expansion hits FHP_METRICS_CACHE with 0 extra FHE.calculate calls');
@@ -590,6 +619,7 @@ test('Retirement Planner Clients mobile filter toggle, surgical selection reveal
   // Collapse Details lazily in-place
   fire('click', { target: inlineDetBtn });
   assert.strictEqual(inlineRow.classList.contains('is-expanded'), false, 'Collapsing RP Details removes .is-expanded');
+  assert.strictEqual(inlineDetBtn.attrs.title, 'Details', 'RP Details icon button restores tooltip when collapsed');
   assert.strictEqual(inlineDetailRow, null, 'Collapsing RP Details removes the detail row in place');
   assert.strictEqual(calcs, calcsAfterOpen, 'Collapsing RP Details executes 0 FHE.calculate calls');
 });

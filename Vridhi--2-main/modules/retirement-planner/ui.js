@@ -2791,14 +2791,25 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
     const w = Math.max(0, Math.min(100, pct || 0));
     return `<div class="gpp-progress${onTrack ? " is-ok" : ""}" role="progressbar" aria-label="${esc(fhpTr("Funded progress"))}" aria-valuenow="${Math.round(w)}" aria-valuemin="0" aria-valuemax="100"><span style="width:${w}%"></span></div>`;
   }
+  const fhpActIcon = d => `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  const fhpMenuIcon = d => `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${d}</svg>`;
+  const FHP_ICO_VIEW = fhpActIcon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>');
+  const FHP_ICO_EDIT = fhpActIcon('<path d="m15 5 4 4"/><path d="M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/>');
+  const FHP_ICO_DEL = fhpActIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>');
+  const FHP_ICO_MORE = fhpActIcon('<circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>');
+  const FHP_ICO_OPEN = fhpMenuIcon('<path d="M7 17 17 7"/><path d="M8 7h9v9"/>');
+  const FHP_ICO_DUP = fhpMenuIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
   function fhpMenuHTML(p) {
-    return `<details class="gpp-kebab fhp-kebab"><summary aria-label="${esc(fhpTr("Client actions"))}" title="${esc(fhpTr("Client actions"))}"><span aria-hidden="true">\u22ee</span></summary><div class="gpp-menu" role="menu"><button type="button" role="menuitem" data-fhp="switch:${esc(p.id)}">${esc(fhpTr("Open plan"))}</button><button type="button" role="menuitem" data-fhp="dup:${esc(p.id)}">${esc(fhpTr("Duplicate"))}</button></div></details>`;
+    const dn = fhpDisplayName(p.name), moreLbl = fhpTr("Client actions");
+    return `<details class="gpp-kebab fhp-kebab"><summary aria-label="${esc(moreLbl + (dn ? " — " + dn : ""))}" title="${esc(moreLbl)}">${FHP_ICO_MORE}</summary><div class="gpp-menu" role="menu"><button type="button" role="menuitem" data-fhp="switch:${esc(p.id)}">${FHP_ICO_OPEN}<span>${esc(fhpTr("Open plan"))}</span></button><button type="button" role="menuitem" data-fhp="dup:${esc(p.id)}">${FHP_ICO_DUP}<span>${esc(fhpTr("Duplicate"))}</span></button></div></details>`;
   }
   function fhpActionsHTML(p, total) {
+    const dn = fhpDisplayName(p.name);
     const reason = p.active ? fhpTr("You can't delete the active client") : total < 2 ? fhpTr("You can't delete the only client") : "";
     const open = !!fhpDetOpen[p.id];
     const reasonId = `fhp-delete-reason-${esc(p.id)}`;
-    return `<div class="gpp-acts"><button type="button" class="gpp-act" data-fhp="det:${esc(p.id)}" aria-expanded="${open}">${esc(fhpTr("Details"))}</button><button type="button" class="gpp-act" data-fhp="ren:${esc(p.id)}">${esc(fhpTr("Rename"))}</button><button type="button" class="gpp-act gpp-act-del" data-fhp="del:${esc(p.id)}"${reason ? ` disabled title="${esc(reason)}" aria-describedby="${reasonId}"` : ""}>${esc(fhpTr("Delete"))}</button>${reason ? `<span class="gpp-sr" id="${reasonId}">${esc(reason)}</span>` : ""}${fhpMenuHTML(p)}</div>`;
+    const detTitle = fhpTr(open ? "Hide details" : "Details"), renLbl = fhpTr("Rename"), delLbl = fhpTr("Delete");
+    return `<div class="gpp-acts"><button type="button" class="gpp-act gpp-act-icon" data-fhp="det:${esc(p.id)}" aria-expanded="${open}" aria-label="${esc(fhpTr("Details") + (dn ? " " + dn : ""))}" title="${esc(detTitle)}">${FHP_ICO_VIEW}</button><button type="button" class="gpp-act gpp-act-icon" data-fhp="ren:${esc(p.id)}" aria-label="${esc(renLbl + (dn ? " " + dn : ""))}" title="${esc(renLbl)}">${FHP_ICO_EDIT}</button><button type="button" class="gpp-act gpp-act-del gpp-act-icon" data-fhp="del:${esc(p.id)}"${reason ? ` disabled aria-describedby="${reasonId}"` : ""} aria-label="${esc(delLbl + (dn ? " " + dn : ""))}" title="${esc(reason || delLbl)}">${FHP_ICO_DEL}</button>${reason ? `<span class="gpp-sr" id="${reasonId}">${esc(reason)}</span>` : ""}${fhpMenuHTML(p)}</div>`;
   }
   function fhpDetailHTML(r) {
     const M = fhpMoney, c = (k, v, cls) => `<div><small>${esc(fhpTr(k))}</small><b${cls ? ` class="${cls}"` : ""}>${esc(v)}</b></div>`;
@@ -2816,7 +2827,7 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
       const chkTitle = !r.ok ? fhpTr("Complete the plan to compare") : dis ? fhpTr("You can compare up to 5 plans") : "";
       const st = fhpStatusOf(r);
       const name = `<button type="button" class="fhp-plan-link" data-fhp="switch:${esc(p.id)}" aria-label="${esc(fhpTr("Open plan") + " " + dn)}" title="${esc(dn)}">${esc(dn)}</button>${p.active ? `<span class="fhp-chip fhp-act">${esc(fhpTr("Active"))}</span>` : ""}${p.id === best ? `<span class="gpp-best-tag" title="${esc(fhpTr("Best performing plan"))}">\u2605 ${esc(fhpTr("Best"))}</span>` : ""}`;
-      const fundedCell = r.ok && r.pct != null ? `<div class="gpp-prog-wrap"><span class="gpp-pct">${esc(fhpPc1(r.pct))}</span>${fhpProgressBar(r.pct, r.onTrack)}</div>` : `\u2014`;
+      const fundedCell = r.ok && r.pct != null ? `<div class="gpp-prog-wrap"><span class="gpp-pct${r.onTrack ? " is-ok" : ""}">${esc(fhpPc1(r.pct))}</span>${fhpProgressBar(r.pct, r.onTrack)}</div>` : `\u2014`;
       return `<tr class="gpp-row${p.active ? " is-active" : ""}${sel ? " is-selected" : ""}${open ? " is-expanded" : ""}" data-fhp-card="${esc(p.id)}" data-fhp-card-name="${esc(dn.toLowerCase())}">`
         + `<td class="gpp-c-sel" data-label=""><input type="checkbox" class="gpp-chk" data-fhp-sel="${esc(p.id)}"${r.ok ? "" : ' data-fhp-incomplete="1"'} aria-label="${esc(fhpTr("Select") + " " + dn)}"${sel ? " checked" : ""}${dis ? ` disabled title="${esc(chkTitle)}"` : ""}></td>`
         + `<td class="gpp-c-name" data-label="${esc(fhpTr("Plan Name"))}">${name}</td>`
@@ -2824,14 +2835,14 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         + `<td class="num" data-label="${esc(fhpTr("Corpus Today"))}">${r.ok ? esc(fhpMoney(r.available)) : "\u2014"}</td>`
         + `<td class="num" data-label="${esc(fhpTr("Needed Today"))}">${r.ok ? esc(fhpMoney(r.needed)) : "\u2014"}</td>`
         + `<td class="gpp-c-prog" data-label="${esc(fhpTr("Funded"))} (%)">${fundedCell}</td>`
-        + `<td data-label="${esc(fhpTr("Lasts Until"))}">${r.ok ? esc(r.lastUntilText) : "\u2014"}</td>`
+        + `<td class="gpp-c-lasts" data-label="${esc(fhpTr("Lasts Until"))}">${r.ok ? esc(r.lastUntilText) : "\u2014"}</td>`
         + `<td class="gpp-c-act" data-label="">${fhpActionsHTML(p, total)}</td></tr>`
         + (open ? `<tr class="gpp-detail-row" data-fhp-card-detail="${esc(p.id)}"><td colspan="8">${fhpDetailHTML(r)}</td></tr>` : "");
     }).join("");
     const selectableRows = rows.filter(r => r.ok);
     const targetSel = Math.min(selectableRows.length, FHP_MAXC);
     const allSelChecked = targetSel > 0 && selectableRows.filter(r => fhpCmpSel.indexOf(r.p.id) > -1).length >= targetSel;
-    return `<div class="gpp-table-wrap"><table class="gpp-table" data-fhp-table><caption class="gpp-sr">${esc(fhpTr("Clients and plans"))}</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-fhp-sel-all aria-label="${esc(fhpTr("Select all visible plans"))}"${selectableRows.length ? "" : " disabled"}${allSelChecked ? " checked" : ""}></th><th scope="col">${esc(fhpTr("Plan Name"))}</th><th scope="col">${esc(fhpTr("Status"))}</th><th scope="col" class="num">${esc(fhpTr("Corpus Today"))}</th><th scope="col" class="num">${esc(fhpTr("Needed Today"))}</th><th scope="col">${esc(fhpTr("Funded"))} (%)</th><th scope="col">${esc(fhpTr("Lasts Until"))}</th><th scope="col">${esc(fhpTr("Actions"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
+    return `<div class="gpp-table-wrap" role="region" aria-label="${esc(fhpTr("Clients and plans"))}"><table class="gpp-table" data-fhp-table><caption class="gpp-sr">${esc(fhpTr("Clients and plans"))}</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-fhp-sel-all aria-label="${esc(fhpTr("Select all visible plans"))}"${selectableRows.length ? "" : " disabled"}${allSelChecked ? " checked" : ""}></th><th scope="col">${esc(fhpTr("Plan Name"))}</th><th scope="col">${esc(fhpTr("Status"))}</th><th scope="col" class="num">${esc(fhpTr("Corpus Today"))}</th><th scope="col" class="num">${esc(fhpTr("Needed Today"))}</th><th scope="col">${esc(fhpTr("Funded"))} (%)</th><th scope="col">${esc(fhpTr("Lasts Until"))}</th><th scope="col" class="gpp-c-act-hd">${esc(fhpTr("Actions"))}</th></tr></thead><tbody>${body}</tbody></table></div>`;
   }
   function fhpCmpDefs() {
     return [
@@ -3276,7 +3287,10 @@ ${acc("alloc", "Fund allocation", "today and by age", `<div id="dsh" class="fh-d
         if (!row || typeof row.insertAdjacentHTML !== "function") return false;
         if (row.classList && typeof row.classList.toggle === "function") row.classList.toggle("is-expanded", isOpen);
         const detBtn = row.querySelector ? row.querySelector(`[data-fhp="det:${id}"]`) : null;
-        if (detBtn && typeof detBtn.setAttribute === "function") detBtn.setAttribute("aria-expanded", String(isOpen));
+        if (detBtn && typeof detBtn.setAttribute === "function") {
+          detBtn.setAttribute("aria-expanded", String(isOpen));
+          detBtn.setAttribute("title", fhpTr(isOpen ? "Hide details" : "Details"));
+        }
         const existing = scope.querySelector(`[data-fhp-card-detail="${id}"]`);
         if (!isOpen) {
           if (existing && existing.parentNode) existing.parentNode.removeChild(existing);

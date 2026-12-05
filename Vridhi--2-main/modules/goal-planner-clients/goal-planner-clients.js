@@ -128,10 +128,19 @@ function statusOf(r){return r.has?translate(r.ok?'On track':'Behind goal'):trans
 function bestId(rows){let b=null;rows.forEach(r=>{if(!r.has)return;if(!b||r.pct>b.pct+1e-9||(Math.abs(r.pct-b.pct)<=1e-9&&r.atRet>b.atRet))b=r});return b?b.p.id:null}
 function pruneSel(){const ids=list().map(x=>x.id);cmpSel=cmpSel.filter(id=>ids.indexOf(id)>-1)}
 function bar(pct,ok){const w=Math.max(0,Math.min(100,pct));return'<div class="gpp-progress'+(ok?' is-ok':'')+'" role="progressbar" aria-label="'+esc(translate('Goal progress'))+'" aria-valuenow="'+Math.round(w)+'" aria-valuemin="0" aria-valuemax="100"><span style="width:'+w+'%"></span></div>'}
-function menuHTML(p){const reason=p.active?translate("You can't delete the active client"):list().length<2?translate("You can't delete the only client"):'';
-  return'<details class="gpp-kebab"><summary aria-label="'+esc(translate('Client actions'))+'" title="'+esc(translate('Client actions'))+'"><span aria-hidden="true">\u22ee</span></summary><div class="gpp-menu" role="menu"><button type="button" role="menuitem" data-gpp="switch:'+esc(p.id)+'">'+esc(translate('Open plan'))+'</button><button type="button" role="menuitem" data-gpp="dup:'+esc(p.id)+'">'+esc(translate('Duplicate'))+'</button></div></details>'}
-function actionsHTML(p){const reason=p.active?translate("You can't delete the active client"):list().length<2?translate("You can't delete the only client"):'',open=!!detOpen[p.id];
-  return'<div class="gpp-acts"><button type="button" class="gpp-act" data-gpp="det:'+esc(p.id)+'" aria-expanded="'+open+'">'+esc(translate('Details'))+'</button><button type="button" class="gpp-act" data-gpp="ren:'+esc(p.id)+'">'+esc(translate('Edit'))+'</button><button type="button" class="gpp-act gpp-act-del" data-gpp="del:'+esc(p.id)+'"'+(reason?' disabled title="'+esc(reason)+'" aria-describedby="gpp-delete-reason-'+esc(p.id)+'"':'')+'>'+esc(translate('Delete'))+'</button>'+(reason?'<span class="gpp-sr" id="gpp-delete-reason-'+esc(p.id)+'">'+esc(reason)+'</span>':'')+menuHTML(p)+'</div>'}
+const actIcon=d=>'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+d+'</svg>';
+const menuIcon=d=>'<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'+d+'</svg>';
+const ICO_VIEW=actIcon('<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>');
+const ICO_EDIT=actIcon('<path d="m15 5 4 4"/><path d="M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Z"/>');
+const ICO_DEL=actIcon('<path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="m19 6-1 14H6L5 6"/><path d="M10 11v5M14 11v5"/>');
+const ICO_MORE=actIcon('<circle cx="12" cy="5" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.4" fill="currentColor" stroke="none"/>');
+const ICO_OPEN=menuIcon('<path d="M7 17 17 7"/><path d="M8 7h9v9"/>');
+const ICO_DUP=menuIcon('<rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>');
+function menuHTML(p){const dn=displayName(p.name),moreLbl=translate('Client actions');
+  return'<details class="gpp-kebab"><summary aria-label="'+esc(moreLbl+(dn?' — '+dn:''))+'" title="'+esc(moreLbl)+'">'+ICO_MORE+'</summary><div class="gpp-menu" role="menu"><button type="button" role="menuitem" data-gpp="switch:'+esc(p.id)+'">'+ICO_OPEN+'<span>'+esc(translate('Open plan'))+'</span></button><button type="button" role="menuitem" data-gpp="dup:'+esc(p.id)+'">'+ICO_DUP+'<span>'+esc(translate('Duplicate'))+'</span></button></div></details>'}
+function actionsHTML(p){const dn=displayName(p.name),reason=p.active?translate("You can't delete the active client"):list().length<2?translate("You can't delete the only client"):'',open=!!detOpen[p.id];
+  const detTitle=translate(open?'Hide details':'Details'),editLbl=translate('Edit'),delLbl=translate('Delete');
+  return'<div class="gpp-acts"><button type="button" class="gpp-act gpp-act-icon" data-gpp="det:'+esc(p.id)+'" aria-expanded="'+open+'" aria-label="'+esc(translate('Details')+(dn?' '+dn:''))+'" title="'+esc(detTitle)+'">'+ICO_VIEW+'</button><button type="button" class="gpp-act gpp-act-icon" data-gpp="ren:'+esc(p.id)+'" aria-label="'+esc(editLbl+(dn?' '+dn:''))+'" title="'+esc(editLbl)+'">'+ICO_EDIT+'</button><button type="button" class="gpp-act gpp-act-del gpp-act-icon" data-gpp="del:'+esc(p.id)+'" aria-label="'+esc(delLbl+(dn?' '+dn:''))+'" title="'+esc(reason||delLbl)+'"'+(reason?' disabled aria-describedby="gpp-delete-reason-'+esc(p.id)+'"':'')+'>'+ICO_DEL+'</button>'+(reason?'<span class="gpp-sr" id="gpp-delete-reason-'+esc(p.id)+'">'+esc(reason)+'</span>':'')+menuHTML(p)+'</div>'}
 function detailHTML(r){const p=r.p,m=r.m,M=money,members=p.d.members.length,holdings=p.d.assets.length;
   const reached=m?(m.tm==null?translate('Not within plan'):(Math.floor(m.tm/12)?Math.floor(m.tm/12)+' '+translate('yr')+' ':'')+(m.tm%12)+' '+translate('mo')):'\u2014';
   const savingsTitle=m&&m.fy?translate('Average of')+' '+m.sn+' '+translate('saving years')+' ('+m.fy+'). '+translate('First year')+' '+M(m.s1):'';
@@ -151,7 +160,7 @@ function tableHTML(rows,best){
       +'<td class="gpp-c-prog" data-label="'+esc(translate('Progress'))+' (%)"><div class="gpp-prog-wrap"><span class="gpp-pct'+(r.ok?' is-ok':'')+'">'+esc(pc1(r.pct))+'</span>'+bar(r.pct,r.ok)+'</div></td>'
       +'<td class="gpp-c-act" data-label="">'+actionsHTML(p)+'</td></tr>'
       +(open?'<tr class="gpp-detail-row" data-gpp-card-detail="'+esc(p.id)+'"><td colspan="7">'+detailHTML(r)+'</td></tr>':'')}).join('');
-  return'<div class="gpp-table-wrap"><table class="gpp-table" data-gpp-table><caption class="gpp-sr">'+esc(translate('Clients and plans'))+'</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-gpp-sel-all aria-label="'+esc(translate('Select all visible plans'))+'"></th><th scope="col">'+esc(translate('Plan Name'))+'</th><th scope="col">'+esc(translate('Status'))+'</th><th scope="col" class="num">'+esc(translate('Current Corpus'))+'</th><th scope="col" class="num">'+esc(translate('Target Corpus'))+'</th><th scope="col">'+esc(translate('Progress'))+' (%)</th><th scope="col">'+esc(translate('Actions'))+'</th></tr></thead><tbody>'+body+'</tbody></table></div>'}
+  return'<div class="gpp-table-wrap" role="region" aria-label="'+esc(translate('Clients and plans'))+'"><table class="gpp-table" data-gpp-table><caption class="gpp-sr">'+esc(translate('Clients and plans'))+'</caption><thead><tr><th class="gpp-c-sel" scope="col"><input type="checkbox" class="gpp-chk" data-gpp-sel-all aria-label="'+esc(translate('Select all visible plans'))+'"></th><th scope="col">'+esc(translate('Plan Name'))+'</th><th scope="col">'+esc(translate('Status'))+'</th><th scope="col" class="num">'+esc(translate('Current Corpus'))+'</th><th scope="col" class="num">'+esc(translate('Target Corpus'))+'</th><th scope="col">'+esc(translate('Progress'))+' (%)</th><th scope="col" class="gpp-c-act-hd">'+esc(translate('Actions'))+'</th></tr></thead><tbody>'+body+'</tbody></table></div>'}
 /* comparison: [label, value text, numeric for best-of, direction (1 = higher is better, -1 = lower, 0 = no ranking)] */
 function cmpDefs(){return[
   ['Current Corpus',r=>money(r.today),r=>r.today,1],
@@ -309,7 +318,7 @@ document.addEventListener('click',e=>{
       const isOpen=!!detOpen[id];
       if(row.classList)row.classList.toggle('is-expanded',isOpen);
       const detBtn=b.matches&&b.matches('[data-gpp="det:'+id+'"]')?b:(row.querySelector&&row.querySelector('[data-gpp="det:'+id+'"]'));
-      if(detBtn&&typeof detBtn.setAttribute==='function')detBtn.setAttribute('aria-expanded',String(isOpen));
+      if(detBtn&&typeof detBtn.setAttribute==='function'){detBtn.setAttribute('aria-expanded',String(isOpen));detBtn.setAttribute('title',translate(isOpen?'Hide details':'Details'))}
       const existing=document.querySelector('[data-gpp-card-detail="'+id+'"]');
       if(!isOpen){if(existing&&existing.parentNode)existing.parentNode.removeChild(existing)}
       else if(!existing){
