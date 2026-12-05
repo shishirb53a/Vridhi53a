@@ -112,20 +112,24 @@ test('desktop Client screen rules remain preserved', () => {
     'Desktop table, header card, and action row layout rules remain intact');
 });
 
-test('Goal Planner Clients (#gpp-drawer) mobile CSS matches Monthly Portfolio Projection guidelines without altering desktop or RP Clients', () => {
-  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-mob-rph2{display:none}'),
-    'Mobile statement header bar stays hidden on desktop');
-  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-main-card:not(.vf-open) .gpp-toolbar{display:none}'),
-    'Mobile filter/search toolbar collapses by default at <=720px like Monthly Portfolio Projection');
-  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-head-copy p{display:none}') &&
-    compareCss.includes('html body #gpp-drawer .gpp-mob-rph2{display:flex;align-items:center;justify-content:space-between'),
-    'Compact mobile header hides verbose subtitle and exposes Filters toggle bar at <=720px');
+test('Goal Planner & Retirement Planner Clients mobile CSS matches Monthly Portfolio Projection guidelines without altering desktop', () => {
+  assert.ok(compareCss.includes('html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page,.fhp-inline-clients) .gpp-mob-rph2{display:none}'),
+    'Mobile statement header bar stays hidden on desktop for both Goal Planner and Retirement Planner Clients');
+  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-main-card:not(.vf-open) .gpp-toolbar,') &&
+    compareCss.includes('html body :is(#fhp-drawer,.rp-clients-page,.fhp-inline-clients) .gpp-toolbar:not(.vf-open){display:none}'),
+    'Mobile filter/search toolbar collapses by default at <=720px for both inline Clients page and drawers');
+  assert.ok(compareCss.includes('html body :is(#gpp-drawer,.rp-clients-page) .gpp-head-copy p{display:none}') &&
+    compareCss.includes('html body :is(#gpp-drawer,#fhp-drawer,.rp-clients-page,.fhp-inline-clients) .gpp-mob-rph2{display:flex;align-items:center;justify-content:space-between'),
+    'Compact mobile header hides verbose subtitle and exposes Filters toggle bar at <=720px on both planners');
+  assert.ok(compareCss.includes('html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}') &&
+    compareCss.includes('html body :is(#fhp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row>td:nth-child(7):not(.gpp-c-act){grid-column:2;font-size:12.5px;font-weight:750;font-variant-numeric:tabular-nums lining-nums'),
+    'Retirement Planner Clients uses a symmetric 2x2 financial KPI strip (Corpus Today, Needed Today, Funded %, Lasts Until)');
   assert.ok(compareCss.includes('content-visibility:auto;contain-intrinsic-size:auto 128px;touch-action:manipulation') &&
     compareCss.includes('font-variant-numeric:tabular-nums lining-nums') &&
-    compareCss.includes('html body #gpp-drawer .gpp-table tr.gpp-row.is-expanded{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0') &&
-    compareCss.includes('html body #gpp-drawer .gpp-detail-grid>div{display:flex;align-items:baseline;justify-content:space-between'),
+    compareCss.includes('html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-table tr.gpp-row.is-expanded{margin-bottom:0;border-bottom-left-radius:0;border-bottom-right-radius:0') &&
+    compareCss.includes('html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-detail-grid>div{display:flex;align-items:baseline;justify-content:space-between'),
     'Mobile client cards use compact KPI strips, content-visibility optimization, and .kv-style statement details');
-  assert.ok(compareCss.includes('html body #gpp-drawer .gpp-cmp-corner,') &&
+  assert.ok(compareCss.includes('html body :is(#gpp-drawer,#fhp-drawer,.fhp-inline-clients) .gpp-cmp-corner,') &&
     compareCss.includes('box-shadow:4px 0 8px -5px rgba(15,23,42,.12)'),
     'Mobile comparison matrix matches Monthly Portfolio Projection sticky-column divider styling');
 });
@@ -322,5 +326,274 @@ test('Goal Planner Clients mobile filter toggle and lazy in-place detail expansi
   assert.strictEqual(calcs, calcsAfterOpen, 'Collapsing Details executes 0 calc() calls');
 });
 
+test('Retirement Planner Clients mobile filter toggle, surgical selection reveal, and lazy detail expansion run with zero extra calc/save/render calls', () => {
+  const rpEngineJs = fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', 'engine.js'), 'utf8');
+  const rpUiJs = fs.readFileSync(path.join(ROOT, 'modules', 'retirement-planner', 'ui.js'), 'utf8');
+  const listeners = {};
+  let saves = 0, renders = 0, calcs = 0;
+
+  function makeClassList(initial = []) {
+    const set = new Set(initial);
+    return {
+      add(c) { set.add(c); },
+      remove(c) { set.delete(c); },
+      contains(c) { return set.has(c); },
+      toggle(c, force) {
+        const next = force === undefined ? !set.has(c) : !!force;
+        if (next) set.add(c); else set.delete(c);
+        return next;
+      }
+    };
+  }
+
+  let inlineDetailHtml = '';
+  let inlineDetailRow = null;
+  const inlineToolbar = { classList: makeClassList(['gpp-toolbar']) };
+  const inlineFltBtn = {
+    attrs: { 'aria-expanded': 'false' },
+    dataset: { fhp: 'mflt' },
+    textContent: 'Filters',
+    getAttribute(k) { return this.attrs[k] || null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    closest(s) { return s === '[data-fhp]' ? this : null; }
+  };
+  const inlineSearch = { focused: false, focus() { this.focused = true; } };
+  const inlineDetBtn = {
+    attrs: { 'aria-expanded': 'false' },
+    dataset: { fhp: 'det:shishir' },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    closest(s) { return s === '[data-fhp]' ? this : null; }
+  };
+  const inlineRow = {
+    hidden: false,
+    dataset: { fhpCard: 'shishir', fhpCardName: 'shishir' },
+    classList: makeClassList(['gpp-row', 'is-active']),
+    querySelector(s) { return s === '[data-fhp="det:shishir"]' ? inlineDetBtn : null; },
+    insertAdjacentHTML(pos, html) {
+      assert.strictEqual(pos, 'afterend');
+      inlineDetailHtml = html;
+      inlineDetailRow = {
+        hidden: false,
+        dataset: { fhpCardDetail: 'shishir' },
+        parentNode: { removeChild(el) { if (el === inlineDetailRow) inlineDetailRow = null; } }
+      };
+    }
+  };
+  const inlineBox = {
+    checked: false,
+    disabled: false,
+    dataset: { fhpSel: 'shishir' },
+    removeAttribute() {},
+    matches(s) { return s === '[data-fhp-sel]'; },
+    closest(s) { return s === '[data-fhp-card]' ? inlineRow : null; },
+    focus() {}
+  };
+  const inlineCmpLabel = { textContent: 'Compare' };
+  const inlineCmpBtn = {
+    disabled: true,
+    parentNode: { insertBefore() {}, removeChild() {} },
+    querySelector(s) { return s === '[data-fhp-compare-label]' ? inlineCmpLabel : null; }
+  };
+  const inlineSelHint = { textContent: 'Select 2–5 plans to compare' };
+  let inlineRebuilds = 0;
+  const inlineEl = {
+    _html: '',
+    dataset: { fhpV: '0' },
+    get innerHTML() { return this._html; },
+    set innerHTML(v) { inlineRebuilds++; this._html = v; },
+    querySelector(s) {
+      if (s === '[data-fhp-toolbar]') return inlineToolbar;
+      if (s === '[data-fhp="mflt"]') return inlineFltBtn;
+      if (s === '[data-fhp-search]') return inlineSearch;
+      if (s === '[data-fhp-card="shishir"]') return inlineRow;
+      if (s === '[data-fhp-card-detail="shishir"]') return inlineDetailRow;
+      if (s === '[data-fhp="compare"]') return inlineCmpBtn;
+      if (s === '.gpp-sel-hint') return inlineSelHint;
+      return null;
+    },
+    querySelectorAll(s) {
+      if (s === '[data-fhp-sel]') return [inlineBox];
+      if (s === '[data-fhp-card]') return [inlineRow];
+      return [];
+    }
+  };
+
+  const drawerToolbar = { classList: makeClassList(['gpp-toolbar']) };
+  const drawerListEl = { classList: makeClassList([]), scrollTop: 0 };
+  const drawerFltBtn = {
+    attrs: { 'aria-expanded': 'false' },
+    dataset: { fhp: 'mflt' },
+    textContent: 'Filters',
+    getAttribute(k) { return this.attrs[k] || null; },
+    setAttribute(k, v) { this.attrs[k] = String(v); },
+    closest(s) { return s === '[data-fhp]' ? this : (s === '#fhp-drawer-portal' ? portalEl : null); }
+  };
+  const closeBtn = { focused: false, focus() { this.focused = true; } };
+  const drawerSearch = { focused: false, focus() { this.focused = true; } };
+  const overlayEl = { hidden: true, classList: makeClassList(['gpp-overlay']) };
+  const dialogEl = {
+    focused: false,
+    focus() { this.focused = true; },
+    querySelector(s) {
+      if (s === '[data-fhp-close]') return closeBtn;
+      if (s === '[data-fhp-search]') return drawerSearch;
+      return null;
+    }
+  };
+  const portalEl = {
+    id: 'fhp-drawer-portal',
+    innerHTML: '',
+    __fhpLazy: false,
+    querySelector(s) {
+      if (s === '[data-fhp-toolbar]') return drawerToolbar;
+      if (s === '[data-fhp-client-list]') return drawerListEl;
+      if (s === '[data-fhp="mflt"]') return drawerFltBtn;
+      if (s === '[data-fhp-search]') return drawerSearch;
+      return null;
+    },
+    querySelectorAll() { return []; }
+  };
+
+  const ctxObj = {
+    window: null,
+    UI: { tab: 'Retirement planner' },
+    S: {
+      fh: null,
+      fhp: null,
+      assets: [],
+      members: [{ id: 1, name: 'Shishir', role: 'Self', age: 48 }],
+      policies: []
+    },
+    save() { saves++; },
+    render() { renders++; },
+    toast() {},
+    confirmBox() {},
+    scrollTo() {},
+    rptHead(t, s) { return `<h2>${t}</h2><p>${s || ''}</p>`; },
+    rptInfo(t) { return `<button class="rpi" title="${t}">i</button>`; },
+    vrWelcome() { return ''; },
+    VRW_RET: {},
+    esc: s => String(s == null ? '' : s),
+    dg: { innerHTML: '', className: '', open: false, addEventListener() {}, showModal() {}, close() {}, querySelector() { return null; } },
+    document: {
+      head: { appendChild() {} },
+      body: { appendChild() {} },
+      getElementById(id) {
+        if (id === 'fhp-drawer-portal') return portalEl;
+        if (id === 'fhp-drawer-overlay') return overlayEl;
+        if (id === 'fhp-drawer') return dialogEl;
+        if (id === 'fhp') return { hidden: false, innerHTML: '' };
+        return null;
+      },
+      createElement(tag) { return { tagName: tag.toUpperCase(), id: '', className: '', type: '', textContent: '', attrs: {}, setAttribute(k, v) { this.attrs[k] = String(v); } }; },
+      querySelector(s) {
+        if (s === '[data-fhp-inline]') return inlineEl;
+        return null;
+      },
+      querySelectorAll() { return []; },
+      addEventListener(type, fn) { (listeners[type] = listeners[type] || []).push(fn); }
+    },
+    addEventListener() {},
+    matchMedia: q => ({ matches: q === '(max-width: 720px)' }),
+    setTimeout,
+    clearTimeout,
+    Date,
+    Intl,
+    JSON,
+    Object,
+    Array,
+    Map,
+    Set,
+    Math,
+    Number,
+    String,
+    RegExp,
+    Error,
+    parseInt,
+    parseFloat,
+    isFinite
+  };
+  ctxObj.window = ctxObj;
+  vm.createContext(ctxObj);
+  vm.runInContext(rpEngineJs, ctxObj);
+  const FHE = ctxObj.FreedomHorizon;
+  const shishirV = {};
+  for (const f of FHE.FIELDS) shishirV[f.id] = String(f.initial);
+  Object.assign(shishirV, { age: '42', retire: '58', until: '85', corpus: '55000000', monthly: '80000', children: '0' });
+  const alloc = FHE.defaultAllocation(Number(shishirV.corpus), Number(shishirV.children)) || {};
+  for (const k of Object.keys(alloc)) shishirV[k] = String(alloc[k]);
+  ctxObj.S.fh = { v: Object.assign({}, shishirV), t: 1700000000000, rep: 0 };
+  ctxObj.S.fhp = {
+    active: 'shishir',
+    profiles: { shishir: { id: 'shishir', name: 'Shishir', t: 1700000000000, rep: 0, created: 1, v: shishirV } }
+  };
+  const origCalc = FHE.calculate;
+  FHE.calculate = function () { calcs++; return origCalc.apply(this, arguments); };
+  vm.runInContext(rpUiJs, ctxObj);
+
+  const fire = (type, evt) => (listeners[type] || []).forEach(fn => fn(evt));
+
+  // Lazy portal mount runs 0 FHE.calculate calls
+  ctxObj.fhpClientSelectHTML();
+  assert.strictEqual(portalEl.__fhpLazy, true, 'RP Clients portal mounts lazily');
+  assert.strictEqual(calcs, 0, 'RP lazy portal mount runs 0 FHE.calculate calls');
+
+  // Open mobile drawer (<=720px): renders mobile header bar, keeps filters collapsed, focuses close button (not hidden search)
+  ctxObj.fhpOpenDrawer();
+  assert.ok(portalEl.innerHTML.includes('gpp-mob-rph2') && portalEl.innerHTML.includes('data-fhp="mflt"'),
+    'RP drawer markup includes mobile statement header and Filters toggle');
+  assert.ok(!portalEl.innerHTML.includes('gpp-toolbar vf-open'),
+    'RP drawer toolbar starts collapsed on mobile');
+  assert.strictEqual(closeBtn.focused, true, 'Opening RP drawer on mobile with collapsed filters focuses Close button instead of hidden search');
+  assert.strictEqual(drawerSearch.focused, false, 'Hidden mobile search input is not focused on open');
+  const calcsAfterOpen = calcs;
+
+  // Inline Clients page markup keeps gpp-main-card and collapsed toolbar and emits mobile Filters bar
+  ctxObj.RPUI.tab = 'report';
+  ctxObj.RPUI.rv = 'clients';
+  const pageHtml = ctxObj.fhPage();
+  assert.ok(pageHtml.includes('class="gpp-main-card"') && pageHtml.includes('gpp-mob-rph2') && pageHtml.includes('data-fhp="mflt"') && !pageHtml.includes('gpp-toolbar vf-open'),
+    'Inline RP Clients page renders compact mobile statement bar with collapsed toolbar');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Inline RP Clients reuses FHP_METRICS_CACHE with 0 extra FHE.calculate calls');
+
+  // Toggle mobile Filters button in-place -> 0 calc, 0 save, 0 render, syncs both inline and drawer
+  const savesBefore = saves, rendersBefore = renders;
+  fire('click', { target: inlineFltBtn });
+  assert.strictEqual(inlineToolbar.classList.contains('vf-open'), true, 'Inline RP Filters toggle adds .vf-open in place');
+  assert.strictEqual(drawerToolbar.classList.contains('vf-open'), true, 'Drawer RP Filters toggle stays synced in place');
+  assert.strictEqual(inlineFltBtn.attrs['aria-expanded'], 'true', 'RP Filters toggle updates aria-expanded');
+  assert.strictEqual(inlineFltBtn.textContent, 'Hide filters', 'RP Filters toggle updates label to Hide filters');
+  assert.strictEqual(inlineSearch.focused, true, 'Opening RP Filters focuses search input');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Toggling RP Filters executes 0 FHE.calculate calls');
+  assert.strictEqual(saves, savesBefore, 'Toggling RP Filters executes 0 save() calls');
+  assert.strictEqual(renders, rendersBefore, 'Toggling RP Filters executes 0 render() calls');
+
+  // Collapse Filters, then check compare checkbox -> surgically reveals .vf-open without rebuilding innerHTML
+  fire('click', { target: inlineFltBtn });
+  assert.strictEqual(inlineToolbar.classList.contains('vf-open'), false, 'Clicking Hide filters collapses RP mobile toolbar');
+  const rebuildsBefore = inlineRebuilds;
+  inlineBox.checked = true;
+  fire('change', { target: inlineBox });
+  assert.strictEqual(inlineToolbar.classList.contains('vf-open'), true, 'Selecting a plan surgically reveals RP Compare toolbar on mobile');
+  assert.strictEqual(inlineRebuilds, rebuildsBefore, 'Surgical RP checkbox update does not rebuild inline innerHTML');
+
+  // Expand Details lazily in-place -> 0 extra FHE.calculate(), 0 save(), 0 render(), semantic is-ok/is-bad present
+  fire('click', { target: inlineDetBtn });
+  assert.strictEqual(inlineRow.classList.contains('is-expanded'), true, 'Expanding RP Details marks row .is-expanded');
+  assert.strictEqual(inlineDetBtn.attrs['aria-expanded'], 'true', 'RP Details button reflects expanded state');
+  assert.ok(inlineDetailRow && inlineDetailHtml.includes('gpp-detail-grid') && /class="is-(ok|bad)"/.test(inlineDetailHtml),
+    'RP Details row is lazily inserted in place with semantic Surplus/Shortfall class');
+  assert.strictEqual(calcs, calcsAfterOpen, 'RP lazy detail expansion hits FHP_METRICS_CACHE with 0 extra FHE.calculate calls');
+  assert.strictEqual(saves, savesBefore, 'RP lazy detail expansion executes 0 save() calls');
+  assert.strictEqual(renders, rendersBefore, 'RP lazy detail expansion executes 0 render() calls');
+
+  // Collapse Details lazily in-place
+  fire('click', { target: inlineDetBtn });
+  assert.strictEqual(inlineRow.classList.contains('is-expanded'), false, 'Collapsing RP Details removes .is-expanded');
+  assert.strictEqual(inlineDetailRow, null, 'Collapsing RP Details removes the detail row in place');
+  assert.strictEqual(calcs, calcsAfterOpen, 'Collapsing RP Details executes 0 FHE.calculate calls');
+});
+
 console.log(`\nAll ${passed}/${passed} Client Screens Mobile Responsiveness tests passed.`);
+
 
