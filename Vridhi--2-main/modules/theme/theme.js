@@ -67,18 +67,24 @@
   function contrastAgainst(color) {
     return Math.max(contrast(color), (luminance(color) + 0.05) / 0.05);
   }
+  function isLocked() {
+    var root = document.documentElement;
+    return !!(root && root.classList && root.classList.contains('lk'));
+  }
   function applyColor() {
     var root = document.documentElement;
     if (!root || !root.style) return;
+    var locked = isLocked();
     var current = state();
-    if (current && current.cc && /^#[0-9a-f]{6}$/i.test(String(current.cc))) {
+    if (!locked && current && current.cc && /^#[0-9a-f]{6}$/i.test(String(current.cc))) {
       writeStore(CC_KEY, String(current.cc).toLowerCase());
     }
     var modeAttr = root.dataset && root.dataset.theme;
-    var dark = modeAttr === 'dark' ||
+    var dark = !locked && (modeAttr === 'dark' ||
       (!modeAttr && window.matchMedia &&
-        window.matchMedia('(prefers-color-scheme: dark)').matches);
-    var color = dark ? mix(brand(), WHITE, 0.28) : brand();
+        window.matchMedia('(prefers-color-scheme: dark)').matches));
+    var baseColor = locked ? THEMES[0].c : brand();
+    var color = dark ? mix(baseColor, WHITE, 0.28) : baseColor;
     var accessible = color, attempts = 0;
     while (contrast(accessible) < 4.5 && attempts++ < 30) accessible = mix(accessible, BLACK, 0.08);
     var on = (luminance(color) + 0.05) / 0.05 >= 1.05 / (luminance(color) + 0.05)
@@ -114,6 +120,13 @@
     }
   }
   function applyTheme() {
+    if (isLocked()) {
+      /* Login page always opens in Default Theme (Sovereign Slate Light) without overwriting saved user preferences */
+      if (document.documentElement.dataset) document.documentElement.dataset.theme = 'light';
+      if (window.vrPro && typeof window.vrPro.apply === 'function') window.vrPro.apply();
+      applyColor();
+      return;
+    }
     var current = state();
     if (!current) {
       var savedMode = readStore(MODE_KEY);
@@ -171,13 +184,31 @@
   window.applyCC = applyColor;
   window.ccUI = picker;
   window.VRTheme = { configure: configure, apply: applyTheme };
-  /* Hydrate theme tokens immediately so the sign-in screen reflects the active theme before login */
+  /* Hydrate theme tokens: Default Theme on login (html.lk), saved user theme when signed in */
   applyTheme();
   try {
     if (typeof MutationObserver !== 'undefined') {
-      new MutationObserver(applyColor).observe(document.documentElement, {
+      var lastLk = isLocked();
+      var lastTheme = document.documentElement.dataset && document.documentElement.dataset.theme;
+      var lastPro = document.documentElement.dataset && document.documentElement.dataset.proTheme;
+      new MutationObserver(function () {
+        var lk = isLocked();
+        if (lk !== lastLk) {
+          lastLk = lk;
+          applyTheme();
+          lastTheme = document.documentElement.dataset && document.documentElement.dataset.theme;
+          lastPro = document.documentElement.dataset && document.documentElement.dataset.proTheme;
+          return;
+        }
+        var dt = document.documentElement.dataset && document.documentElement.dataset.theme;
+        var dp = document.documentElement.dataset && document.documentElement.dataset.proTheme;
+        if (dt === lastTheme && dp === lastPro) return;
+        lastTheme = dt;
+        lastPro = dp;
+        applyColor();
+      }).observe(document.documentElement, {
         attributes: true,
-        attributeFilter: ['data-theme', 'data-pro-theme']
+        attributeFilter: ['data-theme', 'data-pro-theme', 'class']
       });
     }
   } catch (e) {}

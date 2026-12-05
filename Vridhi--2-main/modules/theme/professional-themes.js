@@ -121,7 +121,11 @@
     try { v = localStorage.getItem(K) || DEFAULT_THEME; } catch (e) {}
     return resolve(v);
   }
+  function isLocked() {
+    return !!(r && r.classList && r.classList.contains("lk"));
+  }
   function dark() {
+    if (isLocked()) return false;
     var a = r.getAttribute("data-theme");
     return a === "dark" || (!a && window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches);
   }
@@ -136,11 +140,12 @@
   function apply() {
     Object.keys(used).forEach(function (k) { rp("--" + k); });
     used = {};
-    var k = get();
+    var locked = isLocked();
+    var k = locked ? DEFAULT_THEME : get();
     var x = T.filter(function (z) { return z[0] === k; })[0] || T[0];
     r.removeAttribute("data-minimal-theme");
     r.setAttribute("data-pro-theme", x[0]);
-    var v = dark() ? x[4] : x[3];
+    var v = locked ? x[3] : (dark() ? x[4] : x[3]);
     if (v) {
       Object.keys(v).forEach(function (n) {
         sp("--" + n, v[n]);
@@ -188,7 +193,18 @@
       pick(e.target);
     }
   });
-  try { new MutationObserver(apply).observe(r, { attributes: true, attributeFilter: ["data-theme"] }); } catch (e) {}
+  var lastLk = isLocked();
+  var lastDt = r.getAttribute("data-theme");
+  try {
+    new MutationObserver(function () {
+      var lk = isLocked();
+      var dt = r.getAttribute("data-theme");
+      if (lk === lastLk && dt === lastDt) return;
+      lastLk = lk;
+      lastDt = dt;
+      apply();
+    }).observe(r, { attributes: true, attributeFilter: ["data-theme", "class"] });
+  } catch (e) {}
   try { matchMedia("(prefers-color-scheme: dark)").addEventListener("change", apply); } catch (e) {}
   apply();
 })();

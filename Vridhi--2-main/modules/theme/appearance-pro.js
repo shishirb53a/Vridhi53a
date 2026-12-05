@@ -190,6 +190,7 @@
     if (msg && typeof toast === 'function') toast(msg);
   }
   function applyModeToggle() {
+    if (root.classList.contains('lk')) return;
     var next = dark() ? 'light' : 'dark';
     var st = appState();
     savePref('vr-theme-mode', next);

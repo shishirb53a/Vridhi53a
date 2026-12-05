@@ -1,22 +1,94 @@
-/* Vriddhi sign-in: polished, accessible, responsive and dynamically aligned with
-   every active Enterprise Theme, Accent Colour, and Light/Dark Mode.
-   Selectors use a repeated #lg id so they win over base skin rules loaded earlier. */
+/* Vriddhi sign-in: polished, accessible, responsive, and strictly locked to
+   Vriddhi's Default Theme (Sovereign Slate — Light).
+   User theme, accent colour, dark mode, OS dark mode, font, text size, corner,
+   button style, input style, and density changes never apply to #lg.
+   Selectors use a repeated #lg id so they win over base and design-system rules. */
 
-/* ---------- Page backdrop ---------- */
+/* ---------- Locked viewport pre-paint & overscroll canvas ---------- */
+html.lk {
+  zoom: 1 !important;
+}
+
+html.lk,
+html.lk body {
+  color-scheme: light !important;
+  background: #f4f6f9 !important;
+  color: #0c1524 !important;
+}
+
+/* ---------- Page backdrop & immutable Default Theme token boundary ---------- */
 html body #lg#lg#lg {
+  /* Pin Vriddhi Default Theme (Sovereign Slate — Light) tokens inside #lg */
+  --bg: #f4f6f9;
+  --card: #ffffff;
+  --tx: #0c1524;
+  --mu: #4b586e;
+  --bd: #dce3ec;
+  --hd: #ffffff;
+  --hl: #eef3fa;
+  --hl2: #f8fafd;
+  --hv: #f0f4fa;
+  --ac: #0f2a4a;
+  --acb: #0f2a4a;
+  --brand: #0f2a4a;
+  --on: #ffffff;
+  --lg1: #0b1b33;
+  --lg2: #16355c;
+  --ok: #0f766e;
+  --er: #b91c1c;
+  --r: 12px;
+  --ff: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --ds-font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+  --ds-r-card: 12px;
+  --ds-r-box: 10px;
+  --ds-r-ctl: 8px;
+  --ds-r-sm: 6px;
+  --ds-surface: #ffffff;
+  --ds-surface-2: #f8f9fb;
+  --ds-surface-3: #f1f3f7;
+  --ds-surface-hover: #f2f5f9;
+  --ds-border: #dce3ec;
+  --ds-border-strong: #c5d0de;
+  --ds-border-subtle: #e9eef4;
+  --ds-accent: #0f2a4a;
+  --ds-accent-on: #ffffff;
+  --ds-accent-soft: #eaeff5;
+  --ds-accent-mid: #d6e0ec;
+  --ds-accent-border: #9cb0c8;
+  --ds-ring: rgba(15, 42, 74, .22);
+  --ds-ok: #0f766e;
+  --ds-err: #b91c1c;
+  --ds-sh-xs: 0 1px 2px rgba(15, 23, 42, .04);
+  --ds-sh-card: 0 1px 2px rgba(15, 23, 42, .04), 0 4px 12px -2px rgba(15, 23, 42, .045);
+
+  color-scheme: light !important;
   position: fixed;
   inset: 0;
   align-items: center;
   justify-content: center;
   padding: 24px;
-  font-family: var(--ff, 'Plus Jakarta Sans', Inter, "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif);
-  color: var(--tx, #0c1524);
+  font-family: var(--ff) !important;
+  font-size: 14px !important;
+  font-weight: 400 !important;
+  line-height: 1.5 !important;
+  color: #0c1524 !important;
   background:
-    radial-gradient(920px 540px at 12% -8%, color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 14%, transparent), transparent 62%),
-    radial-gradient(780px 500px at 108% 108%, color-mix(in srgb, var(--lg2, var(--ac, #16355c)) 13%, transparent), transparent 60%),
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 8%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
-    var(--bg, #f4f6f9);
-  transition: background-color .2s ease, color .2s ease;
+    radial-gradient(920px 540px at 12% -8%, rgba(15, 42, 74, .14), transparent 62%),
+    radial-gradient(780px 500px at 108% 108%, rgba(22, 53, 92, .13), transparent 60%),
+    radial-gradient(circle at 1px 1px, rgba(15, 42, 74, .08) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    #f4f6f9 !important;
+  transition: none;
+}
+
+html[lang="hi"] body #lg#lg#lg,
+html[lang="hi"] body #lg#lg#lg button,
+html[lang="hi"] body #lg#lg#lg input {
+  font-family: var(--ff), 'Noto Sans Devanagari', sans-serif !important;
+}
+
+html body #lg#lg#lg ::selection {
+  background: rgba(15, 42, 74, .22);
+  color: #0c1524;
 }
 
 /* ---------- Card ---------- */
@@ -30,14 +102,14 @@ html body #lg#lg#lg .lc {
   margin: auto;
   padding: 40px 36px 26px;
   overflow: hidden;
-  border: 1px solid var(--bd, #dce3ec);
-  border-radius: calc(var(--ds-r-card, 12px) + 4px);
-  background: var(--card, #ffffff);
-  color: var(--tx, #0c1524);
+  border: 1px solid #dce3ec !important;
+  border-radius: 16px !important;
+  background: #ffffff !important;
+  color: #0c1524 !important;
   box-shadow: 0 1px 2px rgba(15, 23, 42, .05),
               0 12px 28px -12px rgba(15, 23, 42, .16),
-              0 34px 70px -28px color-mix(in srgb, var(--lg1, #0b1b33) 28%, rgba(15, 23, 42, .22));
-  transition: background-color .2s ease, border-color .2s ease, box-shadow .2s ease;
+              0 34px 70px -28px rgba(11, 27, 51, .28) !important;
+  transition: none;
 }
 
 html body #lg#lg#lg .lc::before {
@@ -45,12 +117,7 @@ html body #lg#lg#lg .lc::before {
   position: absolute;
   inset: 0 0 auto 0;
   height: 4px;
-  background: linear-gradient(
-    90deg,
-    var(--lg1, var(--acb, #0f2a4a)) 0%,
-    var(--ac, var(--brand, #0f2a4a)) 55%,
-    color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 45%, var(--card, #ffffff)) 100%
-  );
+  background: linear-gradient(90deg, #0b1b33 0%, #0f2a4a 55%, #7c8da3 100%) !important;
 }
 
 /* ---------- Brand ---------- */
@@ -69,10 +136,10 @@ html body #lg#lg#lg .ll:not(#nx) {
   width: 46px;
   height: 46px;
   border: 0 !important;
-  border-radius: 13px;
-  background: linear-gradient(145deg, var(--lg2, var(--ac, #16355c)) 0%, var(--lg1, var(--acb, #0b1b33)) 100%) !important;
-  box-shadow: 0 8px 18px -8px color-mix(in srgb, var(--acb, var(--lg1, #0f2a4a)) 70%, transparent),
-              inset 0 1px 0 rgba(255, 255, 255, .22);
+  border-radius: 13px !important;
+  background: linear-gradient(145deg, #16355c 0%, #0b1b33 100%) !important;
+  box-shadow: 0 8px 18px -8px rgba(15, 42, 74, .7),
+              inset 0 1px 0 rgba(255, 255, 255, .22) !important;
 }
 
 html body #lg#lg#lg .ll svg {
@@ -86,32 +153,32 @@ html body #lg#lg#lg .ll:not(#nx) :is(rect, path, circle) {
 }
 
 html body #lg#lg#lg .lw {
-  color: var(--tx, #0c1524);
-  font-size: 28px;
-  font-weight: 650;
+  color: #0c1524 !important;
+  font-size: 28px !important;
+  font-weight: 650 !important;
   letter-spacing: -.02em !important;
-  line-height: 1.1;
+  line-height: 1.1 !important;
 }
 
 html body #lg#lg#lg .lgt {
   margin: 0 0 24px;
   padding: 0 4px 22px;
-  border-bottom: 1px solid var(--bd, #dce3ec);
-  color: var(--mu, #4b586e);
-  font-size: 13.5px;
-  font-weight: 400;
-  line-height: 1.55;
+  border-bottom: 1px solid #dce3ec !important;
+  color: #4b586e !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
+  line-height: 1.55 !important;
   text-align: center;
   text-wrap: balance;
 }
 
 html body #lg#lg#lg h1 {
   margin: 0 0 18px;
-  color: var(--tx, #0c1524);
-  font-size: 20px;
-  font-weight: 650;
+  color: #0c1524 !important;
+  font-size: 20px !important;
+  font-weight: 650 !important;
   letter-spacing: -.01em !important;
-  line-height: 1.3;
+  line-height: 1.3 !important;
 }
 
 /* ---------- Fields ---------- */
@@ -124,42 +191,43 @@ html body #lg#lg#lg .fl input {
   display: block;
   width: 100%;
   height: 54px;
-  min-height: 54px;
+  min-height: 54px !important;
   box-sizing: border-box;
-  padding: 22px 14px 6px;
-  border: 1.5px solid var(--bd, #dce3ec);
-  border-radius: calc(var(--ds-r-ctl, 8px) + 2px);
-  background: color-mix(in srgb, var(--tx, #0c1524) 2.5%, var(--card, #ffffff));
-  color: var(--tx, #0c1524);
-  font: inherit;
-  font-size: 15px;
-  font-weight: 500;
+  padding: 22px 14px 6px !important;
+  border: 1.5px solid #dce3ec !important;
+  border-radius: 10px !important;
+  background: #f9fafb !important;
+  color: #0c1524 !important;
+  font-family: inherit !important;
+  font-size: 15px !important;
+  font-weight: 500 !important;
+  box-shadow: none !important;
   outline: none;
   transition: border-color .16s ease, box-shadow .16s ease, background-color .16s ease;
 }
 
 html body #lg#lg#lg .fl input:hover:not(:focus) {
-  border-color: color-mix(in srgb, var(--tx, #0c1524) 24%, var(--card, #ffffff));
+  border-color: #c5ced9 !important;
 }
 
 html body #lg#lg#lg .fl input:focus,
 html body #lg#lg#lg .fl input:focus-visible {
   outline: 0 !important;
-  border-color: var(--ac, var(--brand, #0f2a4a));
-  background: var(--card, #ffffff);
-  box-shadow: 0 0 0 4px color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 16%, transparent);
+  border-color: #0f2a4a !important;
+  background: #ffffff !important;
+  box-shadow: 0 0 0 4px rgba(15, 42, 74, .16) !important;
 }
 
 html body #lg#lg#lg .fl input:-webkit-autofill {
-  -webkit-text-fill-color: var(--tx, #0c1524);
-  box-shadow: 0 0 0 40px var(--card, #ffffff) inset;
+  -webkit-text-fill-color: #0c1524 !important;
+  box-shadow: 0 0 0 40px #ffffff inset !important;
 }
 
 html body #lg#lg#lg .fl label {
   left: 15px;
-  color: var(--mu, #4b586e);
+  color: #4b586e !important;
   font-size: 14.5px;
-  font-weight: 500;
+  font-weight: 500 !important;
 }
 
 html body #lg#lg#lg .fl input:focus + label,
@@ -167,16 +235,16 @@ html body #lg#lg#lg .fl input:not(:placeholder-shown) + label,
 html body #lg#lg#lg .fl input:-webkit-autofill + label {
   top: 9px;
   font-size: 11.5px;
-  font-weight: 600;
+  font-weight: 600 !important;
   letter-spacing: .02em;
 }
 
 html body #lg#lg#lg .fl input:focus + label {
-  color: var(--ac, var(--brand, #0f2a4a));
+  color: #0f2a4a !important;
 }
 
 html body #lg#lg#lg .fl.pw input {
-  padding-right: 74px;
+  padding-right: 74px !important;
 }
 
 html body #lg#lg#lg .fl.pw button {
@@ -184,23 +252,26 @@ html body #lg#lg#lg .fl.pw button {
   top: 50%;
   right: 9px;
   transform: translateY(-50%);
-  padding: 6px 9px;
-  border: 0;
-  border-radius: 7px;
-  background: transparent;
-  color: var(--ac, var(--brand, #0f2a4a));
-  font-size: 12.5px;
-  font-weight: 600;
+  min-height: 0 !important;
+  padding: 6px 9px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: #0f2a4a !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
   cursor: pointer;
   transition: background-color .16s ease;
 }
 
 html body #lg#lg#lg .fl.pw button:hover {
-  background: color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 11%, transparent);
+  background: rgba(15, 42, 74, .11) !important;
+  color: #0f2a4a !important;
 }
 
 html body #lg#lg#lg .fl.pw button:focus-visible {
-  outline: 2px solid var(--ac, var(--brand, #0f2a4a));
+  outline: 2px solid #0f2a4a !important;
   outline-offset: 1px;
 }
 
@@ -210,9 +281,9 @@ html body #lg#lg#lg label.lgsv {
   align-items: center;
   gap: 10px;
   margin: 2px 0 18px;
-  color: var(--mu, #4b586e);
-  font-size: 13.5px;
-  font-weight: 400;
+  color: #4b586e !important;
+  font-size: 13.5px !important;
+  font-weight: 400 !important;
   cursor: pointer;
   user-select: none;
 }
@@ -223,20 +294,20 @@ html body #lg#lg#lg label.lgsv input {
   height: 17px;
   min-width: 17px;
   margin: 0;
-  accent-color: var(--ac, var(--brand, #0f2a4a));
+  accent-color: #0f2a4a !important;
   cursor: pointer;
 }
 
 html body #lg#lg#lg label.lgsv input:focus-visible {
-  outline: 2px solid var(--ac, var(--brand, #0f2a4a));
+  outline: 2px solid #0f2a4a !important;
   outline-offset: 2px;
 }
 
 /* ---------- Error message (hidden until there is something to say) ---------- */
 html body #lg#lg#lg .er {
   margin: 0 0 14px;
-  color: var(--er, #b91c1c);
-  font-size: 13px;
+  color: #b91c1c !important;
+  font-size: 13px !important;
   line-height: 1.45;
 }
 
@@ -246,52 +317,46 @@ html body #lg#lg#lg .er:empty {
 
 html body #lg#lg#lg .er:not(:empty) {
   padding: 10px 12px;
-  border: 1px solid color-mix(in srgb, var(--er, #b91c1c) 34%, var(--card, #ffffff));
-  border-radius: 9px;
-  background: color-mix(in srgb, var(--er, #b91c1c) 10%, var(--card, #ffffff));
+  border: 1px solid rgba(185, 28, 28, .34) !important;
+  border-radius: 9px !important;
+  background: rgba(185, 28, 28, .08) !important;
 }
 
 /* ---------- Primary button ---------- */
 html body #lg#lg#lg .go {
   width: 100%;
   height: 50px;
-  min-height: 50px;
+  min-height: 50px !important;
   margin: 0;
-  border: 1px solid var(--acb, var(--brand, #0f2a4a)) !important;
-  border-radius: calc(var(--ds-r-ctl, 8px) + 2px);
-  background: linear-gradient(
-    180deg,
-    color-mix(in srgb, var(--acb, var(--brand, #0f2a4a)) 84%, #ffffff) 0%,
-    var(--acb, var(--brand, #0f2a4a)) 100%
-  ) !important;
-  color: #fff !important;
-  font-size: 15px;
-  font-weight: 600;
-  letter-spacing: .01em;
+  border: 1px solid #0f2a4a !important;
+  border-radius: 10px !important;
+  background: linear-gradient(180deg, #354c67 0%, #0f2a4a 100%) !important;
+  color: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 600 !important;
+  letter-spacing: .01em !important;
   cursor: pointer;
-  box-shadow: 0 6px 14px -6px color-mix(in srgb, var(--acb, var(--brand, #0f2a4a)) 62%, transparent),
-              inset 0 1px 0 rgba(255, 255, 255, .18);
+  box-shadow: 0 6px 14px -6px rgba(15, 42, 74, .62),
+              inset 0 1px 0 rgba(255, 255, 255, .18) !important;
   transition: background .16s ease, transform .16s ease, box-shadow .16s ease;
 }
 
 html body #lg#lg#lg .go:hover:not(:disabled) {
-  background: linear-gradient(
-    180deg,
-    var(--acb, var(--brand, #0f2a4a)) 0%,
-    color-mix(in srgb, var(--acb, var(--brand, #0f2a4a)) 82%, #000000) 100%
-  ) !important;
-  box-shadow: 0 10px 20px -8px color-mix(in srgb, var(--acb, var(--brand, #0f2a4a)) 68%, transparent),
-              inset 0 1px 0 rgba(255, 255, 255, .18);
+  background: linear-gradient(180deg, #0f2a4a 0%, #0c223c 100%) !important;
+  border-color: #0c223c !important;
+  color: #ffffff !important;
+  box-shadow: 0 10px 20px -8px rgba(15, 42, 74, .68),
+              inset 0 1px 0 rgba(255, 255, 255, .18) !important;
   transform: translateY(-1px);
 }
 
 html body #lg#lg#lg .go:active:not(:disabled) {
   transform: translateY(0);
-  box-shadow: 0 3px 8px -4px color-mix(in srgb, var(--acb, var(--brand, #0f2a4a)) 60%, transparent);
+  box-shadow: 0 3px 8px -4px rgba(15, 42, 74, .6) !important;
 }
 
 html body #lg#lg#lg .go:focus-visible {
-  outline: 3px solid color-mix(in srgb, var(--ac, var(--brand, #0f2a4a)) 38%, transparent);
+  outline: 3px solid rgba(15, 42, 74, .38) !important;
   outline-offset: 2px;
 }
 
@@ -308,10 +373,10 @@ html body #lg#lg#lg .login-security {
   gap: 7px;
   margin: 24px 0 0;
   padding-top: 18px;
-  border-top: 1px solid var(--bd, #dce3ec);
-  color: var(--mu, #4b586e);
-  font-size: 12px;
-  font-weight: 400;
+  border-top: 1px solid #dce3ec !important;
+  color: #4b586e !important;
+  font-size: 12px !important;
+  font-weight: 400 !important;
   line-height: 1.4;
   text-align: center;
 }
@@ -325,7 +390,7 @@ html body #lg#lg#lg .login-security::before {
   flex: none;
   width: 13px;
   height: 13px;
-  background: var(--ac, var(--brand, #0f2a4a));
+  background: #0f2a4a !important;
   -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
   mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='4' y='11' width='16' height='10' rx='2'/%3E%3Cpath d='M8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E") center / contain no-repeat;
 }
@@ -333,61 +398,12 @@ html body #lg#lg#lg .login-security::before {
 html body #lg#lg#lg .vr-ver-lg {
   margin: 10px 0 0;
   padding: 0;
-  color: var(--mu, #4b586e);
+  color: #4b586e !important;
   opacity: .78;
-  font-size: 11px;
-  font-weight: 400;
+  font-size: 11px !important;
+  font-weight: 400 !important;
   letter-spacing: .02em;
   text-align: center;
-}
-
-/* ---------- Dark Mode optical calibration ---------- */
-html[data-theme="dark"] body #lg#lg#lg {
-  background:
-    radial-gradient(920px 540px at 12% -8%, color-mix(in srgb, var(--ac, #60a5fa) 16%, transparent), transparent 62%),
-    radial-gradient(780px 500px at 108% 108%, color-mix(in srgb, var(--lg2, #1d4ed8) 18%, transparent), transparent 60%),
-    radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--tx, #f0f4fa) 7%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
-    var(--bg, #090e18);
-}
-
-html[data-theme="dark"] body #lg#lg#lg .lc {
-  box-shadow: 0 2px 6px rgba(0, 0, 0, .45),
-              0 18px 40px -12px rgba(0, 0, 0, .62),
-              0 36px 76px -24px rgba(0, 0, 0, .72);
-}
-
-html[data-theme="dark"] body #lg#lg#lg .fl input {
-  background: color-mix(in srgb, var(--tx, #f0f4fa) 4.5%, var(--card, #111827));
-}
-
-html[data-theme="dark"] body #lg#lg#lg .fl input:focus,
-html[data-theme="dark"] body #lg#lg#lg .fl input:focus-visible {
-  background: color-mix(in srgb, var(--tx, #f0f4fa) 6.5%, var(--card, #111827));
-}
-
-@media (prefers-color-scheme: dark) {
-  html:not([data-theme="light"]) body #lg#lg#lg {
-    background:
-      radial-gradient(920px 540px at 12% -8%, color-mix(in srgb, var(--ac, #60a5fa) 16%, transparent), transparent 62%),
-      radial-gradient(780px 500px at 108% 108%, color-mix(in srgb, var(--lg2, #1d4ed8) 18%, transparent), transparent 60%),
-      radial-gradient(circle at 1px 1px, color-mix(in srgb, var(--tx, #f0f4fa) 7%, transparent) 1px, transparent 1.4px) 0 0 / 22px 22px,
-      var(--bg, #090e18);
-  }
-
-  html:not([data-theme="light"]) body #lg#lg#lg .lc {
-    box-shadow: 0 2px 6px rgba(0, 0, 0, .45),
-                0 18px 40px -12px rgba(0, 0, 0, .62),
-                0 36px 76px -24px rgba(0, 0, 0, .72);
-  }
-
-  html:not([data-theme="light"]) body #lg#lg#lg .fl input {
-    background: color-mix(in srgb, var(--tx, #f0f4fa) 4.5%, var(--card, #111827));
-  }
-
-  html:not([data-theme="light"]) body #lg#lg#lg .fl input:focus,
-  html:not([data-theme="light"]) body #lg#lg#lg .fl input:focus-visible {
-    background: color-mix(in srgb, var(--tx, #f0f4fa) 6.5%, var(--card, #111827));
-  }
 }
 
 /* ---------- Small screens ---------- */
@@ -402,11 +418,11 @@ html[data-theme="dark"] body #lg#lg#lg .fl input:focus-visible {
     height: auto;
     min-height: 0;
     padding: 32px 22px 22px;
-    border-radius: 14px;
+    border-radius: 14px !important;
   }
 
   html body #lg#lg#lg .lw {
-    font-size: 25px;
+    font-size: 25px !important;
   }
 }
 
