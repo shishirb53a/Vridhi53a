@@ -38,6 +38,19 @@ assert.ok(
   fsCss.includes('.vr-rpt-client') && fsCss.includes('select.vr-rpt-client-sel') && maxCss.includes('html body .vr-rpt-client'),
   'Responsive and print-hide styles exist for .vr-rpt-client'
 );
+const famJs = fs.readFileSync(path.join(root, 'modules', 'family-management', 'family-management.js'), 'utf8');
+assert.ok(
+  appJs.includes("const clientSel=(UI.tab==='Dashboard'||UI.tab==='Holdings')?(window.gppClientSelectHTML?gppClientSelectHTML():") &&
+  appJs.includes('<div class="dz-hr">${window.gppClientSelectHTML?gppClientSelectHTML():') &&
+  appJs.includes('const clientSel=window.gppClientSelectHTML?gppClientSelectHTML():') &&
+  appJs.includes('<div class="hd-top-right"><span class="hd-kicker">PORTFOLIO <span aria-hidden="true">/</span> HOLDING DETAILS</span>${window.gppClientSelectHTML?gppClientSelectHTML():\'\'}</div>') &&
+  appJs.includes('<div class="rph gp-family-head"><div><h1>Family Info</h1></div>${window.gppClientSelectHTML?gppClientSelectHTML():\'\'}</div>'),
+  'app.js renders inline client dropdown across Dashboard (normal & empty), Holdings (table, empty & detail), and Family Info'
+);
+assert.ok(
+  !famJs.includes('gppClientSelectHTML') && !famJs.includes('vr-rpt-gpp-client'),
+  'family-management.js stays free of Goal Planner client selector so Settings > Family is unaffected'
+);
 
 /* ---------- 2. Goal Planner Monthly Projection client switching ---------- */
 {
@@ -109,8 +122,9 @@ assert.ok(
   assert.ok(selHtml.includes('id="vr-rpt-gpp-client"'), 'Renders Goal Planner report client dropdown');
   assert.ok(selHtml.includes('<option value="deepak" selected>Deepak</option>'), 'Active client is selected');
   assert.ok(selHtml.includes('<option value="meera">Meera</option>'), 'Other clients are listed');
+  assert.strictEqual(portal.__gppLazy, true, 'gppClientSelectHTML keeps drawer portal lazy (0 eager calc calls)');
 
-  // Switch from deepak -> meera
+  // Switch from deepak -> meera while on Reports > Monthly Projection
   const target = {
     value: 'meera',
     matches: sel => sel === '[data-gpp-report-client]'
@@ -127,20 +141,48 @@ assert.ok(
   assert.strictEqual(portal.__gppLazy, true, 'Marks client drawer lazy instead of eagerly rebuilding');
   assert.ok(toasts.some(t => t.includes('Meera')), 'Shows switch confirmation toast');
 
-  // Re-selecting already-active client must be a complete no-op
-  listeners.change.forEach(fn => fn({ target: { value: 'meera', matches: sel => sel === '[data-gpp-report-client]' } }));
-  assert.strictEqual(saves, 1, 'Re-selecting active client does not call save()');
-  assert.strictEqual(renders, 1, 'Re-selecting active client does not call render()');
+  // Switch while on Holdings detail view -> stays on Holdings and clears UI.hv / UI.hpMenu / UI.q
+  UI.tab = 'Holdings';
+  UI.hv = 1;
+  UI.hpMenu = 1;
+  UI.q = 'debt';
+  listeners.change.forEach(fn => fn({ target: { value: 'deepak', matches: sel => sel === '[data-gpp-report-client]' } }));
+  assert.strictEqual(S.gpp.active, 'deepak', 'Switched back to deepak from Holdings detail');
+  assert.strictEqual(UI.tab, 'Holdings', 'Stays on Holdings tab');
+  assert.strictEqual(UI.hv, null, 'Clears holding detail view id on client switch');
+  assert.strictEqual(UI.hpMenu, null, 'Clears open holding action menu on client switch');
+  assert.strictEqual(UI.q, '', 'Clears holdings search query on client switch');
+  assert.strictEqual(saves, 2, 'Calls save() once for Holdings switch');
+  assert.strictEqual(renders, 2, 'Calls render() once for Holdings switch');
 
-  // Read-only viewer can switch clients without triggering save()
+  // Switch while on Family Info -> stays on Family and resets UI.fq / UI.frl
+  UI.tab = 'Family';
+  UI.fq = 'son';
+  UI.frl = 'Child';
+  listeners.change.forEach(fn => fn({ target: { value: 'meera', matches: sel => sel === '[data-gpp-report-client]' } }));
+  assert.strictEqual(S.gpp.active, 'meera', 'Switched to meera from Family Info');
+  assert.strictEqual(UI.tab, 'Family', 'Stays on Family tab');
+  assert.strictEqual(UI.fq, '', 'Resets Family search query on client switch');
+  assert.strictEqual(UI.frl, 'All', 'Resets Family relationship filter on client switch');
+  assert.strictEqual(saves, 3, 'Calls save() once for Family Info switch');
+  assert.strictEqual(renders, 3, 'Calls render() once for Family Info switch');
+
+  // Re-selecting already-active client must be a complete no-op
+  UI.tab = 'Dashboard';
+  listeners.change.forEach(fn => fn({ target: { value: 'meera', matches: sel => sel === '[data-gpp-report-client]' } }));
+  assert.strictEqual(saves, 3, 'Re-selecting active client does not call save()');
+  assert.strictEqual(renders, 3, 'Re-selecting active client does not call render()');
+
+  // Read-only viewer can switch clients on Dashboard without triggering save()
   ctx.VR_PROD = true;
   ctx.VRSB = {};
   ctx.VR_ACCESS = { permissions: ['read_data'] };
   ctx.__vrReportCalcCache = { stale: true };
   listeners.change.forEach(fn => fn({ target: { value: 'deepak', matches: sel => sel === '[data-gpp-report-client]' } }));
   assert.strictEqual(S.gpp.active, 'deepak', 'Read-only viewer switches active client in memory');
-  assert.strictEqual(saves, 1, 'Read-only viewer does not call save()');
-  assert.strictEqual(renders, 2, 'Read-only viewer re-renders report with selected client');
+  assert.strictEqual(UI.tab, 'Dashboard', 'Stays on Dashboard tab');
+  assert.strictEqual(saves, 3, 'Read-only viewer does not call save()');
+  assert.strictEqual(renders, 4, 'Read-only viewer re-renders Dashboard with selected client');
   assert.strictEqual(ctx.__vrReportCalcCache, null, 'Read-only switch clears calculation cache');
 }
 

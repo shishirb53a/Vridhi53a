@@ -1354,18 +1354,21 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   }
 }
 
-/* Inline Report Header Client Selector (Monthly Portfolio Projection & Retirement Planner Year-by-Year) */
-html body #m .rph2[data-rpx] .vr-rpt-client {
+/* Inline Header Client Selector (Reports, Dashboard, Holdings, Family Info) */
+html body #m .vr-rpt-client {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   flex: 0 1 auto;
   min-width: 0;
   max-width: 100%;
+}
+
+html body #m .rph2[data-rpx] .vr-rpt-client {
   margin-right: 4px;
 }
 
-html body #m .rph2[data-rpx] .vr-rpt-client-l {
+html body #m .vr-rpt-client-l {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -1376,7 +1379,7 @@ html body #m .rph2[data-rpx] .vr-rpt-client-l {
   flex: none;
 }
 
-html body #m .rph2[data-rpx] select.vr-rpt-client-sel {
+html body #m select.vr-rpt-client-sel {
   height: 34px !important;
   min-height: 34px !important;
   min-width: 136px;
@@ -1394,13 +1397,60 @@ html body #m .rph2[data-rpx] select.vr-rpt-client-sel {
   cursor: pointer;
 }
 
-html body #m .rph2[data-rpx] select.vr-rpt-client-sel:hover {
+html body #m select.vr-rpt-client-sel:hover {
   border-color: var(--ds-accent-border, var(--ac)) !important;
 }
 
-html body #m .rph2[data-rpx] select.vr-rpt-client-sel:focus-visible {
+html body #m select.vr-rpt-client-sel:focus-visible {
   outline: 2px solid var(--ds-accent, var(--ac)) !important;
   outline-offset: 2px !important;
+}
+
+/* Goal Planner page-header containers hosting .vr-rpt-client */
+html body #m .hp-head-right select.vr-rpt-client-sel,
+html body #m #dsh .dz-hero .dz-hr select.vr-rpt-client-sel,
+html body #m .gp-family-head select.vr-rpt-client-sel {
+  height: 36px !important;
+  min-height: 36px !important;
+}
+
+html body #m .gp-family-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+html body #m .hd-top-right {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 12px;
+  flex-wrap: wrap;
+  min-width: 0;
+  max-width: 100%;
+}
+
+@media (max-width: 720px) {
+  html body #m #dsh .dz-hero .dz-hr .vr-rpt-client,
+  html body #m .gp-profile-banner .gp-pb-acts .vr-rpt-client,
+  html body #m .gp-family-head .vr-rpt-client {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  html body #m #dsh .dz-hero .dz-hr select.vr-rpt-client-sel,
+  html body #m .gp-profile-banner .gp-pb-acts select.vr-rpt-client-sel,
+  html body #m .gp-family-head select.vr-rpt-client-sel {
+    flex: 1 1 auto;
+    min-width: 0;
+    max-width: none;
+    width: 100% !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    font-size: 14px !important;
+  }
 }
 
 @media (max-width: 640px) {
@@ -1408,15 +1458,31 @@ html body #m .rph2[data-rpx] select.vr-rpt-client-sel:focus-visible {
     flex-wrap: wrap;
   }
 
+  html body #m .rph2[data-rpx] .vr-rpt-client,
+  html body #m .hp-head-right .vr-rpt-client,
+  html body #m .hd-top-right {
+    width: 100%;
+    flex: 1 1 100%;
+  }
+
   html body #m .rph2[data-rpx] .vr-rpt-client {
     order: 3;
-    flex: 1 1 100%;
     margin-right: 0;
     margin-top: 6px;
     gap: 8px;
   }
 
-  html body #m .rph2[data-rpx] select.vr-rpt-client-sel {
+  html body #m .hd-top-right {
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  html body #m .hd-top-right .vr-rpt-client {
+    flex: 1 1 100%;
+    width: 100%;
+  }
+
+  html body #m select.vr-rpt-client-sel {
     flex: 1 1 auto;
     min-width: 0;
     max-width: none;
@@ -1430,7 +1496,7 @@ html body #m .rph2[data-rpx] select.vr-rpt-client-sel:focus-visible {
 @media print {
   html body #m .mp-card .mp-ctrl-bar,
   html body #m .hz-report-card .hz-ctrl-bar,
-  html body #m .rph2[data-rpx] .vr-rpt-client {
+  html body #m .vr-rpt-client {
     display: none !important;
   }
 }

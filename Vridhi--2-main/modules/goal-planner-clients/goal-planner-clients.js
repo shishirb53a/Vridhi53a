@@ -44,7 +44,7 @@ const fresh=(n,opts)=>{
   const start=d.start,end=horizonEnd(start,age,ret);
   return{members:[MB(1,n,'Self',age)],start:start,end:end,ret:ret,retP:ret,hor:d.hor,goal:goal,link:false,grat:{basic:0,svc:0,rem:0,cap:0},policies:[],assets:[]};
 };
-function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;if(typeof window.vrClearRrDomCache==='function')window.vrClearRrDomCache();if(isReadOnly()){window.__vrReportCalcCache=null}else{save()}render();return true}
+function sw(id,tab){const P=ensure();if(!P||!Object.prototype.hasOwnProperty.call(P.profiles,id))return false;window.gppSync();P.active=id;Object.assign(S,JSON.parse(JSON.stringify(P.profiles[id].d)));UI.q='';UI.cat='All';UI.sel=null;UI.hv=null;UI.hpMenu=null;UI.fq='';UI.frl='All';UI.rq='';UI.rsel=undefined;UI.rcl=undefined;if(tab)UI.tab=tab;if(typeof window.vrClearRrDomCache==='function')window.vrClearRrDomCache();if(isReadOnly()){window.__vrReportCalcCache=null}else{save()}render();return true}
 function add(name,opts){const P=ensure(),n=nm(name);if(!P)return'Could not add the person.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(Object.keys(P.profiles).length>=MAXP)return'You can keep up to '+MAXP+' people.';if(taken(n,P))return'A person with this name already exists.';const parsed=parseAddProfile(opts);if(!parsed.ok)return parsed.err;const id=uid(n,P);window.gppSync();P.profiles[id]={name:n,d:fresh(n,parsed),created:Date.now()};sw(id,'Holdings');return''}
 function ren(id,name){const P=ensure(),n=nm(name);if(!P||!P.profiles[id])return'Could not rename.';if(isReadOnly())return'This account has read-only access.';if(!n)return'Enter a name.';if(taken(n,P,id))return'A person with this name already exists.';P.profiles[id].name=n;save();render();return''}
 function dup(id){if(isReadOnly()){toast('This account has read-only access.');return null}const P=ensure();if(!P||!P.profiles[id]||Object.keys(P.profiles).length>=MAXP)return null;window.gppSync();const src=P.profiles[id];let n=nm(src.name+' (copy)'),i=2;while(taken(n,P))n=nm(src.name).slice(0,24)+' (copy '+i+++')';P.profiles[uid(n,P)]={name:n,d:JSON.parse(JSON.stringify(src.d)),created:Date.now()};save();render();return n}
@@ -91,6 +91,7 @@ window.gppDashClient=function(){
 window.gppClientSelectHTML=function(){
   const clients=list();
   if(!clients.length)return'';
+  ensurePortalLazy();
   const opts=clients.map(p=>'<option value="'+esc(p.id)+'"'+(p.active?' selected':'')+'>'+esc(displayName(p.name))+'</option>').join('');
   return'<div class="vr-rpt-client"><label class="vr-rpt-client-l" for="vr-rpt-gpp-client">'+esc(translate('Client'))+'</label><select id="vr-rpt-gpp-client" class="vr-rpt-client-sel" data-gpp-report-client aria-label="'+esc(translate('Client'))+'">'+opts+'</select></div>';
 };
