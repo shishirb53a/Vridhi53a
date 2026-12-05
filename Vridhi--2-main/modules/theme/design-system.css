@@ -608,7 +608,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
   #rp-max, #hy-max, #fh-max, .st-max-btn,
   #csv, #hzcsv, #savcsv, #entcsv,
   .rp-pdf, .hy-pdf, .fh-pdf, .st-pdf-btn,
-  [data-hyx], #fh-hx, #fh-close
+  [data-hyx], #fh-hx
 ) {
   display: inline-flex;
   align-items: center;
@@ -652,7 +652,7 @@ html:not([data-minimal-theme="true"])[data-skin="enterprise"][lang][data-font]:n
   #rp-max, #hy-max, #fh-max, .st-max-btn,
   #csv, #hzcsv, #savcsv, #entcsv,
   .rp-pdf, .hy-pdf, .fh-pdf, .st-pdf-btn,
-  [data-hyx], #fh-hx, #fh-close
+  [data-hyx], #fh-hx
 ):hover:not(:disabled) {
   border-color: var(--ds-accent-border) !important;
   background: var(--ds-accent-soft) !important;

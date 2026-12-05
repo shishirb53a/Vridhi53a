@@ -1175,7 +1175,6 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   button.st-pdf-btn,
   button[data-hyx],
   button#fh-hx,
-  button#fh-close,
   #vp-pg .vp-h[data-rpx] button.vr-ib,
   .st-root .st-scen-actions button.st-csv-btn,
   .st-root .st-scen-actions button.st-pdf-btn,
@@ -1216,8 +1215,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   button.fh-pdf,
   button.st-pdf-btn,
   button[data-hyx],
-  button#fh-hx,
-  button#fh-close
+  button#fh-hx
 )::before {
   content: none !important;
   display: none !important;
@@ -1240,8 +1238,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   button.fh-pdf,
   button.st-pdf-btn,
   button[data-hyx],
-  button#fh-hx,
-  button#fh-close
+  button#fh-hx
 ) svg {
   width: 16px !important;
   height: 16px !important;
@@ -1554,8 +1551,7 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
     button.fh-pdf,
     button.st-pdf-btn,
     button[data-hyx],
-    button#fh-hx,
-    button#fh-close
+    button#fh-hx
   ) {
     width: 36px !important;
     min-width: 36px !important;

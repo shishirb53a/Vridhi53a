@@ -20,7 +20,18 @@ html body dialog.hf.fh .fh-wzt{flex-wrap:nowrap;overflow-x:auto;overscroll-behav
 html body dialog.hf.fh .fh-wzt::-webkit-scrollbar{display:none}
 html body dialog.hf.fh .fh-wzt button{flex:0 0 auto;scroll-snap-align:start;padding:0 12px;white-space:nowrap;font-size:12px;line-height:1.2}
 html body dialog.hf.fh .fh-sub button{white-space:nowrap}
-html body dialog.hf.fh .tb button{white-space:normal;line-height:1.15}
+html body dialog.hf.fh #fh .tb{display:flex;flex-wrap:nowrap;align-items:center;justify-content:stretch;gap:10px}
+html body dialog.hf.fh #fh .tb button{flex:1 1 0 !important;width:auto !important;min-width:0 !important;max-width:none !important;height:44px !important;min-height:44px !important;margin:0 !important;padding:0 16px !important;border-radius:var(--ds-r-ctl,8px) !important;border:1px solid var(--ds-accent,var(--ac)) !important;background:var(--ds-accent,var(--ac)) !important;color:var(--ds-accent-on,var(--on,#fff)) !important;box-shadow:0 1px 2px color-mix(in srgb,var(--ds-accent,var(--ac)) 30%,transparent) !important;font-size:14px !important;font-weight:650 !important;line-height:1.15 !important;white-space:nowrap !important;text-align:center}
+html body dialog.hf.fh #fh .tb button:hover:not(:disabled){background:color-mix(in srgb,var(--ds-accent,var(--ac)) 88%,#000) !important;border-color:color-mix(in srgb,var(--ds-accent,var(--ac)) 88%,#000) !important;color:var(--ds-accent-on,var(--on,#fff)) !important;box-shadow:0 4px 12px -2px color-mix(in srgb,var(--ds-accent,var(--ac)) 36%,transparent) !important}
+html[data-ubt="soft"] body dialog.hf.fh #fh .tb button{background:var(--ds-accent-mid,color-mix(in srgb,var(--ac) 16%,var(--card))) !important;color:var(--ds-accent,var(--ac)) !important;border-color:var(--ds-accent-border,color-mix(in srgb,var(--ac) 34%,var(--card))) !important;box-shadow:none !important}
+html[data-ubt="soft"] body dialog.hf.fh #fh .tb button:hover:not(:disabled){background:color-mix(in srgb,var(--ds-accent,var(--ac)) 24%,var(--card)) !important;color:var(--ds-accent,var(--ac)) !important}
+html[data-ubt="outline"] body dialog.hf.fh #fh .tb button{background:transparent !important;color:var(--ds-accent,var(--ac)) !important;border:1.5px solid var(--ds-accent,var(--ac)) !important;box-shadow:none !important}
+html[data-ubt="outline"] body dialog.hf.fh #fh .tb button:hover:not(:disabled){background:var(--ds-accent-soft,color-mix(in srgb,var(--ac) 10%,var(--card))) !important;color:var(--ds-accent,var(--ac)) !important}
+html body dialog.hf.fh #fh .tb button:disabled{opacity:.45 !important;cursor:not-allowed !important;box-shadow:none !important;transform:none !important}
+@media (max-width:640px){
+ html body dialog.hf.fh #fh .tb{gap:8px !important;flex-wrap:nowrap !important}
+ html body dialog.hf.fh #fh .tb button{padding:0 10px !important;font-size:13.5px !important}
+}
 html body dialog.hf.fh .wzt button:focus-visible,html body dialog.hf.fh .tb button:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
 .fh-note{margin:0 0 10px;font-size:12px;line-height:1.45;color:var(--mu)}
 .fh-lede{margin:0 0 8px;font-size:12px;line-height:1.45;color:var(--mu)}

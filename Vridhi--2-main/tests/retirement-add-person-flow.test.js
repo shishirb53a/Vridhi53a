@@ -734,4 +734,58 @@ function buildValidPlan(FHE, overrides) {
   assert.strictEqual(env.counts.renderCount, rendersRightAfterSubmit + 1, 'Wizard close cleanup runs render() once on actual close');
 })();
 
-console.log('  ok   Add Person -> Create opens Create Your Retirement Planner pop-up without pre-populated dashboard defaults (cancel, reload, finish, existing client, mobile, and async close verified)');
+(function testWizardFooterBackAndCancel() {
+  const root = path.join(__dirname, '..');
+  const uiSrc = fs.readFileSync(path.join(root, 'modules/retirement-planner/ui.js'), 'utf8');
+  const dsCss = fs.readFileSync(path.join(root, 'modules/theme/design-system.css'), 'utf8');
+  const fsCss = fs.readFileSync(path.join(root, 'modules/reports/financial-statement.css'), 'utf8');
+  const uiCss = fs.readFileSync(path.join(root, 'modules/retirement-planner/ui.css'), 'utf8');
+
+  assert.ok(
+    uiSrc.includes('<div class="tb"><button type="button" id="fh-close">Cancel</button><button type="button" id="fh-back">Back</button><button type="button" id="fh-edit" hidden>Edit inputs</button><button type="button" class="p" id="fh-next">Continue</button>'),
+    'Retirement Planner pop-up footer renders Cancel, Back, Continue in exact order'
+  );
+  assert.ok(
+    !/id="fh-close"[^>]*vr-ib-close/.test(uiSrc),
+    'Footer Cancel button (#fh-close) does not use icon-only vr-ib-close class or X SVG'
+  );
+  assert.ok(
+    !dsCss.includes('#fh-close') && !fsCss.includes('#fh-close'),
+    'design-system.css and financial-statement.css exclude #fh-close from square icon-only button rules'
+  );
+  assert.ok(
+    uiCss.includes('dialog.hf.fh #fh .tb button{flex:1 1 0 !important') &&
+    uiCss.includes('height:44px !important') &&
+    uiCss.includes('background:var(--ds-accent,var(--ac)) !important'),
+    'ui.css enforces identical size, theme, and colour across Cancel, Back, and Continue buttons'
+  );
+
+  const env = createHarness({
+    fh: null,
+    fhp: { active: 'shishir', profiles: { shishir: { name: 'Shishir', v: null, t: 0, rep: 0, created: 1 } } },
+    assets: [],
+    members: [{ id: 1, name: 'Shishir', role: 'Self', age: 48 }],
+    policies: []
+  });
+  env.ctx.fhOpen('status');
+  assert.strictEqual(env.dg.open, true, 'Wizard opens on Step 1');
+  const footerBtns = env.dg.querySelectorAll('.tb button');
+  assert.deepStrictEqual(
+    footerBtns.slice(0, 2).map(b => b.id),
+    ['fh-close', 'fh-back'],
+    'Footer DOM order begins with Cancel (#fh-close) then Back (#fh-back)'
+  );
+  const cancelBtn = env.dg.querySelector('#fh-close');
+  const backBtn = env.dg.querySelector('#fh-back');
+  const nextBtn = env.dg.querySelector('#fh-next');
+  assert.ok(cancelBtn && backBtn && nextBtn, 'Cancel, Back, and Continue buttons exist in pop-up footer');
+  assert.strictEqual(cancelBtn.textContent, 'Cancel', 'First button is labeled Cancel');
+  assert.strictEqual(backBtn.textContent, 'Back', 'Second button is labeled Back');
+  assert.strictEqual(nextBtn.textContent, 'Continue', 'Third button is labeled Continue');
+  assert.strictEqual(backBtn.disabled, true, 'Back is disabled on Step 1');
+
+  cancelBtn.click();
+  assert.strictEqual(env.dg.open, false, 'Clicking Cancel (#fh-close) closes the Retirement Planner pop-up');
+})();
+
+console.log('  ok   Add Person -> Create opens Create Your Retirement Planner pop-up without pre-populated dashboard defaults (cancel, reload, finish, existing client, mobile, async close, and Cancel/Back/Continue footer verified)');
