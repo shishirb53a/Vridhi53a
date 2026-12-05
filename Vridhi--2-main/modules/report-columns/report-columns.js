@@ -13,7 +13,7 @@ vdate:{name:'Holding',val:'Value on date',cat:'Category',pct:'% of total',basis:
 var NAME={year:'Annual Portfolio Projection',month:'Monthly Portfolio Projection',int:'Interest & Income Statement',vdate:'Value on Date'};
 var CL={year:{'Blended ROI':'roi','Yearly income':'int','Monthly income':'mi','Policy payouts':'pay','Total income':'ti','Amount deposited':'add','Yearly change':'chg'},
 month:{'Blended ROI':'roi','Amount deposited':'add','Interest earned':'int','Policy payout':'pay','Total income':'ti','Monthly change':'chg'},
-int:{'Opening balance':'open','Additions':'add','Interest earned':'int','Monthly income':'mi','Yield on opening':'roi','Closing balance':'close'}};
+int:{'Opening balance':'open','Additions':'add','Interest earned':'int','Monthly income':'mi','Yield on opening':'roi','Closing balance':'close','Year end balance':'close'}};
 var CK='fwt4-cols'+(window.__UK?'-'+window.__UK:''),P={};
 try{P=JSON.parse(localStorage.getItem(CK)||'{}')||{}}catch(e){P={}}
 /* Column ORDER, chosen in Settings > Report columns. DEFORD = the movable columns left to right as the report draws them;

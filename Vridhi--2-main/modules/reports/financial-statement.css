@@ -1196,7 +1196,8 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .hz-card,
   .st-mcard,
   .ent-cards .vr-scd,
-  .vod-cards .vr-scd
+  .vod-cards .vr-scd,
+  #rr .rc details.yc:not(.a):not(.sel)
 ) {
   background: var(--ds-surface) !important;
   border: 1px solid var(--ds-border) !important;
@@ -1204,11 +1205,21 @@ html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   box-shadow: var(--ds-sh-xs) !important;
 }
 
+html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body #rr .rc details.yc.sel {
+  background: var(--ds-accent-soft) !important;
+  border: 1px solid var(--ds-accent) !important;
+  border-radius: var(--ds-r-box) !important;
+  box-shadow: 0 0 0 2px var(--ds-ring) !important;
+}
+
 html[data-skin="enterprise"][lang][data-font]:not(.x):not(.x):not(.x) body :is(
   .hz-cr span:last-child,
   .st-mkv b,
   .vod-cards .vr-scd dd,
-  .vod-cards .vr-scd summary > em
+  .vod-cards .vr-scd summary > em,
+  #rr .rc details.yc summary,
+  #rr .rc details.yc .kv b,
+  table.rt.rs td
 ) {
   font-variant-numeric: tabular-nums lining-nums !important;
 }

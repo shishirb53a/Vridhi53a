@@ -164,7 +164,8 @@ test('Monthly Portfolio Projection consolidates filters and toolbar into one sco
 
   ctx.UI.rv = 'int';
   const intHtml = ctx.rep();
-  assert.ok(!intHtml.includes('mp-card') && !intHtml.includes('mp-ctrl-bar'), 'Interest & Income stays uncoupled from Monthly Projection control bar');
+  assert.ok(intHtml.includes('class="card mp-card"'), 'Interest & Income card includes mp-card class');
+  assert.ok(intHtml.includes('<div class="mp-ctrl-bar"><div class="msds">DROPS</div>') && intHtml.includes('</div>\n<div id="rr" class="mw"'), 'Interest & Income wraps .msds and .tb inside .mp-ctrl-bar and uses #rr.mw viewport');
 
   let renderCalls = 0;
   let filterCalls = 0;
@@ -199,6 +200,122 @@ test('Monthly Portfolio Projection consolidates filters and toolbar into one sco
   changeListeners[0]({ target: { dataset: { rck: 'chg' }, checked: true } });
   assert.strictEqual(filterCalls, 2, 'Monthly COLUMNS checkbox toggle uses surgical vrUpdateReportFilters');
   assert.strictEqual(renderCalls, 0, 'Monthly COLUMNS checkbox toggle avoids full page render()');
+
+  rcCtx.UI.rv = 'int';
+  rcCtx.window.__colsAct('all');
+  assert.strictEqual(filterCalls, 3, 'Interest & Income COLUMNS Show all uses surgical vrUpdateReportFilters');
+  assert.strictEqual(renderCalls, 0, 'Interest & Income COLUMNS Show all avoids full page render()');
+
+  changeListeners[0]({ target: { dataset: { rck: 'age' }, checked: true } });
+  assert.strictEqual(filterCalls, 4, 'Interest & Income COLUMNS checkbox toggle uses surgical vrUpdateReportFilters');
+  assert.strictEqual(renderCalls, 0, 'Interest & Income COLUMNS checkbox toggle avoids full page render()');
+});
+
+test('Interest & Income Statement enforces viewport-aware rendering, tooltips, caching, and lazy mobile cards', () => {
+  const vm = require('vm');
+  const intJs = fs.readFileSync(path.join(ROOT, 'modules/reports/interest-income.js'), 'utf8');
+  const rcJs = fs.readFileSync(path.join(ROOT, 'modules/report-columns/report-columns.js'), 'utf8');
+  const toggleListeners = [];
+  let maxActive = false;
+  let applyCardCalls = 0;
+
+  const visMap = { a: false, age: false, add: true, v: true, int: true, mi: true, roi: true };
+  let colSigVal = 'v1';
+
+  const ctx = {
+    S: {
+      start: 2026,
+      ret: 41,
+      lang: 'en',
+      members: [{ name: 'Self', role: 'Self' }],
+      assets: [
+        { id: 1, name: 'PPF', cat: 'Retirement', type: 'fund', value: 100000, ret: 0.07, add: 12000, madd: 0, amon: 4, cmp: 'ppf', yrs: 3 },
+        { id: 2, name: 'FD', cat: 'Fixed income', type: 'fund', value: 50000, ret: 0.06, add: 0, madd: 0, amon: 4, cmp: 'annual', yrs: 3 }
+      ]
+    },
+    UI: { tab: 'Reports', rv: 'int', rsel: null, rcl: null, rq: '', rk: 'a', rd: 1, sel: null },
+    innerWidth: 1280,
+    document: {
+      addEventListener(name, fn) { if (name === 'toggle') toggleListeners.push(fn); },
+      getElementById(id) {
+        if (id === 'm') return { classList: { contains: c => c === 'vr-rmax' && maxActive } };
+        return null;
+      }
+    },
+    calc() {
+      return {
+        ri: 1,
+        rows: [
+          { a: 1, year: 2026, v: [100000, 50000], tot: 150000, age: [40], st: [''] },
+          { a: 2, year: 2027, v: [119000, 53000], tot: 172000, age: [41], st: [''] }
+        ]
+      };
+    },
+    fyInfo(asset) { return { act: true, yp: asset.add > 0, n: 12 }; },
+    repSel() { return { none: false, idx: [0, 1] }; },
+    repNone() { return '<div class="em">None</div>'; },
+    escn: s => String(s),
+    rf: v => '₹' + Math.round(v),
+    f: v => '₹' + Math.round(v),
+    lk: v => (v / 100000).toFixed(2),
+    matDone: () => false,
+    allMat: () => false,
+    matOf: () => null,
+    RCOLS: {
+      vis: (_v, k) => (k in visMap ? visMap[k] : true),
+      sig: () => colSigVal,
+      applyCard: () => { applyCardCalls++; }
+    }
+  };
+  ctx.window = ctx;
+  vm.createContext(ctx);
+  vm.runInContext(intJs, ctx);
+
+  // Desktop (> 1040px): renders table only, omits mobile cards, omits hidden optional columns
+  const deskHtml = ctx.window.repIRows();
+  assert.ok(deskHtml.includes('<table class="rt rs">') && !deskHtml.includes('<div class="rc">'),
+    'Desktop (> 1040px) renders table only and skips mobile cards');
+  assert.ok(!deskHtml.includes('data-rk="a"') && !deskHtml.includes('data-rk="age"'),
+    'Hidden optional columns (S.No, Age) are omitted when RCOLS.vis returns false');
+  assert.ok(deskHtml.includes('title="₹12000">0.12</td>') && deskHtml.includes('<tr class="itot">'),
+    'Additions and total cells include exact-rupee hover tooltips');
+
+  // Column visibility change invalidates HTML cache immediately
+  visMap.age = true;
+  colSigVal = 'v2';
+  const deskWithAge = ctx.window.repIRows();
+  assert.ok(deskWithAge.includes('Age<br><span class="rt-sub">(end)</span>'),
+    'Toggling optional Age column invalidates cache and renders .rt-sub header');
+
+  // Mobile (<= 1040px): renders lazy mobile cards only and skips table
+  ctx.innerWidth = 420;
+  const mobHtml = ctx.window.repIRows();
+  assert.ok(!mobHtml.includes('<table class="rt rs">') && mobHtml.includes('<div class="rc">') && mobHtml.includes('data-lazy-kv="int"'),
+    'Mobile (<= 1040px) renders lazy .yc cards only and skips table');
+
+  // Stateless lazy .kv hydration on <details> toggle
+  const kvEl = { dataset: { lazyKv: 'int' }, innerHTML: '' };
+  const detailsEl = {
+    tagName: 'DETAILS',
+    open: true,
+    dataset: { r: '1' },
+    classList: { contains: c => c === 'yc' },
+    querySelector: sel => (sel === '.kv[data-lazy-kv="int"]' ? kvEl : null)
+  };
+  toggleListeners.forEach(fn => fn({ target: detailsEl }));
+  assert.ok(kvEl.innerHTML.includes('Opening balance') && kvEl.innerHTML.includes('Year end balance') && !kvEl.dataset.lazyKv,
+    'Opening a mobile .yc card lazily hydrates .kv rows and clears data-lazy-kv');
+  assert.strictEqual(applyCardCalls, 1, 'Lazy card hydration invokes RCOLS.applyCard');
+
+  // Maximized mode on mobile restores table view
+  maxActive = true;
+  const maxHtml = ctx.window.repIRows();
+  assert.ok(maxHtml.includes('<table class="rt rs">') && !maxHtml.includes('<div class="rc">'),
+    'Maximized 1-page view forces desktop table even on narrow viewports');
+
+  // Verify Year end balance alias exists in report-columns.js CL.int
+  assert.ok(rcJs.includes("'Year end balance':'close'"),
+    'report-columns.js maps Year end balance to close for Interest & Income mobile card reordering');
 });
 
 console.log(`All ${passed} financial-statement report tests passed.`);
