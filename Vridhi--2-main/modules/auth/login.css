@@ -41,6 +41,14 @@ html body #lg#lg#lg .lc::before {
   background: linear-gradient(90deg, #205b43 0%, #3b8a67 55%, #8bc4a3 100%);
 }
 
+html body #lg#lg#lg .lc::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto 0;
+  height: 4px;
+  background: linear-gradient(90deg, #0b1b33 0%, #0f2a4a 55%, #7c8da3 100%) !important;
+}
+
 /* ---------- Brand ---------- */
 html body #lg#lg#lg .lb {
   display: flex;
@@ -164,7 +172,11 @@ html body #lg#lg#lg .fl input:focus + label {
 }
 
 html body #lg#lg#lg .fl.pw input {
+<<<<<<< HEAD
   padding-right: 74px;
+=======
+  padding-right: 74px !important;
+>>>>>>> parent of 952f30a (feat: enhance password visibility toggle with icons)
 }
 
 html body #lg#lg#lg .fl.pw button {
@@ -172,6 +184,7 @@ html body #lg#lg#lg .fl.pw button {
   top: 50%;
   right: 9px;
   transform: translateY(-50%);
+<<<<<<< HEAD
   padding: 6px 9px;
   border: 0;
   border-radius: 7px;
@@ -179,6 +192,17 @@ html body #lg#lg#lg .fl.pw button {
   color: #25704f;
   font-size: 12.5px;
   font-weight: 600;
+=======
+  min-height: 0 !important;
+  padding: 6px 9px !important;
+  border: 0 !important;
+  border-radius: 7px !important;
+  background: transparent !important;
+  color: #0f2a4a !important;
+  box-shadow: none !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+>>>>>>> parent of 952f30a (feat: enhance password visibility toggle with icons)
   cursor: pointer;
   transition: background-color .16s ease;
 }
